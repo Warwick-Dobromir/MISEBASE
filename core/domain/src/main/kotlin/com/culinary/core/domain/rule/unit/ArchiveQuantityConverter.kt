@@ -145,7 +145,7 @@ class ArchiveQuantityConverter(
         source: Unit,
         target: Unit,
     ): Double? {
-        val match = Regex("""^\\s*1\\s*(.+?)\\s*=\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(.+?)\\s*$""")
+        val match = Regex("""^\s*1\s*(.+?)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(.+?)\s*$""")
             .matchEntire(expression.orEmpty()) ?: return null
         val packageLabel = match.groupValues[1].trim()
         val contentAmount = match.groupValues[2].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
