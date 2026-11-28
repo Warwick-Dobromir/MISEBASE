@@ -19,6 +19,7 @@ import com.culinary.core.domain.repository.IngredientRepository
 import com.culinary.core.domain.repository.InventoryArchiveRepository
 import com.culinary.core.domain.repository.UnitRepository
 import com.culinary.core.domain.rule.inventory.calculateDefaultExpiryDate
+import com.culinary.core.domain.rule.unit.ArchiveQuantityConverter
 import com.culinary.core.domain.rule.unit.UnitConverter
 import com.culinary.core.domain.transaction.TransactionRunner
 import java.time.LocalDate
@@ -102,26 +103,19 @@ class RecordArchiveReceiptUseCase(
                     .UnitId(input.unitId),
             )
                 ?: return Outcome.failure(CulinaryError.NotFound("unit", input.unitId))
-        val ingredientId =
-            repository.archiveLinks(archive.id).let { result ->
-                when (result) {
-                    is Outcome.Failure -> null
-                    is Outcome.Success ->
-                        result.value
-                            .firstOrNull()
-                            ?.product
-                            ?.ingredientId
-                }
+        val links =
+            when (val result = repository.archiveLinks(archive.id)) {
+                is Outcome.Failure -> return result
+                is Outcome.Success -> result.value
             }
-        val conversions = ingredientId?.let { unitRepository.conversionsFor(it) }.orEmpty()
         val converted =
             when (
                 val result =
-                    unitConverter.convert(
+                    ArchiveQuantityConverter(unitRepository, unitConverter).convert(
                         Quantity(input.quantity, unit),
                         archive.stockUnit,
-                        conversions,
-                        ingredientId,
+                        links,
+                        input.sourceProductId,
                     )
             ) {
                 is Outcome.Failure -> return result
