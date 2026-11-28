@@ -16,8 +16,10 @@ import org.junit.Test
 class ArchiveUnitConversionTest {
     @Test
     fun `archive conversion turns thirty eggs into three boxes`() = runBlocking {
-        val box = Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
-        val egg = Unit(UnitId("egg"), "egg", "枚", "枚", UnitDimension.COUNT, 1.0, true, false, 0)
+        val box =
+            Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
+        val egg =
+            Unit(UnitId("egg"), "egg", "枚", "枚", UnitDimension.COUNT, 1.0, true, false, 0)
         val repository = TestUnitRepository(listOf(box, egg))
 
         val result =
@@ -28,10 +30,12 @@ class ArchiveUnitConversionTest {
                 archiveUnitConversion = "1盒=10枚",
             )
 
-        assertThat(result).isInstanceOf(Outcome.Success::class.java)
-        assertThat((result as Outcome.Success).value.amount)
-            .isWithin(1e-9)
-            .of(3.0)
+        val converted =
+            when (result) {
+                is Outcome.Success -> result.value
+                is Outcome.Failure -> throw AssertionError(result.error.toString())
+            }
+        assertThat(converted.amount).isWithin(1e-9).of(3.0)
     }
 }
 
@@ -50,5 +54,6 @@ private class TestUnitRepository(
 
     override suspend fun setActive(id: UnitId, active: Boolean) = Unit
 
-    override suspend fun conversionsFor(ingredientId: IngredientId): List<IngredientUnitConversion> = emptyList()
+    override suspend fun conversionsFor(ingredientId: IngredientId): List<IngredientUnitConversion> =
+        emptyList()
 }
