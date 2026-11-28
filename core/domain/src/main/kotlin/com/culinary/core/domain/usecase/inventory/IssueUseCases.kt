@@ -487,9 +487,21 @@ class BuildRecipeIssuePlanUseCase(
                     result.value
                         ?: return CulinaryError.NotFound("inventory_archive", archiveId)
             }
-        val conversions = unitRepository.conversionsFor(ingredientId)
+        val links =
+            when (val result = repository.archiveLinks(archive.id)) {
+                is Outcome.Failure -> return result.error
+                is Outcome.Success -> result.value
+            }
         val converted =
-            when (val result = unitConverter.convert(quantity, archive.stockUnit, conversions, ingredientId)) {
+            when (
+                val result =
+                    ArchiveQuantityConverter(unitRepository, unitConverter).convert(
+                        quantity,
+                        archive.stockUnit,
+                        links,
+                        archiveUnitConversion = archive.unitConversion,
+                    )
+            ) {
                 is Outcome.Failure -> return result.error
                 is Outcome.Success -> result.value
             }
