@@ -763,7 +763,7 @@ private fun formatArchiveStockQuantity(
             val wholePackages = kotlin.math.floor((amount + 1e-9) / packageUnitsPerProduct)
             val remainderArchiveUnits = amount - wholePackages * packageUnitsPerProduct
             val looseContent = remainderArchiveUnits * contentPerArchiveUnit
-            val packageText = "${formatAmount(wholePackages)}${archive.stockUnit.symbol}"
+            val packageText = "${formatAmount(wholePackages)}${link.product.stockUnit.symbol}"
             return if (looseContent > 1e-7) {
                 "$packageText＋${formatAmount(looseContent)}${link.product.contentUnit.symbol}"
             } else {
