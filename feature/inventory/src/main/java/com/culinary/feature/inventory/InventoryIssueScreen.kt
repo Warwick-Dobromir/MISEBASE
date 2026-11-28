@@ -1036,38 +1036,33 @@ private fun ArchiveIssueScreen(
                         }
                     }
                     SlipRule(Color(0xFFBDBDBD))
+                    val statusPlan = state.plan
+                    val statusText = when {
+                        state.isLoading || state.isBuilding -> "正在计算原料需求与批次分配…"
+                        state.error != null -> "计算失败：" + state.error
+                        statusPlan == null -> "等待输入有效数量后开始计算。"
+                        !statusPlan.isCovered -> "库存不足：" + statusPlan.shortfalls.size + " 项原料无法满足。"
+                        else -> "库存充足 · 已完成批次分配"
+                    }
                     Text(
-                        val plan = state.plan
-val statusText = when {
-    state.isLoading || state.isBuilding -> "正在计算原料需求与批次分配…"
-    state.error != null -> "计算失败：" + state.error
-    plan == null -> "等待输入有效数量后开始计算。"
-    !plan.isCovered -> "库存不足：" + plan.shortfalls.size + " 项原料无法满足。"
-    else -> "库存充足 · 已完成批次分配"
-}
-Text(text = statusText, style = MaterialTheme.typography.bodyMedium, color = when {
-    state.isLoading || state.isBuilding -> Color(0xFF777777)
-    state.error != null || plan?.isCovered == false -> CulinaryColorScheme.current.danger
-    plan?.isCovered == true -> Color(0xFF287A3D)
-    else -> Color(0xFF777777)
-}, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = CulinarySpacing.sm)),
+                        text = statusText,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF555555),
+                        color = when {
+                            state.isLoading || state.isBuilding -> Color(0xFF777777)
+                            state.error != null || statusPlan?.isCovered == false -> CulinaryColorScheme.current.danger
+                            statusPlan?.isCovered == true -> Color(0xFF287A3D)
+                            else -> Color(0xFF777777)
+                        },
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = CulinarySpacing.sm),
                     )
-                    Text(
-                        text = "向下撕下确认出库  →",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFF8A6A2B),
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs),
-                    )
+                    if (state.canTear) {
+                        Text("向下拖动撕下出库单", style = MaterialTheme.typography.labelLarge, color = Color(0xFF8A6A2B), modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs, bottom = CulinarySpacing.sm))
+                    } else if (statusPlan?.isCovered == false) {
+                        Text("请补充库存或减少出库数量后重新计算", style = MaterialTheme.typography.bodySmall, color = CulinaryColorScheme.current.danger, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = CulinarySpacing.sm))
+                    }
                     Canvas(modifier = Modifier.fillMaxWidth().height(24.dp)) {
                         val backingTop = 8.dp.toPx()
-                        drawRect(
-                            color = Color(0xFFD8D5CF).copy(alpha = 0.48f),
-                            topLeft = androidx.compose.ui.geometry.Offset(0f, backingTop),
-                            size = androidx.compose.ui.geometry.Size(size.width, size.height - backingTop),
-                        )
+                        drawRect(Color(0xFFD8D5CF).copy(alpha = 0.48f), topLeft = androidx.compose.ui.geometry.Offset(0f, backingTop), size = androidx.compose.ui.geometry.Size(size.width, size.height - backingTop))
                         val paperEdge = Path().apply {
                             moveTo(0f, 0f)
                             var x = 0f
