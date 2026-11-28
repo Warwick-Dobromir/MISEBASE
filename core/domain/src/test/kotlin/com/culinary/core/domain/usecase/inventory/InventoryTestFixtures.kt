@@ -123,7 +123,6 @@ internal class FakeInventoryArchiveRepository : InventoryArchiveRepository {
     val printJobs = mutableListOf<PrintJobRecord>()
     val stocktakes = linkedMapOf<String, Stocktake>()
     val freezeHistory = mutableListOf<FreezeRecord>()
-    val productLinks = linkedMapOf<String, List<ArchiveProductLink>>()
 
     /** 食材 → 库存档案 ID；未登记的食材视为"没有库存档案"。 */
     val ingredientArchives = linkedMapOf<String, String>()
@@ -214,8 +213,7 @@ internal class FakeInventoryArchiveRepository : InventoryArchiveRepository {
     override suspend fun findArchiveForSauce(sauceId: String): Outcome<InventoryArchive?> =
         Outcome.success(archives.values.firstOrNull { it.sauceId == sauceId })
 
-    override suspend fun archiveLinks(archiveId: String): Outcome<List<ArchiveProductLink>> =
-        Outcome.success(productLinks[archiveId].orEmpty())
+    override suspend fun archiveLinks(archiveId: String): Outcome<List<ArchiveProductLink>> = error("unused")
 
     override suspend fun linkProduct(
         archiveId: String,
