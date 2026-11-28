@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -835,7 +837,7 @@ private fun ArchiveIssueScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CulinarySpacing.pageHorizontal)
-                .padding(top = CulinarySpacing.sm, bottom = CulinarySpacing.xl),
+                .padding(top = 48.dp, bottom = CulinarySpacing.xl),
         ) {
             state.error?.let {
                 ErrorBanner(message = it, onAction = onDismissError, modifier = Modifier.padding(bottom = CulinarySpacing.sm))
@@ -934,39 +936,52 @@ private fun ArchiveIssueScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("本次制作份数", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF555555))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CulinaryTextButton(
-                                    text = "−",
-                                    onClick = {
-                                        val value = state.servings.toDoubleOrNull() ?: 1.0
-                                        onServingsChange(formatAmount((value - 1.0).coerceAtLeast(1.0)))
-                                    },
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                                CulinaryTextButton(text = "−", onClick = {
+                                    val value = state.servings.toDoubleOrNull() ?: 1.0
+                                    onServingsChange(formatAmount((value - 1.0).coerceAtLeast(1.0)))
+                                })
+                                BasicTextField(
+                                    value = state.servings,
+                                    onValueChange = onServingsChange,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    textStyle = MaterialTheme.typography.headlineLarge.copy(color = Color(0xFF202020), textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                                    modifier = Modifier.width(112.dp).padding(horizontal = CulinarySpacing.md),
                                 )
-                                Text(
-                                    formatAmount(state.servings.toDoubleOrNull() ?: 1.0),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = Color(0xFF202020),
-                                    modifier = Modifier.padding(horizontal = CulinarySpacing.md),
-                                )
-                                CulinaryTextButton(
-                                    text = "+",
-                                    onClick = {
-                                        val value = state.servings.toDoubleOrNull() ?: 1.0
-                                        onServingsChange(formatAmount(value + 1.0))
-                                    },
-                                )
+                                CulinaryTextButton(text = "+", onClick = {
+                                    val value = state.servings.toDoubleOrNull() ?: 1.0
+                                    onServingsChange(formatAmount(value + 1.0))
+                                })
+                                Text("份", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF666666), modifier = Modifier.padding(start = CulinarySpacing.sm))
                             }
                         }
                     } else {
-                        CulinaryTextField(
-                            value = state.quantity,
-                            onValueChange = onQuantityChange,
-                            label = "数量（${state.selectedUnitSymbol}）",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs),
-                        )
+                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            CulinaryTextButton(text = "−", onClick = {
+                                val value = state.quantity.toDoubleOrNull() ?: 1.0
+                                onQuantityChange(formatAmount((value - 1.0).coerceAtLeast(0.0)))
+                            })
+                            BasicTextField(
+                                value = state.quantity,
+                                onValueChange = onQuantityChange,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                textStyle = MaterialTheme.typography.headlineLarge.copy(color = Color(0xFF202020), textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                                modifier = Modifier.width(132.dp).padding(horizontal = CulinarySpacing.md),
+                                decorationBox = { inner ->
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (state.quantity.isEmpty()) Text("数量", color = Color(0xFF999999), style = MaterialTheme.typography.bodyLarge)
+                                        inner()
+                                    }
+                                },
+                            )
+                            CulinaryTextButton(text = "+", onClick = {
+                                val value = state.quantity.toDoubleOrNull() ?: 0.0
+                                onQuantityChange(formatAmount(value + 1.0))
+                            })
+                            Text(state.selectedUnitSymbol, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF666666), modifier = Modifier.padding(start = CulinarySpacing.sm))
+                        }
                     }
                     SlipRule(Color(0xFFBDBDBD))
                     Text(
