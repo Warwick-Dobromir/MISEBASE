@@ -317,7 +317,8 @@ class InventoryArchiveRepositoryImpl
                             append(BATCH_LABEL_ALPHABET[batchLabelCodeRandom.nextInt(BATCH_LABEL_ALPHABET.length)])
                         }
                     }
-                if (batchDao.findByBatchLabelCode(candidate) == null &&
+                if (
+                    batchDao.findByBatchLabelCode(candidate) == null &&
                     archiveDao.findAnyByBarcode(candidate) == null &&
                     temporaryBarcodeDao.findByBarcode(candidate) == null &&
                     temporaryBarcodeDao.findHistoricalBarcode(candidate) == null
@@ -1149,10 +1150,10 @@ class InventoryArchiveRepositoryImpl
             }
 
         private companion object {
-        const val BATCH_LABEL_CODE_LENGTH = 8
-        const val BATCH_LABEL_CODE_ATTEMPTS = 256
-        const val BATCH_LABEL_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-        const val EPSILON = 1e-9
+            const val BATCH_LABEL_CODE_LENGTH = 8
+            const val BATCH_LABEL_CODE_ATTEMPTS = 256
+            const val BATCH_LABEL_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+            const val EPSILON = 1e-9
             const val DEFAULT_CELL_CAPACITY_CU = 100.0
             const val KEY_TEMPORARY_REMIND_DAYS = "inventory.rule.temporary_remind_days"
             const val KEY_TEMPORARY_PENDING_DAYS = "inventory.rule.temporary_pending_days"

@@ -227,7 +227,8 @@ class InventoryRepositoryImpl
                             append(BATCH_LABEL_ALPHABET[batchLabelCodeRandom.nextInt(BATCH_LABEL_ALPHABET.length)])
                         }
                     }
-                if (batchDao.findByBatchLabelCode(candidate) == null &&
+                if (
+                    batchDao.findByBatchLabelCode(candidate) == null &&
                     archiveDao.findAnyByBarcode(candidate) == null &&
                     temporaryBarcodeDao.findByBarcode(candidate) == null &&
                     temporaryBarcodeDao.findHistoricalBarcode(candidate) == null

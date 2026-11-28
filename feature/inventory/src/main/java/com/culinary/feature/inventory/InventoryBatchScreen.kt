@@ -316,7 +316,7 @@ private fun BatchDetailScreen(
                 ) {
                     PageHeader(
                         eyebrow = "BATCH",
-                        title = batch.batchCode?.takeIf { it.isNotBlank() } ?: batch.id.take(8),
+                        title = state.batchLabelCode ?: batch.id.take(8),
                         supporting = state.archiveName,
                         actions = {
                             StatusBadge(
@@ -354,6 +354,9 @@ private fun BatchDetailScreen(
                         }
                         SectionHeader(title = "批次信息")
                         CulinaryInfoRow(label = "入库时间", value = formatInstant(batch.receivedAt))
+                        batch.batchCode?.takeIf { it.isNotBlank() }?.let { supplierBatchCode ->
+                            CulinaryInfoRow(label = "供应商批号", value = supplierBatchCode)
+                        }
                         CulinaryInfoRow(
                             label = "生产日期",
                             value = batch.productionDate?.let(::formatDate) ?: "未登记",
@@ -376,11 +379,6 @@ private fun BatchDetailScreen(
                                 modifier = Modifier.padding(top = CulinarySpacing.xxs),
                             )
                         }
-                        SectionHeader(title = "批次条码")
-                        CulinaryInfoRow(
-                            label = "永久批次编码",
-                            value = state.batchLabelCode ?: "编码缺失，请重新加载批次",
-                        )
                         SectionHeader(title = "批次操作")
                     }
                     Row(

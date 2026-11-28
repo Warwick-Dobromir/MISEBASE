@@ -1130,6 +1130,8 @@ private val MIGRATION_19_20_IMPL =
     object : Migration(19, 20) {
         override fun migrate(db: SupportSQLiteDatabase) {
             CulinarySchemaExtras.dropPartialIndexes(db)
+            // 旧临时码保留为历史别名，但从此不再释放回池，避免旧实体标签被重新指向其他批次。
+            db.execSQL("DROP TRIGGER IF EXISTS `release_temporary_barcode_on_batch_close`")
             db.execSQL("ALTER TABLE `inventory_batch` ADD COLUMN `batch_label_code` TEXT")
             val random = SecureRandom()
             val alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
