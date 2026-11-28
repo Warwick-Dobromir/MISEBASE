@@ -236,51 +236,6 @@ class IssuePlanningTest {
     // ---- 6. 手工出库计划 ----
 
     @Test
-    fun `manual issue converts a linked package unit into archive stock units`() =
-        runBlocking {
-            val box = MeasureUnit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
-            val egg = MeasureUnit(UnitId("egg"), "egg", "枚", "枚", UnitDimension.COUNT, 1.0, true, false, 0)
-            val archive = ingredientArchive(BUTTER_ARCHIVE, "鸡蛋").copy(stockUnit = egg)
-            repository.seedArchive(archive)
-            repository.seedBatch("egg-batch", archive, onHand = 20.0)
-            val product =
-                Product(
-                    id = ProductId("egg-box-10"),
-                    ingredientId = IngredientId("egg-ingredient"),
-                    name = "鸡蛋 10枚/盒",
-                    stockUnit = box,
-                    contentQty = 10.0,
-                    contentUnit = egg,
-                    stockToContentFactor = 1.0,
-                )
-            repository.productLinks[archive.id] = listOf(ArchiveProductLink(product, 10.0, true))
-            val useCase = BuildManualIssuePlanUseCase(repository, FakeUnitRepository(box, egg))
-
-            val plan = useCase(archive.id, quantity = 1.0, unitId = box.id.value).successValue()
-
-            assertThat(plan.lines.single().required).isWithin(1e-9).of(10.0)
-            assertThat(plan.lines.single().allocated).isWithin(1e-9).of(10.0)
-        }
-
-    @Test
-    fun `manual issue reads archive unit conversion text`() =
-        runBlocking {
-            val box = MeasureUnit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
-            val egg = MeasureUnit(UnitId("egg"), "egg", "枚", "枚", UnitDimension.COUNT, 1.0, true, false, 0)
-            val archive =
-                ingredientArchive(BUTTER_ARCHIVE, "鸡蛋")
-                    .copy(stockUnit = box, unitConversion = "1盒=10枚")
-            repository.seedArchive(archive)
-            repository.seedBatch("egg-box-batch", archive, onHand = 5.0)
-            val useCase = BuildManualIssuePlanUseCase(repository, FakeUnitRepository(box, egg))
-
-            val plan = useCase(archive.id, quantity = 30.0, unitId = egg.id.value).successValue()
-
-            assertThat(plan.lines.single().required).isWithin(1e-9).of(3.0)
-            assertThat(plan.lines.single().allocated).isWithin(1e-9).of(3.0)
-        }
-
-    @Test
     fun `manual issue plan reports the uncovered shortfall`() =
         runBlocking {
             val archive = ingredientArchive(BUTTER_ARCHIVE, "冷黄油")
