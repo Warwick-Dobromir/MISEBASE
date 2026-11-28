@@ -19,7 +19,7 @@ enum class ScanMode {
     BARCODE_ASSIGNMENT,
 }
 
-/** 一次成功入库反馈；id 用于让连续动画彼此独立。 */
+/** 一次扫码成功反馈；id 用于让连续动画彼此独立。 */
 data class ScanSuccessFeedback(
     val id: Long,
     val name: String = "",
@@ -28,6 +28,8 @@ data class ScanSuccessFeedback(
     val imageUri: String? = null,
     val success: Boolean = true,
     val visible: Boolean = true,
+    val batchStatus: String? = null,
+    val remainingShelfLife: String? = null,
 )
 
 /** 扫码页状态；新档案通过 pendingCapture 一次性导航，已有档案按当前模式处理。 */
