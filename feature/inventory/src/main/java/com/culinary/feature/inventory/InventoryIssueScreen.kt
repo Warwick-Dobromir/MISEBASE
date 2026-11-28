@@ -1056,30 +1056,53 @@ private fun IssueSlip(
             ink = ink,
             muted = muted,
         )
-        SlipLine(label = "关联菜谱", value = plan.recipeName ?: "—", ink = ink, muted = muted)
+        SlipLine(
+            label = if (plan.type == IssueType.SAUCE) "关联酱汁" else "关联菜谱",
+            value = plan.recipeName ?: plan.lines.firstOrNull()?.archiveName ?: "—",
+            ink = ink,
+            muted = muted,
+        )
         SlipRule(ink)
         if (visibleLines.isEmpty()) {
             Text(text = "明细为空", style = mono, color = muted)
         } else {
             visibleLines.forEachIndexed { index, line ->
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                    Text(
-                        text = "${index + 1}",
-                        style = mono,
-                        color = muted,
-                        modifier = Modifier.padding(end = CulinarySpacing.xs),
-                    )
-                    Text(
-                        text = line.archiveName,
-                        style = mono,
-                        color = ink,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "${formatAmount(line.required)} ${line.unit.symbol}",
-                        style = mono,
-                        color = ink,
-                    )
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xxs)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(
+                            text = "${index + 1}",
+                            style = mono,
+                            color = muted,
+                            modifier = Modifier.padding(end = CulinarySpacing.xs),
+                        )
+                        Text(
+                            text = line.archiveName,
+                            style = mono,
+                            color = ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${formatAmount(line.required)} ${line.unit.symbol}",
+                            style = mono,
+                            color = ink,
+                        )
+                    }
+                    line.allocations.forEach { allocation ->
+                        Text(
+                            text = "  ${allocation.batchCode ?: allocation.batchId.take(8)} · ${formatAmount(allocation.quantity)} ${line.unit.symbol}",
+                            style = mono.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
+                            color = muted,
+                            modifier = Modifier.padding(start = CulinarySpacing.md),
+                        )
+                    }
+                    if (line.shortfall > IssuePlanLine.EPSILON) {
+                        Text(
+                            text = "  缺少 ${formatAmount(line.shortfall)} ${line.unit.symbol}",
+                            style = mono.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
+                            color = CulinaryColorScheme.current.danger,
+                            modifier = Modifier.padding(start = CulinarySpacing.md),
+                        )
+                    }
                 }
             }
         }
