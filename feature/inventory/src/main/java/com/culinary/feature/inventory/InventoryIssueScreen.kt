@@ -292,11 +292,6 @@ class IssueViewModel
                         archiveMode = routeRecipeVersionId != null || routeSauceId != null,
                         selectedArchiveId = archive?.archive?.id,
                         unitCode = archive?.archive?.stockUnit?.code.orEmpty(),
-                        error = if (routeSauceId != null && archive == null) {
-                            "未找到与该酱汁关联的库存档案。请先在库存中建立酱汁现货档案，并绑定此酱汁。"
-                        } else {
-                            null
-                        },
                         servings =
                             recipes
                                 .firstOrNull { it.currentVersion?.id?.value == routeRecipeVersionId }
@@ -1051,7 +1046,9 @@ private fun ArchiveIssueScreen(
                     }
                     SlipRule(Color(0xFFBDBDBD))
                     val statusPlan = state.plan
+                    val sauceArchiveMissing = state.archiveMode && state.mode == IssueMode.MANUAL && state.selectedArchiveId == null && !state.isLoading
                     val statusText = when {
+                        sauceArchiveMissing -> "未找到关联的酱汁现货档案，无法计算出库。"
                         state.isLoading || state.isBuilding -> "正在计算原料需求与批次分配…"
                         state.error != null -> "计算失败：" + state.error
                         statusPlan == null -> "等待输入有效数量后开始计算。"
@@ -1062,6 +1059,7 @@ private fun ArchiveIssueScreen(
                         text = statusText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = when {
+                            sauceArchiveMissing -> CulinaryColorScheme.current.danger
                             state.isLoading || state.isBuilding -> Color(0xFF777777)
                             state.error != null || statusPlan?.isCovered == false -> CulinaryColorScheme.current.danger
                             statusPlan?.isCovered == true -> Color(0xFF287A3D)
