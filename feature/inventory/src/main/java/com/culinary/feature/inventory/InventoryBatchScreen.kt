@@ -92,6 +92,7 @@ data class BatchDetailUiState(
     val message: String? = null,
     val temporaryBarcode: String? = null,
     val archiveBarcode: String? = null,
+    val batchLabelCode: String? = null,
 )
 
 @HiltViewModel
@@ -154,6 +155,7 @@ class BatchDetailViewModel
                             it.copy(
                                 batch = result.value.batch,
                                 archiveName = result.value.archiveName,
+                                batchLabelCode = batch.batchLabelCode,
                                 expiryInfo = result.value.expiryInfo,
                                 ledger = result.value.ledger,
                                 freezeRecords = result.value.freezeRecords,
@@ -333,6 +335,7 @@ private fun batchErrorText(error: CulinaryError): String =
 fun BatchDetailRoute(
     onTransfer: (String) -> Unit,
     onPrintLabel: (String) -> Unit,
+    onPrintBarcode: (String) -> Unit,
     viewModel: BatchDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -341,11 +344,11 @@ fun BatchDetailRoute(
         state = state,
         onTransfer = onTransfer,
         onPrintLabel = onPrintLabel,
+        onPrintBarcode = onPrintBarcode,
         onFreeze = viewModel::freeze,
         onUnfreeze = viewModel::unfreeze,
         onTransferConfirm = viewModel::transfer,
         onRetry = viewModel::load,
-        onAllocateTemporaryBarcode = viewModel::allocateTemporaryBarcode,
     )
 }
 
@@ -355,11 +358,11 @@ private fun BatchDetailScreen(
     state: BatchDetailUiState,
     onTransfer: (String) -> Unit,
     onPrintLabel: (String) -> Unit,
+    onPrintBarcode: (String) -> Unit,
     onFreeze: (String) -> Unit,
     onUnfreeze: (String) -> Unit,
     onTransferConfirm: (String, String?) -> Unit,
     onRetry: () -> Unit,
-    onAllocateTemporaryBarcode: () -> Unit,
 ) {
     var reasonDialog by remember { mutableStateOf<FreezeDialogMode?>(null) }
     var transferDialog by remember { mutableStateOf(false) }
@@ -469,19 +472,11 @@ private fun BatchDetailScreen(
                                 modifier = Modifier.padding(top = CulinarySpacing.xxs),
                             )
                         }
-                        SectionHeader(title = "临时条码")
-                        if (!state.archiveBarcode.isNullOrBlank()) {
-                            CulinaryInfoRow(label = "档案原生条码", value = state.archiveBarcode)
-                            Text(
-                                text = "档案已有原生条码，不使用临时条码池。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else if (state.temporaryBarcode.isNullOrBlank()) {
-                            CulinaryTextButton(text = "分配临时条码", onClick = onAllocateTemporaryBarcode, modifier = Modifier.defaultMinSize(minHeight = 44.dp))
-                        } else {
-                            CulinaryInfoRow(label = "临时条码", value = state.temporaryBarcode)
-                        }
+                        SectionHeader(title = "批次条码")
+                        CulinaryInfoRow(
+                            label = "永久批次编码",
+                            value = batch.batchLabelCode ?: "编码缺失，请重新加载批次",
+                        )
                         SectionHeader(title = "批次操作")
                     }
                     Row(
@@ -506,9 +501,19 @@ private fun BatchDetailScreen(
                             onClick = { transferDialog = true },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         )
+                    }
+                    Row(
+                        modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal),
+                        horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
+                    ) {
                         CulinaryTextButton(
                             text = "打印批次标签",
                             onClick = { onPrintLabel(batch.id) },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        )
+                        CulinaryTextButton(
+                            text = "纯批次条码",
+                            onClick = { onPrintBarcode(batch.id) },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         )
                     }

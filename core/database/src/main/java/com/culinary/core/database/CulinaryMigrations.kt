@@ -2,6 +2,7 @@ package com.culinary.core.database
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.security.SecureRandom
 import com.culinary.core.database.schema.CulinarySchemaExtras
 
 /**
@@ -42,6 +43,8 @@ internal object CulinaryMigrations {
     val MIGRATION_17_18: Migration = MIGRATION_17_18_IMPL
     val MIGRATION_18_19: Migration = MIGRATION_18_19_IMPL
 
+    val MIGRATION_19_20: Migration = MIGRATION_19_20_IMPL
+
     val ALL: Array<Migration> =
         arrayOf(
             MIGRATION_1_2,
@@ -62,6 +65,7 @@ internal object CulinaryMigrations {
             MIGRATION_16_17,
             MIGRATION_17_18,
             MIGRATION_18_19,
+            MIGRATION_19_20,
         )
 }
 
@@ -1115,5 +1119,45 @@ private val MIGRATION_18_19_IMPL =
             db.execSQL("ALTER TABLE `work_plan` ADD COLUMN `seed_version` TEXT")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_production_plan_seed_version` ON `production_plan` (`seed_version`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_plan_seed_version` ON `work_plan` (`seed_version`)")
+        }
+    }
+
+/**
+ * v20：为每个库存批次增加独立的永久 8 位批次标签编码。
+ * 供应商批号 batch_code 与商品原生条码保持原样；历史批次逐条补发新编码。
+ */
+private val MIGRATION_19_20_IMPL =
+    object : Migration(19, 20) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            CulinarySchemaExtras.dropPartialIndexes(db)
+            db.execSQL("ALTER TABLE `inventory_batch` ADD COLUMN `batch_label_code` TEXT")
+            val random = SecureRandom()
+            val alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+            db.query("SELECT `id` FROM `inventory_batch` ORDER BY `received_at`, `id`").use { cursor ->
+                while (cursor.moveToNext()) {
+                    val batchId = cursor.getString(0)
+                    var candidate: String
+                    do {
+                        candidate = buildString(8) {
+                            repeat(8) { append(alphabet[random.nextInt(alphabet.length)]) }
+                        }
+                        db.query(
+                            "SELECT 1 FROM `inventory_batch` WHERE `batch_label_code` = ? " +
+                                "UNION ALL SELECT 1 FROM `inventory_archive` WHERE `barcode` = ? LIMIT 1",
+                            arrayOf(candidate, candidate),
+                        ).use { collision ->
+                            if (collision.moveToFirst()) candidate = ""
+                        }
+                    } while (candidate.isEmpty())
+                    db.execSQL(
+                        "UPDATE `inventory_batch` SET `batch_label_code` = ? WHERE `id` = ?",
+                        arrayOf(candidate, batchId),
+                    )
+                }
+            }
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_batch_batch_label_code` " +
+                    "ON `inventory_batch` (`batch_label_code`)",
+            )
         }
     }

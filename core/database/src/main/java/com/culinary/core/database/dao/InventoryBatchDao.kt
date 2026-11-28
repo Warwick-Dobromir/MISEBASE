@@ -20,6 +20,9 @@ interface InventoryBatchDao {
     @Query("SELECT * FROM inventory_batch WHERE id = :id")
     suspend fun findById(id: String): InventoryBatchEntity?
 
+    @Query("SELECT * FROM inventory_batch WHERE batch_label_code = :code LIMIT 1")
+    suspend fun findByBatchLabelCode(code: String): InventoryBatchEntity?
+
     @Query("SELECT * FROM inventory_batch WHERE product_id = :productId ORDER BY received_at")
     suspend fun listByProduct(productId: String): List<InventoryBatchEntity>
 

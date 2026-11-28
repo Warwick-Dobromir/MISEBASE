@@ -27,6 +27,8 @@ data class InventoryBatchRecord(
     val locationId: LocationId,
     val locationName: String? = null,
     val batchCode: String? = null,
+    /** 永久批次识别码；不等同于供应商批号 batchCode。 */
+    val batchLabelCode: String? = null,
     val receivedAt: Instant,
     val productionDate: LocalDate? = null,
     val expiresOn: LocalDate? = null,

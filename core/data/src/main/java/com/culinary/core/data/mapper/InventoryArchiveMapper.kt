@@ -180,6 +180,7 @@ object InventoryArchiveMapper {
             locationId = LocationId(entity.locationId),
             locationName = locationName,
             batchCode = entity.batchCode,
+            batchLabelCode = entity.batchLabelCode,
             receivedAt = Instant.ofEpochMilli(entity.receivedAt),
             productionDate = entity.productionDate?.let(LocalDate::parse),
             expiresOn = entity.expiryDate?.let(LocalDate::parse),

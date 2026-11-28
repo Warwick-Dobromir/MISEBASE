@@ -788,7 +788,10 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
         BatchDetailRoute(
             onTransfer = { navController.navigate(InventoryRoutes.locations()) },
             onPrintLabel = { batchId ->
-                navController.navigate(InventoryRoutes.printPreview("LABEL", batchId, 58))
+                navController.navigate(InventoryRoutes.printPreview("LABEL", batchId, 70))
+            },
+            onPrintBarcode = { batchId ->
+                navController.navigate(InventoryRoutes.printPreview("BATCH_CODE", batchId, 50))
             },
         )
     }

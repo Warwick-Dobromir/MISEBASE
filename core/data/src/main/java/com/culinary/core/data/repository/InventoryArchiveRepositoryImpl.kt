@@ -72,6 +72,7 @@ import com.culinary.core.domain.repository.InventoryArchiveRepository
 import com.culinary.core.domain.rule.common.NameText
 import com.culinary.core.domain.transaction.TransactionRunner
 import java.math.BigDecimal
+import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -106,6 +107,8 @@ class InventoryArchiveRepositoryImpl
         private val idGenerator: IdGenerator,
         private val clock: Clock,
     ) : InventoryArchiveRepository {
+        private val batchLabelCodeRandom = SecureRandom()
+
         // ---- 档案 ----
 
         override suspend fun listArchives(): Outcome<List<InventoryArchive>> =
@@ -275,6 +278,7 @@ class InventoryArchiveRepositoryImpl
             read {
                 val now = clock.now().toEpochMilli()
                 val id = idGenerator.newId()
+                val batchLabelCode = generateBatchLabelCode()
                 batchDao.insert(
                     InventoryBatchEntity(
                         id = id,
@@ -282,6 +286,7 @@ class InventoryArchiveRepositoryImpl
                         archiveId = batch.archiveId,
                         locationId = batch.locationId.value,
                         batchCode = batch.batchCode,
+                        batchLabelCode = batchLabelCode,
                         receivedAt = batch.receivedAt.toEpochMilli(),
                         productionDate = batch.productionDate?.toString(),
                         expiryDate = batch.expiresOn?.toString(),
@@ -297,6 +302,27 @@ class InventoryArchiveRepositoryImpl
                 )
                 id
             }
+
+        /**
+         * 生成永久批次码。供应商批号与商品原生条码均不参与复用；
+         * 唯一索引作为并发场景下的最终约束。
+         */
+        private suspend fun generateBatchLabelCode(): String {
+            repeat(BATCH_LABEL_CODE_ATTEMPTS) {
+                val candidate =
+                    buildString(BATCH_LABEL_CODE_LENGTH) {
+                        repeat(BATCH_LABEL_CODE_LENGTH) {
+                            append(BATCH_LABEL_ALPHABET[batchLabelCodeRandom.nextInt(BATCH_LABEL_ALPHABET.length)])
+                        }
+                    }
+                if (batchDao.findByBatchLabelCode(candidate) == null &&
+                    archiveDao.findAnyByBarcode(candidate) == null
+                ) {
+                    return candidate
+                }
+            }
+            throw IllegalStateException("暂时无法生成唯一批次编码，请重试。")
+        }
 
         // ---- 流水 ----
 
@@ -1119,6 +1145,9 @@ class InventoryArchiveRepositoryImpl
             }
 
         private companion object {
+        const val BATCH_LABEL_CODE_LENGTH = 8
+        const val BATCH_LABEL_CODE_ATTEMPTS = 256
+        const val BATCH_LABEL_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
             const val EPSILON = 1e-9
             const val DEFAULT_CELL_CAPACITY_CU = 100.0
             const val KEY_TEMPORARY_REMIND_DAYS = "inventory.rule.temporary_remind_days"

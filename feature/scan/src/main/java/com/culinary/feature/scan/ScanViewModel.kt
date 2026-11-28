@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.common.Clock
 import com.culinary.core.common.Outcome
+import com.culinary.core.database.dao.InventoryBatchDao
 import com.culinary.core.database.dao.TemporaryBarcodeDao
 import com.culinary.core.domain.barcode.ScanCapture
 import com.culinary.core.domain.barcode.ScanFrameGate
@@ -37,6 +38,7 @@ class ScanViewModel
         private val archiveRepository: InventoryArchiveRepository?,
         private val pendingStockRepository: PendingStockRepository? = null,
         private val temporaryBarcodeDao: TemporaryBarcodeDao? = null,
+        private val inventoryBatchDao: InventoryBatchDao? = null,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(ScanUiState())
         val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
@@ -203,6 +205,21 @@ class ScanViewModel
                 return
             }
             viewModelScope.launch {
+                val batchLabelMatch = inventoryBatchDao?.findByBatchLabelCode(capture.rawValue.trim())
+                if (batchLabelMatch != null) {
+                    gate.resume()
+                    _uiState.update { state ->
+                        state.copy(
+                            lookupInProgress = false,
+                            scanning = false,
+                            pendingCapture = null,
+                            matchedArchive = null,
+                            openBatchId = batchLabelMatch.id,
+                            error = null,
+                        )
+                    }
+                    return@launch
+                }
                 val temporaryBarcode = temporaryBarcodeDao?.findByBarcode(capture.rawValue.trim())
                 if (temporaryBarcode != null) {
                     val activeBatchId =

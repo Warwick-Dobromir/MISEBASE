@@ -38,6 +38,7 @@ import com.culinary.core.database.model.BatchStatusDb
         Index(value = ["expiry_date"]),
         Index(value = ["location_id"]),
         Index(value = ["stock_unit_id"]),
+        Index(value = ["batch_label_code"], unique = true),
     ],
 )
 data class InventoryBatchEntity(
@@ -54,6 +55,9 @@ data class InventoryBatchEntity(
     val locationId: String,
     @ColumnInfo(name = "batch_code")
     val batchCode: String? = null,
+    /** MISEBASE 永久批次识别码；独立于供应商批号与商品原生条码。 */
+    @ColumnInfo(name = "batch_label_code")
+    val batchLabelCode: String? = null,
     @ColumnInfo(name = "received_at")
     val receivedAt: Long,
     @ColumnInfo(name = "production_date")
