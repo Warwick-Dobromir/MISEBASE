@@ -691,6 +691,7 @@ internal fun PrintPreviewScreen(
                                 .fillMaxWidth()
                                 .padding(top = CulinarySpacing.block)
                                 .defaultMinSize(minHeight = 52.dp),
+                            enabled = !state.isPrinting,
                         )
                         CulinaryTextButton(
                             text = "重新打印",
@@ -699,6 +700,7 @@ internal fun PrintPreviewScreen(
                                 .fillMaxWidth()
                                 .padding(top = CulinarySpacing.xs)
                                 .defaultMinSize(minHeight = 48.dp),
+                            enabled = !state.isPrinting,
                         )
                         Text(
                             text = "说明：打印失败只把打印任务标记为失败，库存已记账且不会回滚。",
