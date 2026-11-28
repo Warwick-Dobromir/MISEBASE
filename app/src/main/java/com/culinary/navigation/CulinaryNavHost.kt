@@ -147,9 +147,7 @@ fun CulinaryNavHost(
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isArchiveIssue = currentRoute == InventoryRoutes.ARCHIVE_ISSUE
-    val contentRoute = if (isArchiveIssue) navController.previousBackStackEntry?.destination?.route else currentRoute
-    val topLevel = CulinaryDestination.forRoute(contentRoute)
+    val topLevel = CulinaryDestination.forRoute(currentRoute)
     val isHome = currentRoute == HOME_ROUTE
     val isKitchen = currentRoute == LIBRARY_ROUTE
     val isKitchenArchive = currentRoute == LIBRARY_TAB_ROUTE
@@ -163,8 +161,7 @@ fun CulinaryNavHost(
             currentRoute == IngredientsRoutes.DETAIL ||
             currentRoute == IngredientsRoutes.EDIT ||
             currentRoute == RecipesRoutes.DETAIL ||
-            currentRoute == InventoryRoutes.ARCHIVE ||
-            isArchiveIssue
+            currentRoute == InventoryRoutes.ARCHIVE
     val showBottomBar = topLevel != null
     val archiveSorting = remember { mutableStateOf(false) }
     val archiveBackLabel = remember { mutableStateOf("厨房") }
@@ -599,7 +596,7 @@ private fun NavGraphBuilder.sauceGraph(navController: NavHostController) {
             .collectAsStateWithLifecycle()
         SauceDetailRoute(
             onEdit = { sauceId -> navController.navigate(SaucesRoutes.edit(sauceId)) },
-            onIssue = { _ -> navController.navigate(InventoryRoutes.archiveIssue(sauceId = entry.arguments?.getString(SaucesRoutes.ARG_SAUCE_ID))) },
+            onIssue = { _ -> navController.navigate(InventoryRoutes.issue(sauceId = entry.arguments?.getString(SaucesRoutes.ARG_SAUCE_ID))) },
             onOpenRelation = navController::openKitchenRelated,
             onBack = { navController.popBackStack() },
             onStartTimer = { stepNo ->
@@ -655,7 +652,7 @@ private fun NavGraphBuilder.recipeGraph(navController: NavHostController) {
             .collectAsStateWithLifecycle()
         RecipeDetailRoute(
             onEdit = { id -> navController.navigate(RecipesRoutes.edit(id)) },
-            onIssue = { versionId -> navController.navigate(InventoryRoutes.archiveIssue(recipeVersionId = versionId)) },
+            onIssue = { versionId -> navController.navigate(InventoryRoutes.issue(recipeVersionId = versionId)) },
             onOpenRelation = navController::openKitchenRelated,
             onBack = { navController.popBackStack() },
             onStartTimer = { stepNo ->
@@ -845,24 +842,6 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
         IssueRoute(
             onBack = { navController.popBackStack() },
             onPrint = { kind, refId -> navController.navigate(InventoryRoutes.printPreview(kind, refId, 80)) },
-        )
-    }
-    dialog(
-        route = InventoryRoutes.ARCHIVE_ISSUE,
-        arguments =
-            listOf(
-                nullableString(InventoryRoutes.ARG_RECIPE_VERSION_ID),
-                nullableString(InventoryRoutes.ARG_SAUCE_ID),
-            ),
-        dialogProperties = androidx.compose.ui.window.DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        IssueRoute(
-            onBack = { navController.popBackStack() },
-            onPrint = { kind, refId -> navController.navigate(InventoryRoutes.printPreview(kind, refId, 80)) },
-            modifier = Modifier.fillMaxSize(),
         )
     }
     composable(
