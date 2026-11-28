@@ -17,6 +17,9 @@ import com.culinary.core.database.entity.KitchenRelationEntity
 import com.culinary.core.database.entity.ProductionPlanEntity
 import com.culinary.core.database.entity.WorkPlanEntity
 import com.culinary.core.domain.model.ComponentTarget
+import com.culinary.core.domain.model.KitchenStep
+import com.culinary.core.domain.model.KitchenStepCodec
+import com.culinary.core.domain.model.SauceComponent
 import com.culinary.core.domain.model.EntityStatus
 import com.culinary.core.domain.model.Ingredient
 import com.culinary.core.domain.model.IngredientId
@@ -356,9 +359,22 @@ class KitchenSeedImporter
                             sauceId = sauceId,
                             versionNo = 1,
                             status = VersionStatus.PUBLISHED,
-                            yield = Quantity(1.0, unit("portion")),
-                            components = emptyList(),
+                            yield = Quantity(item.yieldAmount, unit(item.yieldUnitCode)),
+                            components = item.components.mapIndexed { index, component ->
+                                SauceComponent(
+                                    lineNo = index + 1,
+                                    target = ComponentTarget.Ingredient(IngredientId(id(component.ingredientSeedId))),
+                                    quantity = Quantity(component.quantity, unit(component.unitCode)),
+                                    isOptional = component.isOptional,
+                                )
+                            },
                             isCurrent = true,
+                            instructions = KitchenStepCodec.toInstructions(item.steps.mapIndexed { index, step ->
+                                KitchenStep(id = "${item.seedId}:STEP:${index + 1}", title = step.title, body = step.body, timeSeconds = step.timeSeconds)
+                            }),
+                            stepsJson = KitchenStepCodec.encode(item.steps.mapIndexed { index, step ->
+                                KitchenStep(id = "${item.seedId}:STEP:${index + 1}", title = step.title, body = step.body, timeSeconds = step.timeSeconds)
+                            }),
                         )
                     SauceSeed(sauce = sauce, version = version)
                 }
@@ -383,8 +399,23 @@ class KitchenSeedImporter
                         item.components.mapIndexed { index, component ->
                             RecipeComponent(
                                 lineNo = index + 1,
-                                target = ComponentTarget.Ingredient(IngredientId(id(component.ingredientSeedId))),
+                                target = when (component.targetKind) {
+                                    "SAUCE" -> {
+                                        val sauceSeedId = component.sauceSeedId
+                                            ?: throw SeedAbort(CulinaryError.Validation(field = "kitchenSeed.recipe.component", rule = "missing sauceSeedId"))
+                                        ComponentTarget.Sauce(
+                                            SauceId(id(sauceSeedId)),
+                                            SauceVersionId(id("${sauceSeedId}:V1")),
+                                        )
+                                    }
+                                    else -> {
+                                        val ingredientSeedId = component.ingredientSeedId
+                                            ?: throw SeedAbort(CulinaryError.Validation(field = "kitchenSeed.recipe.component", rule = "missing ingredientSeedId"))
+                                        ComponentTarget.Ingredient(IngredientId(id(ingredientSeedId)))
+                                    }
+                                },
                                 quantity = Quantity(component.quantity, unit(component.unitCode)),
+                                isOptional = component.isOptional,
                             )
                         }
                     val version =
@@ -397,7 +428,12 @@ class KitchenSeedImporter
                             components = components,
                             servings = item.servings,
                             isCurrent = true,
-                            instructions = item.instructions,
+                            instructions = KitchenStepCodec.toInstructions(item.steps.mapIndexed { index, step ->
+                                KitchenStep(id = "${item.seedId}:STEP:${index + 1}", title = step.title, body = step.body, timeSeconds = step.timeSeconds)
+                            }) ?: item.instructions,
+                            stepsJson = KitchenStepCodec.encode(item.steps.mapIndexed { index, step ->
+                                KitchenStep(id = "${item.seedId}:STEP:${index + 1}", title = step.title, body = step.body, timeSeconds = step.timeSeconds)
+                            }).takeIf { item.steps.isNotEmpty() },
                         )
                     RecipeSeed(recipe = recipe, version = version)
                 }

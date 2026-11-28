@@ -1,7 +1,7 @@
 {
-  "version": "v1",
-  "generatedAt": "2026-11-09",
-  "source": "MISEBASE_厨房页面种子数据_v1.xlsx",
+  "version": "v2",
+  "generatedAt": "2026-11-28",
+  "source": "MISEBASE 厨房档案结构化种子 v2：酱汁/菜谱版本组成、逐步工艺与步骤时间",
   "ingredients": [
     {
       "seedId": "ING-001",
@@ -200,6 +200,94 @@
       "storageNotes": "鲜品冷藏；干品密封避光",
       "allergenNotes": "无",
       "seedNote": null
+    },
+    {
+      "seedId": "ING-019",
+      "name": "大蒜",
+      "englishName": "Garlic",
+      "category": "香辛料",
+      "unitCode": "clove",
+      "exampleProducts": "去皮蒜瓣；按瓣计量",
+      "storageNotes": "冷藏或阴凉干燥处保存，避免潮湿",
+      "allergenNotes": "",
+      "seedNote": "结构化档案补充"
+    },
+    {
+      "seedId": "ING-020",
+      "name": "意大利面",
+      "englishName": "Dried Pasta",
+      "category": "干货",
+      "unitCode": "g",
+      "exampleProducts": "干制意面",
+      "storageNotes": "密封常温干燥保存",
+      "allergenNotes": "",
+      "seedNote": "结构化档案补充"
+    },
+    {
+      "seedId": "ING-021",
+      "name": "白葡萄酒",
+      "englishName": "White Wine",
+      "category": "酒类烹饪原料",
+      "unitCode": "ml",
+      "exampleProducts": "干型白葡萄酒",
+      "storageNotes": "开封后冷藏并尽快使用",
+      "allergenNotes": "含亚硫酸盐",
+      "seedNote": "结构化档案补充"
+    },
+    {
+      "seedId": "ING-022",
+      "name": "白酒醋",
+      "englishName": "White Wine Vinegar",
+      "category": "调味品",
+      "unitCode": "ml",
+      "exampleProducts": "白葡萄酒醋",
+      "storageNotes": "密封避光保存",
+      "allergenNotes": "",
+      "seedNote": "结构化档案补充"
+    },
+    {
+      "seedId": "ING-023",
+      "name": "新鲜罗勒",
+      "englishName": "Fresh Basil",
+      "category": "香草",
+      "unitCode": "g",
+      "exampleProducts": "罗勒叶",
+      "storageNotes": "冷藏短期保存，使用前检查状态",
+      "allergenNotes": "",
+      "seedNote": "结构化档案补充"
+    },
+    {
+      "seedId": "ING-024",
+      "name": "蘑菇",
+      "englishName": "Mushrooms",
+      "category": "蔬菜",
+      "unitCode": "g",
+      "exampleProducts": "口蘑/褐蘑菇",
+      "storageNotes": "冷藏保存，避免密封积水",
+      "allergenNotes": "",
+      "seedNote": "结构化档案补充"
+    },
+    {
+      "seedId": "ING-025",
+      "name": "鸡高汤",
+      "englishName": "Chicken Stock",
+      "category": "高汤",
+      "unitCode": "ml",
+      "exampleProducts": "无盐或低盐鸡高汤",
+      "storageNotes": "冷藏短期保存或冷冻分装",
+      "allergenNotes": "",
+      "seedNote": "结构化档案补充"
+    },
+    {
+      "seedId": "ING-026",
+      "name": "第戎芥末",
+      "englishName": "Dijon Mustard",
+      "category": "调味品",
+      "unitCode": "g",
+      "exampleProducts": "第戎芥末酱",
+      "storageNotes": "开封后按产品标签冷藏",
+      "allergenNotes": "含芥末",
+      "seedNote": "结构化档案补充"
     }
   ],
   "sauces": [
@@ -227,7 +315,58 @@
       "ingredientSeeds": [
         "ING-007",
         "ING-001"
-      ]
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-021",
+          "quantity": 120,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-022",
+          "quantity": 30,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-007",
+          "quantity": 0.5,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 250,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-009",
+          "quantity": 0.25,
+          "unitCode": "piece"
+        }
+      ],
+      "steps": [
+        {
+          "title": "浓缩酸性基底",
+          "body": "白葡萄酒、白酒醋与切碎洋葱小火收至约剩原量的四分之一，过滤。",
+          "timeSeconds": 480
+        },
+        {
+          "title": "降温离火",
+          "body": "锅离火，待液体温度回落，避免黄油加入后油水分离。",
+          "timeSeconds": 60
+        },
+        {
+          "title": "分次乳化",
+          "body": "冷黄油分次搅入，每次完全融合后再加入下一块。",
+          "timeSeconds": 240
+        },
+        {
+          "title": "调味与检查",
+          "body": "以盐、柠檬汁调整；检查质地细腻、表面有光泽且无游离油脂。",
+          "timeSeconds": 60
+        }
+      ],
+      "yieldAmount": 400,
+      "yieldUnitCode": "g"
     },
     {
       "seedId": "SAU-002",
@@ -254,7 +393,53 @@
         "ING-004",
         "ING-001",
         "ING-009"
-      ]
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-004",
+          "quantity": 4,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 250,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-022",
+          "quantity": 15,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-009",
+          "quantity": 0.25,
+          "unitCode": "piece"
+        }
+      ],
+      "steps": [
+        {
+          "title": "准备蛋黄基底",
+          "body": "蛋黄与少量醋、水混合，置于隔水加热容器。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "隔水打发",
+          "body": "持续搅打至颜色变浅、体积增加并形成带状纹路。",
+          "timeSeconds": 240
+        },
+        {
+          "title": "缓慢加入黄油",
+          "body": "温热澄清黄油以细流加入，持续搅打建立稳定乳化。",
+          "timeSeconds": 240
+        },
+        {
+          "title": "调整质地",
+          "body": "以柠檬汁、盐调整酸度与浓稠度，保持温热但不超过安全工艺控制范围。",
+          "timeSeconds": 60
+        }
+      ],
+      "yieldAmount": 350,
+      "yieldUnitCode": "g"
     },
     {
       "seedId": "SAU-003",
@@ -277,7 +462,58 @@
         "STD-003",
         "STD-004"
       ],
-      "ingredientSeeds": []
+      "ingredientSeeds": [],
+      "components": [
+        {
+          "ingredientSeedId": "ING-007",
+          "quantity": 1,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-006",
+          "quantity": 100,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-025",
+          "quantity": 1000,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-010",
+          "quantity": 100,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-018",
+          "quantity": 1,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "炒香蔬菜",
+          "body": "洋葱、胡萝卜切碎，以少量油脂炒至焦糖化但不焦黑。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "加入高汤与基底",
+          "body": "加入牛骨高汤及番茄基底，刮起锅底焦化物。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "缓慢浓缩",
+          "body": "保持轻微沸腾并撇除浮沫，收至能薄挂勺背。",
+          "timeSeconds": 2400
+        },
+        {
+          "title": "过滤与校味",
+          "body": "细筛过滤，调整盐度并记录最终产量。",
+          "timeSeconds": 180
+        }
+      ],
+      "yieldAmount": 500,
+      "yieldUnitCode": "ml"
     },
     {
       "seedId": "SAU-004",
@@ -303,7 +539,53 @@
       "ingredientSeeds": [
         "ING-007",
         "ING-001"
-      ]
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-021",
+          "quantity": 180,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-007",
+          "quantity": 0.5,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 180,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-017",
+          "quantity": 1,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "红酒收汁",
+          "body": "红酒与洋葱小火收浓，保留酸度与香气。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "过滤基底",
+          "body": "过滤洋葱，回锅保持温热。",
+          "timeSeconds": 60
+        },
+        {
+          "title": "离火乳化",
+          "body": "离火后分次加入冷黄油，轻轻旋锅乳化。",
+          "timeSeconds": 240
+        },
+        {
+          "title": "完成调味",
+          "body": "以盐和黑胡椒调整，检查酱汁光泽与流动性。",
+          "timeSeconds": 60
+        }
+      ],
+      "yieldAmount": 350,
+      "yieldUnitCode": "g"
     },
     {
       "seedId": "SAU-005",
@@ -328,7 +610,48 @@
       ],
       "ingredientSeeds": [
         "ING-016"
-      ]
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 50,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-016",
+          "quantity": 50,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-025",
+          "quantity": 700,
+          "unitCode": "ml"
+        }
+      ],
+      "steps": [
+        {
+          "title": "制作白色油面糊",
+          "body": "黄油融化后加入面粉，小火搅拌至无生粉气味但不上色。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "分次加入高汤",
+          "body": "分次加入温热鸡高汤，每次搅匀后再继续加入。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "轻煮成熟",
+          "body": "小火轻煮并持续搅拌，直至质地顺滑、可薄挂勺背。",
+          "timeSeconds": 900
+        },
+        {
+          "title": "过滤与调味",
+          "body": "过滤结块，按用途调整盐度与稠度。",
+          "timeSeconds": 120
+        }
+      ],
+      "yieldAmount": 700,
+      "yieldUnitCode": "ml"
     },
     {
       "seedId": "SAU-006",
@@ -356,7 +679,48 @@
         "ING-016",
         "ING-003",
         "ING-007"
-      ]
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 60,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-016",
+          "quantity": 60,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-003",
+          "quantity": 700,
+          "unitCode": "ml"
+        }
+      ],
+      "steps": [
+        {
+          "title": "制作白色油面糊",
+          "body": "黄油融化后加入面粉，小火搅拌约数分钟，不使其明显上色。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "加入温牛奶",
+          "body": "分次加入温牛奶，持续搅拌至无结块。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "熬煮至成熟",
+          "body": "小火熬煮至面粉味消失，达到细腻浓稠状态。",
+          "timeSeconds": 900
+        },
+        {
+          "title": "调味过滤",
+          "body": "加入盐、白胡椒与少量肉豆蔻（如使用），过滤后快速冷却或使用。",
+          "timeSeconds": 120
+        }
+      ],
+      "yieldAmount": 700,
+      "yieldUnitCode": "ml"
     },
     {
       "seedId": "SAU-007",
@@ -381,7 +745,53 @@
       "ingredientSeeds": [
         "ING-005",
         "ING-015"
-      ]
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-023",
+          "quantity": 60,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-019",
+          "quantity": 2,
+          "unitCode": "clove"
+        },
+        {
+          "ingredientSeedId": "ING-005",
+          "quantity": 50,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-015",
+          "quantity": 180,
+          "unitCode": "ml"
+        }
+      ],
+      "steps": [
+        {
+          "title": "处理香草",
+          "body": "罗勒叶洗净并彻底沥干，蒜瓣去皮。",
+          "timeSeconds": 180
+        },
+        {
+          "title": "初步研磨",
+          "body": "罗勒、蒜、帕玛森与少量橄榄油研磨成粗糊。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "调整乳化",
+          "body": "逐步加入橄榄油至可流动但仍有颗粒感的质地。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "校味保存",
+          "body": "调整盐度，表面覆薄油并冷藏；记录制作时间。",
+          "timeSeconds": 60
+        }
+      ],
+      "yieldAmount": 350,
+      "yieldUnitCode": "g"
     },
     {
       "seedId": "SAU-008",
@@ -407,7 +817,53 @@
       "ingredientSeeds": [
         "ING-015",
         "ING-017"
-      ]
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-022",
+          "quantity": 60,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-026",
+          "quantity": 15,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-015",
+          "quantity": 180,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-017",
+          "quantity": 1,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "混合酸性材料",
+          "body": "白酒醋、第戎芥末、盐与黑胡椒先混合均匀。",
+          "timeSeconds": 60
+        },
+        {
+          "title": "缓慢加入油",
+          "body": "持续搅打并缓慢加入橄榄油，形成短暂乳化。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "调整比例",
+          "body": "根据酸度与用途调整油醋比例，避免过度稀释。",
+          "timeSeconds": 60
+        },
+        {
+          "title": "标记与冷藏",
+          "body": "装入洁净密闭容器，标注制作时间并冷藏。",
+          "timeSeconds": 30
+        }
+      ],
+      "yieldAmount": 250,
+      "yieldUnitCode": "ml"
     },
     {
       "seedId": "SAU-009",
@@ -433,7 +889,58 @@
       "ingredientSeeds": [
         "ING-007",
         "ING-002"
-      ]
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-024",
+          "quantity": 300,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-007",
+          "quantity": 0.5,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-025",
+          "quantity": 150,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-002",
+          "quantity": 250,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 20,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "煸炒蘑菇",
+          "body": "蘑菇切片，分批煸炒至水分蒸发并出现浅褐色。",
+          "timeSeconds": 480
+        },
+        {
+          "title": "建立风味基底",
+          "body": "加入洋葱炒软，加入鸡高汤刮净锅底。",
+          "timeSeconds": 180
+        },
+        {
+          "title": "加入奶油浓缩",
+          "body": "加入淡奶油，小火浓缩至适合挂勺的稠度。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "过滤或保留颗粒",
+          "body": "按菜品需要保留蘑菇颗粒或部分打碎，校正盐度。",
+          "timeSeconds": 120
+        }
+      ],
+      "yieldAmount": 500,
+      "yieldUnitCode": "ml"
     },
     {
       "seedId": "SAU-010",
@@ -461,7 +968,424 @@
         "ING-007",
         "ING-015",
         "ING-018"
-      ]
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-010",
+          "quantity": 1000,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-007",
+          "quantity": 1,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-019",
+          "quantity": 2,
+          "unitCode": "clove"
+        },
+        {
+          "ingredientSeedId": "ING-015",
+          "quantity": 30,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-018",
+          "quantity": 2,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "处理番茄",
+          "body": "番茄去蒂切块；必要时短暂焯水去皮。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "炒香底料",
+          "body": "洋葱与蒜以橄榄油炒软，不上深色。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "加入番茄熬煮",
+          "body": "加入番茄与百里香，小火熬煮至水分减少、风味融合。",
+          "timeSeconds": 1800
+        },
+        {
+          "title": "打碎与过滤",
+          "body": "根据用途打碎或过筛，调整盐度与酸度。",
+          "timeSeconds": 180
+        }
+      ],
+      "yieldAmount": 800,
+      "yieldUnitCode": "ml"
+    },
+    {
+      "seedId": "SAU-011",
+      "name": "黑胡椒奶油酱",
+      "englishName": "Creamy Peppercorn Sauce",
+      "family": "复合热酱汁",
+      "usageNotes": "牛排、猪排与烤制肉类",
+      "mainIngredients": "黑胡椒、鸡高汤、淡奶油、黄油",
+      "preparationSummary": "炒香黑胡椒后以高汤收浓，加入奶油煮至挂勺",
+      "keyParameters": "保持轻微沸腾；避免奶油剧烈沸腾",
+      "storageNotes": "建议现制现用；冷藏保存需按门店验证标准执行",
+      "finishedStandard": "胡椒香气清晰，质地顺滑，可均匀挂勺",
+      "adjustableNotes": "以高汤调整稠度，以奶油调整圆润度",
+      "seedNote": "补充完整版本配方与步骤",
+      "techniqueSeeds": [
+        "TECH-005",
+        "TECH-006"
+      ],
+      "standardSeeds": [
+        "STD-001",
+        "STD-006"
+      ],
+      "ingredientSeeds": [
+        "ING-017",
+        "ING-025",
+        "ING-002",
+        "ING-001"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-017",
+          "quantity": 5,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-025",
+          "quantity": 250,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-002",
+          "quantity": 150,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 15,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "炒香胡椒",
+          "body": "粗碎黑胡椒以少量油脂短暂加热，释放香气。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "加入高汤收浓",
+          "body": "加入鸡高汤并收浓至约一半。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "加入奶油",
+          "body": "加入淡奶油轻煮至顺滑，避免剧烈沸腾。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "完成调味",
+          "body": "校正盐度与胡椒强度，过滤或保留胡椒颗粒。",
+          "timeSeconds": 60
+        }
+      ],
+      "yieldAmount": 350,
+      "yieldUnitCode": "ml"
+    },
+    {
+      "seedId": "SAU-012",
+      "name": "蒜香蛋黄酱",
+      "englishName": "Garlic Aioli",
+      "family": "冷制乳化酱汁",
+      "usageNotes": "薯条、海鲜、三明治",
+      "mainIngredients": "蛋黄、第戎芥末、白酒醋、橄榄油、大蒜",
+      "preparationSummary": "以蛋黄与芥末为乳化基底，缓慢加入油并以蒜调味",
+      "keyParameters": "油必须缓慢加入；原料与成品全程冷链管理",
+      "storageNotes": "冷藏密闭保存；保质期按门店验证与食品安全制度确定",
+      "finishedStandard": "乳化稳定、蒜香清晰、无游离油",
+      "adjustableNotes": "以柠檬或醋调酸，以水调整浓稠度",
+      "seedNote": "补充完整版本配方与步骤",
+      "techniqueSeeds": [
+        "TECH-001",
+        "TECH-007"
+      ],
+      "standardSeeds": [
+        "STD-006",
+        "STD-007"
+      ],
+      "ingredientSeeds": [
+        "ING-004",
+        "ING-026",
+        "ING-022",
+        "ING-015",
+        "ING-019"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-004",
+          "quantity": 2,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-026",
+          "quantity": 10,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-022",
+          "quantity": 15,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-015",
+          "quantity": 250,
+          "unitCode": "ml"
+        }
+      ],
+      "steps": [
+        {
+          "title": "准备蛋黄与酸液",
+          "body": "蛋黄、第戎芥末与白酒醋混合至均匀。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "建立乳化",
+          "body": "油以极细流加入并持续搅打，初期少量多次。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "调整浓度",
+          "body": "达到稳定浓稠后加入少量水或柠檬汁调整。",
+          "timeSeconds": 60
+        },
+        {
+          "title": "冷藏标记",
+          "body": "装入洁净容器，标记制作时间并按冷链要求保存。",
+          "timeSeconds": 30
+        }
+      ],
+      "yieldAmount": 300,
+      "yieldUnitCode": "g"
+    },
+    {
+      "seedId": "SAU-013",
+      "name": "香草蒜味油",
+      "englishName": "Herb Garlic Oil",
+      "family": "冷制调味油",
+      "usageNotes": "烤蔬菜、海鲜、面包",
+      "mainIngredients": "橄榄油、大蒜、柠檬、百里香",
+      "preparationSummary": "蒜与柠檬建立风味基底，再加入橄榄油与香草",
+      "keyParameters": "避免长时间常温存放；含鲜蒜油需执行严格冷藏与时限控制",
+      "storageNotes": "制作后立即冷藏，按食品安全制度设定短时使用期限",
+      "finishedStandard": "蒜香清晰、油体洁净、无异味",
+      "adjustableNotes": "可更换香草组合，不建议改变冷链控制",
+      "seedNote": "补充完整版本配方与步骤",
+      "techniqueSeeds": [
+        "TECH-007",
+        "TECH-010"
+      ],
+      "standardSeeds": [
+        "STD-006",
+        "STD-007"
+      ],
+      "ingredientSeeds": [
+        "ING-019",
+        "ING-009",
+        "ING-015",
+        "ING-018"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-019",
+          "quantity": 3,
+          "unitCode": "clove"
+        },
+        {
+          "ingredientSeedId": "ING-009",
+          "quantity": 1,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-015",
+          "quantity": 220,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-018",
+          "quantity": 2,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "处理蒜与香草",
+          "body": "蒜切碎，香草洗净并沥干。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "混合酸味基底",
+          "body": "蒜、柠檬汁与少量盐混合静置片刻。",
+          "timeSeconds": 60
+        },
+        {
+          "title": "加入橄榄油",
+          "body": "逐步加入橄榄油并搅拌，使香气均匀分布。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "调整与保存",
+          "body": "加入切碎香草，调整酸度与盐度，冷藏短期使用。",
+          "timeSeconds": 60
+        }
+      ],
+      "yieldAmount": 350,
+      "yieldUnitCode": "g"
+    },
+    {
+      "seedId": "SAU-014",
+      "name": "烤番茄酱",
+      "englishName": "Roasted Tomato Sauce",
+      "family": "番茄复合酱汁",
+      "usageNotes": "意面、炖菜、烤肉",
+      "mainIngredients": "番茄、洋葱、大蒜、橄榄油",
+      "preparationSummary": "番茄烘烤后与炒香底料合并熬煮，再打碎调整",
+      "keyParameters": "烘烤至边缘焦化；熬煮至目标稠度",
+      "storageNotes": "快速冷却后冷藏或分装冷冻；期限按门店验证标准",
+      "finishedStandard": "番茄味集中、酸甜平衡、质地均匀",
+      "adjustableNotes": "可通过烘烤程度调整甜香与焦香",
+      "seedNote": "补充完整版本配方与步骤",
+      "techniqueSeeds": [
+        "TECH-005",
+        "TECH-006"
+      ],
+      "standardSeeds": [
+        "STD-001",
+        "STD-004",
+        "STD-010"
+      ],
+      "ingredientSeeds": [
+        "ING-010",
+        "ING-007",
+        "ING-019",
+        "ING-015"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-010",
+          "quantity": 800,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-007",
+          "quantity": 0.5,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-019",
+          "quantity": 2,
+          "unitCode": "clove"
+        },
+        {
+          "ingredientSeedId": "ING-015",
+          "quantity": 25,
+          "unitCode": "ml"
+        }
+      ],
+      "steps": [
+        {
+          "title": "烘烤番茄",
+          "body": "番茄切块，拌橄榄油后烘烤至边缘轻微焦化。",
+          "timeSeconds": 1200
+        },
+        {
+          "title": "炒香洋葱与蒜",
+          "body": "洋葱、蒜炒软，加入烤番茄及盘中汁液。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "熬煮融合",
+          "body": "小火熬煮至浓稠，期间压碎番茄。",
+          "timeSeconds": 900
+        },
+        {
+          "title": "打碎校味",
+          "body": "按用途打碎，调整盐度和酸度，记录成品产量。",
+          "timeSeconds": 180
+        }
+      ],
+      "yieldAmount": 400,
+      "yieldUnitCode": "ml"
+    },
+    {
+      "seedId": "SAU-015",
+      "name": "柠檬黄油汁",
+      "englishName": "Lemon Butter Sauce",
+      "family": "热制黄油酱汁",
+      "usageNotes": "鱼类、虾类、蒸煮蔬菜",
+      "mainIngredients": "黄油、柠檬、黑胡椒",
+      "preparationSummary": "低温融化黄油，加入柠檬汁并调整成轻乳化状态",
+      "keyParameters": "低温操作；避免黄油褐化或油水分离",
+      "storageNotes": "即时制作即时使用，不建议反复加热",
+      "finishedStandard": "柠檬香明亮，黄油质地细腻",
+      "adjustableNotes": "可用少量温水调整流动性",
+      "seedNote": "补充完整版本配方与步骤",
+      "techniqueSeeds": [
+        "TECH-001",
+        "TECH-004"
+      ],
+      "standardSeeds": [
+        "STD-001",
+        "STD-006"
+      ],
+      "ingredientSeeds": [
+        "ING-001",
+        "ING-009",
+        "ING-017"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 250,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-009",
+          "quantity": 1,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-017",
+          "quantity": 1,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "融化黄油",
+          "body": "黄油低温融化，避免褐化。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "加入柠檬",
+          "body": "加入柠檬汁与少量柠檬皮屑，轻轻搅匀。",
+          "timeSeconds": 60
+        },
+        {
+          "title": "调整乳化",
+          "body": "少量温水帮助形成轻乳化，控制温度避免分离。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "完成调味",
+          "body": "加入盐与黑胡椒，短时保温并尽快使用。",
+          "timeSeconds": 30
+        }
+      ],
+      "yieldAmount": 350,
+      "yieldUnitCode": "ml"
     }
   ],
   "recipes": [
@@ -496,13 +1420,13 @@
         {
           "ingredientSeedId": "ING-011",
           "label": "三文鱼",
-          "quantity": 300.0,
+          "quantity": 300,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-001",
           "label": "黄油",
-          "quantity": 60.0,
+          "quantity": 60,
           "unitCode": "g"
         },
         {
@@ -510,6 +1434,33 @@
           "label": "柠檬",
           "quantity": 0.5,
           "unitCode": "piece"
+        }
+      ],
+      "steps": [
+        {
+          "title": "处理三文鱼",
+          "body": "检查鱼柳、去除鱼刺并擦干表面水分，按份称量。",
+          "timeSeconds": 180
+        },
+        {
+          "title": "预热煎锅",
+          "body": "锅体预热后加入少量油，确认油面流动但未冒烟。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "香煎鱼柳",
+          "body": "先煎皮面至酥脆，再翻面完成中心熟度控制。",
+          "timeSeconds": 360
+        },
+        {
+          "title": "制作白奶油黄油酱",
+          "body": "按 SAU-001 当前版本制作并检查乳化状态。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "装盘出品",
+          "body": "鱼柳静置后装盘，酱汁沿鱼身侧边淋入。",
+          "timeSeconds": 120
         }
       ]
     },
@@ -545,20 +1496,47 @@
         {
           "ingredientSeedId": "ING-013",
           "label": "牛里脊",
-          "quantity": 360.0,
+          "quantity": 360,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-001",
           "label": "黄油",
-          "quantity": 20.0,
+          "quantity": 20,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-018",
           "label": "百里香",
-          "quantity": 2.0,
+          "quantity": 2,
           "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "修整牛排",
+          "body": "修去多余筋膜，分切并称量，提前回温至适合煎制状态。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "调味与预热",
+          "body": "表面擦干，以盐调味；预热厚底锅。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "煎制牛排",
+          "body": "两面煎上色并煎香脂肪边，按目标熟度控制中心温度。",
+          "timeSeconds": 480
+        },
+        {
+          "title": "静置牛排",
+          "body": "离锅静置，使肉汁重新分布。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "加热半釉汁并装盘",
+          "body": "按 SAU-003 当前版本复热酱汁，切片或整块装盘。",
+          "timeSeconds": 180
         }
       ]
     },
@@ -594,20 +1572,47 @@
         {
           "ingredientSeedId": "ING-012",
           "label": "鸡胸肉",
-          "quantity": 300.0,
+          "quantity": 300,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-002",
           "label": "淡奶油",
-          "quantity": 120.0,
+          "quantity": 120,
           "unitCode": "ml"
         },
         {
           "ingredientSeedId": "ING-001",
           "label": "黄油",
-          "quantity": 15.0,
+          "quantity": 15,
           "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "准备鸡肉",
+          "body": "鸡胸修整、擦干并均匀调味。",
+          "timeSeconds": 180
+        },
+        {
+          "title": "煎香表面",
+          "body": "平底锅中火煎至两面形成均匀金黄色。",
+          "timeSeconds": 360
+        },
+        {
+          "title": "完成中心熟度",
+          "body": "转小火或入烤箱完成加热，使用温度计确认安全中心温度。",
+          "timeSeconds": 480
+        },
+        {
+          "title": "制作奶油蘑菇酱",
+          "body": "按 SAU-009 当前版本制作或复热。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "静置与出品",
+          "body": "鸡肉短暂静置后切片，淋酱出品。",
+          "timeSeconds": 180
         }
       ]
     },
@@ -642,26 +1647,48 @@
         {
           "ingredientSeedId": "ING-010",
           "label": "番茄",
-          "quantity": 250.0,
+          "quantity": 250,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-006",
           "label": "胡萝卜",
-          "quantity": 100.0,
+          "quantity": 100,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-007",
           "label": "洋葱",
-          "quantity": 1.0,
+          "quantity": 1,
           "unitCode": "piece"
         },
         {
           "ingredientSeedId": "ING-018",
           "label": "百里香",
-          "quantity": 2.0,
+          "quantity": 2,
           "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "准备蔬菜",
+          "body": "茄子、西葫芦、甜椒等切成均匀块；本种子配方以现有蔬菜档案作为演示原料。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "分别煎香",
+          "body": "分批煎香蔬菜，避免锅内过满导致出水。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "合并炖煮",
+          "body": "加入番茄基础酱，低温炖至蔬菜熟透但仍保持形状。",
+          "timeSeconds": 1200
+        },
+        {
+          "title": "调整与出品",
+          "body": "检查盐度、酸度和蔬菜完整度，按份装盘。",
+          "timeSeconds": 180
         }
       ]
     },
@@ -694,20 +1721,47 @@
         {
           "ingredientSeedId": "ING-008",
           "label": "土豆",
-          "quantity": 600.0,
+          "quantity": 600,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-001",
           "label": "黄油",
-          "quantity": 80.0,
+          "quantity": 80,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-003",
           "label": "牛奶",
-          "quantity": 100.0,
+          "quantity": 100,
           "unitCode": "ml"
+        }
+      ],
+      "steps": [
+        {
+          "title": "处理土豆",
+          "body": "土豆去皮切均匀块，冷水下锅加热。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "煮至软熟",
+          "body": "保持稳定微沸，煮至刀尖可轻松穿透。",
+          "timeSeconds": 900
+        },
+        {
+          "title": "沥干并蒸发水分",
+          "body": "充分沥水，回锅短暂加热去除表面水分。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "压泥与乳化",
+          "body": "趁热压碎，分次加入黄油与温牛奶拌匀。",
+          "timeSeconds": 240
+        },
+        {
+          "title": "调味与保温",
+          "body": "调整盐度和质地，覆盖保温并尽快使用。",
+          "timeSeconds": 60
         }
       ]
     },
@@ -742,19 +1796,19 @@
         {
           "ingredientSeedId": "ING-010",
           "label": "番茄",
-          "quantity": 400.0,
+          "quantity": 400,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-006",
           "label": "胡萝卜",
-          "quantity": 100.0,
+          "quantity": 100,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-008",
           "label": "土豆",
-          "quantity": 100.0,
+          "quantity": 100,
           "unitCode": "g"
         },
         {
@@ -762,6 +1816,33 @@
           "label": "洋葱",
           "quantity": 0.5,
           "unitCode": "piece"
+        }
+      ],
+      "steps": [
+        {
+          "title": "准备蔬菜",
+          "body": "番茄、胡萝卜、洋葱清洗并切块。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "炒香底料",
+          "body": "洋葱与胡萝卜以橄榄油炒软。",
+          "timeSeconds": 360
+        },
+        {
+          "title": "加入番茄与液体",
+          "body": "加入番茄和适量水或高汤，煮至蔬菜软化。",
+          "timeSeconds": 900
+        },
+        {
+          "title": "打碎与过滤",
+          "body": "搅打至细腻，按需要过筛并调整浓度。",
+          "timeSeconds": 180
+        },
+        {
+          "title": "调味出品",
+          "body": "检查酸度、盐度与温度，分份出品。",
+          "timeSeconds": 120
         }
       ]
     },
@@ -793,14 +1874,36 @@
         {
           "ingredientSeedId": "ING-004",
           "label": "鸡蛋",
-          "quantity": 3.0,
+          "quantity": 3,
           "unitCode": "piece"
         },
         {
           "ingredientSeedId": "ING-001",
           "label": "黄油",
-          "quantity": 10.0,
+          "quantity": 10,
           "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "准备蛋液",
+          "body": "鸡蛋打散至蛋白与蛋黄均匀融合，轻微调味。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "预热锅具",
+          "body": "不粘锅低中火预热，加入黄油并铺匀。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "凝固与折叠",
+          "body": "倒入蛋液，持续轻推形成细嫩凝乳，趁中心仍柔软时折叠。",
+          "timeSeconds": 150
+        },
+        {
+          "title": "整形出品",
+          "body": "将欧姆蛋收口朝下滑入盘中，检查表面无过度上色。",
+          "timeSeconds": 30
         }
       ]
     },
@@ -834,7 +1937,7 @@
         {
           "ingredientSeedId": "ING-005",
           "label": "帕玛森",
-          "quantity": 30.0,
+          "quantity": 30,
           "unitCode": "g"
         },
         {
@@ -846,8 +1949,30 @@
         {
           "ingredientSeedId": "ING-015",
           "label": "橄榄油",
-          "quantity": 30.0,
+          "quantity": 30,
           "unitCode": "ml"
+        }
+      ],
+      "steps": [
+        {
+          "title": "清洗与沥干",
+          "body": "清洗蔬菜并充分沥干，避免沙拉汁被稀释。",
+          "timeSeconds": 240
+        },
+        {
+          "title": "准备配料",
+          "body": "帕玛森刨片，柠檬取汁并处理表皮。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "调制油醋汁",
+          "body": "按 SAU-008 当前版本调匀，使用前再次搅拌。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "拌合与装盘",
+          "body": "出品前轻拌，加入帕玛森并立即装盘。",
+          "timeSeconds": 90
         }
       ]
     },
@@ -882,13 +2007,13 @@
         {
           "ingredientSeedId": "ING-014",
           "label": "虾仁",
-          "quantity": 240.0,
+          "quantity": 240,
           "unitCode": "g"
         },
         {
           "ingredientSeedId": "ING-001",
           "label": "黄油",
-          "quantity": 40.0,
+          "quantity": 40,
           "unitCode": "g"
         },
         {
@@ -896,6 +2021,33 @@
           "label": "柠檬",
           "quantity": 0.25,
           "unitCode": "piece"
+        }
+      ],
+      "steps": [
+        {
+          "title": "处理虾仁",
+          "body": "去除虾线，擦干并按份称量。",
+          "timeSeconds": 180
+        },
+        {
+          "title": "预热煎锅",
+          "body": "锅体预热后加入少量橄榄油。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "快速煎制",
+          "body": "虾仁单层下锅，煎至颜色变化并达到安全熟度。",
+          "timeSeconds": 240
+        },
+        {
+          "title": "制作红酒黄油酱",
+          "body": "按 SAU-004 当前版本制作，检查乳化与酸度。",
+          "timeSeconds": 480
+        },
+        {
+          "title": "装盘",
+          "body": "虾仁排列装盘，酱汁点缀并立即出品。",
+          "timeSeconds": 90
         }
       ]
     },
@@ -928,14 +2080,463 @@
         {
           "ingredientSeedId": "ING-015",
           "label": "橄榄油",
-          "quantity": 40.0,
+          "quantity": 40,
           "unitCode": "ml"
         },
         {
           "ingredientSeedId": "ING-005",
           "label": "帕玛森",
-          "quantity": 30.0,
+          "quantity": 30,
           "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "煮制意面",
+          "body": "沸水充分调味后加入意面，按包装时间煮至弹牙。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "保留煮面水",
+          "body": "出锅前留取少量淀粉水，帮助酱汁附着。",
+          "timeSeconds": 30
+        },
+        {
+          "title": "加热青酱",
+          "body": "小火或离火加入青酱，避免高温破坏罗勒香气。",
+          "timeSeconds": 60
+        },
+        {
+          "title": "乳化拌面",
+          "body": "加入少量煮面水翻拌，使酱汁均匀包裹面条。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "装盘",
+          "body": "刨入帕玛森，检查温度与挂汁状态后出品。",
+          "timeSeconds": 60
+        }
+      ]
+    },
+    {
+      "seedId": "REC-011",
+      "name": "奶油蘑菇意面",
+      "englishName": "Creamy Mushroom Pasta",
+      "category": "DISH",
+      "servings": 2,
+      "yieldUnitCode": "portion",
+      "ingredientText": "意大利面、蘑菇、淡奶油、洋葱、帕玛森芝士",
+      "instructions": "",
+      "allergenNotes": "乳制品；含麸质（意面）",
+      "sauceSeeds": [
+        "SAU-009"
+      ],
+      "techniqueSeeds": [
+        "TECH-005",
+        "TECH-006"
+      ],
+      "standardSeeds": [
+        "STD-001",
+        "STD-002",
+        "STD-006"
+      ],
+      "ingredientSeeds": [
+        "ING-020",
+        "ING-024",
+        "ING-002",
+        "ING-007",
+        "ING-005"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-020",
+          "quantity": 180,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-024",
+          "quantity": 180,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-002",
+          "quantity": 120,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-007",
+          "quantity": 0.5,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-005",
+          "quantity": 25,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "煮制意面",
+          "body": "沸水中加入盐，煮意面至弹牙；保留少量煮面水。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "煸炒蘑菇",
+          "body": "蘑菇切片后分批煸炒至上色并蒸发水分。",
+          "timeSeconds": 420
+        },
+        {
+          "title": "建立奶油酱底",
+          "body": "加入洋葱炒软，加入淡奶油小火收浓。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "合并意面",
+          "body": "加入意面与少量煮面水翻拌，使酱汁均匀附着。",
+          "timeSeconds": 120
+        },
+        {
+          "title": "完成出品",
+          "body": "加入帕玛森调整浓度，检查挂汁后装盘。",
+          "timeSeconds": 60
+        }
+      ]
+    },
+    {
+      "seedId": "REC-012",
+      "name": "蒜香黄油煎虾",
+      "englishName": "Garlic Butter Shrimp",
+      "category": "DISH",
+      "servings": 2,
+      "yieldUnitCode": "portion",
+      "ingredientText": "虾仁、大蒜、黄油、柠檬、百里香",
+      "instructions": "",
+      "allergenNotes": "甲壳类；乳制品",
+      "sauceSeeds": [
+        "SAU-015"
+      ],
+      "techniqueSeeds": [
+        "TECH-004",
+        "TECH-008"
+      ],
+      "standardSeeds": [
+        "STD-001",
+        "STD-006",
+        "STD-007"
+      ],
+      "ingredientSeeds": [
+        "ING-014",
+        "ING-019",
+        "ING-001",
+        "ING-009",
+        "ING-018"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-014",
+          "quantity": 250,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-019",
+          "quantity": 2,
+          "unitCode": "clove"
+        },
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 35,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-009",
+          "quantity": 0.5,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-018",
+          "quantity": 1,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "处理虾仁",
+          "body": "虾仁去虾线、擦干并称量。",
+          "timeSeconds": 180
+        },
+        {
+          "title": "低温煸香大蒜",
+          "body": "黄油融化后加入蒜末，小火煸香，不使蒜变焦。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "煎熟虾仁",
+          "body": "提高火力，虾仁单层煎制至完全熟透。",
+          "timeSeconds": 240
+        },
+        {
+          "title": "调味",
+          "body": "加入柠檬汁与百里香，翻匀并检查咸度。",
+          "timeSeconds": 45
+        },
+        {
+          "title": "装盘出品",
+          "body": "立即装盘，淋入锅中蒜香黄油汁。",
+          "timeSeconds": 30
+        }
+      ]
+    },
+    {
+      "seedId": "REC-013",
+      "name": "香煎鸡胸配黑胡椒奶油酱",
+      "englishName": "Pan-seared Chicken with Peppercorn Sauce",
+      "category": "DISH",
+      "servings": 2,
+      "yieldUnitCode": "portion",
+      "ingredientText": "鸡胸肉、黑胡椒、淡奶油、黄油、鸡高汤",
+      "instructions": "",
+      "allergenNotes": "乳制品",
+      "sauceSeeds": [
+        "SAU-011"
+      ],
+      "techniqueSeeds": [
+        "TECH-004",
+        "TECH-008"
+      ],
+      "standardSeeds": [
+        "STD-001",
+        "STD-002",
+        "STD-006"
+      ],
+      "ingredientSeeds": [
+        "ING-012",
+        "ING-017",
+        "ING-002",
+        "ING-001",
+        "ING-025"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-012",
+          "quantity": 300,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-017",
+          "quantity": 2,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-002",
+          "quantity": 80,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-001",
+          "quantity": 15,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-025",
+          "quantity": 100,
+          "unitCode": "ml"
+        }
+      ],
+      "steps": [
+        {
+          "title": "修整鸡胸",
+          "body": "鸡胸修整厚度，擦干并均匀调味。",
+          "timeSeconds": 180
+        },
+        {
+          "title": "煎制上色",
+          "body": "中火煎至两面金黄，避免频繁翻动。",
+          "timeSeconds": 360
+        },
+        {
+          "title": "完成熟度",
+          "body": "转小火或入烤箱完成加热，使用温度计确认中心温度。",
+          "timeSeconds": 480
+        },
+        {
+          "title": "制作黑胡椒酱",
+          "body": "按 SAU-011 当前版本制作或复热。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "静置装盘",
+          "body": "鸡肉静置后装盘，酱汁另淋或置于侧边。",
+          "timeSeconds": 180
+        }
+      ]
+    },
+    {
+      "seedId": "REC-014",
+      "name": "烤番茄青酱意面",
+      "englishName": "Roasted Tomato Pesto Pasta",
+      "category": "DISH",
+      "servings": 2,
+      "yieldUnitCode": "portion",
+      "ingredientText": "意大利面、番茄、罗勒青酱、橄榄油、帕玛森",
+      "instructions": "",
+      "allergenNotes": "乳制品；含麸质（意面）",
+      "sauceSeeds": [
+        "SAU-007",
+        "SAU-014"
+      ],
+      "techniqueSeeds": [
+        "TECH-005",
+        "TECH-006"
+      ],
+      "standardSeeds": [
+        "STD-001",
+        "STD-002",
+        "STD-006"
+      ],
+      "ingredientSeeds": [
+        "ING-020",
+        "ING-010",
+        "ING-015",
+        "ING-005"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-020",
+          "quantity": 180,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-010",
+          "quantity": 250,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-015",
+          "quantity": 15,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-005",
+          "quantity": 25,
+          "unitCode": "g"
+        },
+        {
+          "sauceSeedId": "SAU-007",
+          "targetKind": "SAUCE",
+          "quantity": 60,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "烤制番茄",
+          "body": "番茄切块，拌少量橄榄油后烤至边缘焦化。",
+          "timeSeconds": 900
+        },
+        {
+          "title": "煮制意面",
+          "body": "煮至弹牙并保留煮面水。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "合并番茄",
+          "body": "平底锅中加入烤番茄与少量烤盘汁。",
+          "timeSeconds": 90
+        },
+        {
+          "title": "加入青酱",
+          "body": "离火加入青酱，避免高温长时间加热。",
+          "timeSeconds": 45
+        },
+        {
+          "title": "乳化装盘",
+          "body": "加入意面和煮面水翻拌，刨入帕玛森后装盘。",
+          "timeSeconds": 90
+        }
+      ]
+    },
+    {
+      "seedId": "REC-015",
+      "name": "法式奶油蘑菇鸡",
+      "englishName": "French Creamy Mushroom Chicken",
+      "category": "DISH",
+      "servings": 2,
+      "yieldUnitCode": "portion",
+      "ingredientText": "鸡胸肉、蘑菇、淡奶油、鸡高汤、洋葱",
+      "instructions": "",
+      "allergenNotes": "乳制品",
+      "sauceSeeds": [
+        "SAU-009"
+      ],
+      "techniqueSeeds": [
+        "TECH-004",
+        "TECH-005",
+        "TECH-006"
+      ],
+      "standardSeeds": [
+        "STD-001",
+        "STD-002",
+        "STD-006"
+      ],
+      "ingredientSeeds": [
+        "ING-012",
+        "ING-024",
+        "ING-002",
+        "ING-025",
+        "ING-007"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-012",
+          "quantity": 300,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-024",
+          "quantity": 200,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-002",
+          "quantity": 100,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-025",
+          "quantity": 80,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-007",
+          "quantity": 0.5,
+          "unitCode": "piece"
+        }
+      ],
+      "steps": [
+        {
+          "title": "准备鸡肉与蘑菇",
+          "body": "鸡胸修整切块，蘑菇切片，洋葱切细。",
+          "timeSeconds": 240
+        },
+        {
+          "title": "煎香鸡肉",
+          "body": "分批煎鸡肉至表面上色，取出备用。",
+          "timeSeconds": 360
+        },
+        {
+          "title": "煸炒蘑菇",
+          "body": "煸炒蘑菇至水分蒸发，加入洋葱炒软。",
+          "timeSeconds": 420
+        },
+        {
+          "title": "合并炖煮",
+          "body": "加入鸡高汤与淡奶油，放回鸡肉，小火煮至熟透。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "校味出品",
+          "body": "检查中心熟度、酱汁浓度与盐度，装盘出品。",
+          "timeSeconds": 120
         }
       ]
     }
@@ -2606,6 +4207,156 @@
       "sourceSeedId": "STD-105",
       "targetSeedId": "ING-010",
       "relationLabel": "适用食材"
+    },
+    {
+      "sourceSeedId": "SAU-011",
+      "targetSeedId": "ING-017",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "SAU-011",
+      "targetSeedId": "TECH-005",
+      "relationLabel": "制作技术"
+    },
+    {
+      "sourceSeedId": "SAU-011",
+      "targetSeedId": "STD-001",
+      "relationLabel": "制作标准"
+    },
+    {
+      "sourceSeedId": "SAU-012",
+      "targetSeedId": "ING-004",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "SAU-012",
+      "targetSeedId": "TECH-001",
+      "relationLabel": "制作技术"
+    },
+    {
+      "sourceSeedId": "SAU-012",
+      "targetSeedId": "STD-006",
+      "relationLabel": "制作标准"
+    },
+    {
+      "sourceSeedId": "SAU-013",
+      "targetSeedId": "ING-019",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "SAU-013",
+      "targetSeedId": "TECH-007",
+      "relationLabel": "制作技术"
+    },
+    {
+      "sourceSeedId": "SAU-013",
+      "targetSeedId": "STD-006",
+      "relationLabel": "制作标准"
+    },
+    {
+      "sourceSeedId": "SAU-014",
+      "targetSeedId": "ING-010",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "SAU-014",
+      "targetSeedId": "TECH-005",
+      "relationLabel": "制作技术"
+    },
+    {
+      "sourceSeedId": "SAU-014",
+      "targetSeedId": "STD-001",
+      "relationLabel": "制作标准"
+    },
+    {
+      "sourceSeedId": "SAU-015",
+      "targetSeedId": "ING-001",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "SAU-015",
+      "targetSeedId": "TECH-001",
+      "relationLabel": "制作技术"
+    },
+    {
+      "sourceSeedId": "SAU-015",
+      "targetSeedId": "STD-001",
+      "relationLabel": "制作标准"
+    },
+    {
+      "sourceSeedId": "REC-011",
+      "targetSeedId": "ING-020",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "REC-011",
+      "targetSeedId": "SAU-009",
+      "relationLabel": "使用酱汁"
+    },
+    {
+      "sourceSeedId": "REC-011",
+      "targetSeedId": "TECH-005",
+      "relationLabel": "制作技术"
+    },
+    {
+      "sourceSeedId": "REC-012",
+      "targetSeedId": "ING-014",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "REC-012",
+      "targetSeedId": "SAU-015",
+      "relationLabel": "使用酱汁"
+    },
+    {
+      "sourceSeedId": "REC-012",
+      "targetSeedId": "TECH-004",
+      "relationLabel": "制作技术"
+    },
+    {
+      "sourceSeedId": "REC-013",
+      "targetSeedId": "ING-012",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "REC-013",
+      "targetSeedId": "SAU-011",
+      "relationLabel": "使用酱汁"
+    },
+    {
+      "sourceSeedId": "REC-013",
+      "targetSeedId": "TECH-004",
+      "relationLabel": "制作技术"
+    },
+    {
+      "sourceSeedId": "REC-014",
+      "targetSeedId": "ING-020",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "REC-014",
+      "targetSeedId": "SAU-007",
+      "relationLabel": "使用酱汁"
+    },
+    {
+      "sourceSeedId": "REC-014",
+      "targetSeedId": "TECH-005",
+      "relationLabel": "制作技术"
+    },
+    {
+      "sourceSeedId": "REC-015",
+      "targetSeedId": "ING-012",
+      "relationLabel": "主要原料"
+    },
+    {
+      "sourceSeedId": "REC-015",
+      "targetSeedId": "SAU-009",
+      "relationLabel": "使用酱汁"
+    },
+    {
+      "sourceSeedId": "REC-015",
+      "targetSeedId": "TECH-004",
+      "relationLabel": "制作技术"
     }
   ]
 }

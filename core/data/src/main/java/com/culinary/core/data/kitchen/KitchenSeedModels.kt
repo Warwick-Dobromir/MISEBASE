@@ -42,6 +42,10 @@ data class KitchenSeedSauce(
     val finishedStandard: String? = null,
     val adjustableNotes: String? = null,
     val seedNote: String? = null,
+    val components: List<KitchenSeedSauceComponent> = emptyList(),
+    val steps: List<KitchenSeedStep> = emptyList(),
+    val yieldAmount: Double = 1.0,
+    val yieldUnitCode: String = "portion",
     val techniqueSeeds: List<String> = emptyList(),
     val standardSeeds: List<String> = emptyList(),
     val ingredientSeeds: List<String> = emptyList(),
@@ -63,14 +67,33 @@ data class KitchenSeedRecipe(
     val standardSeeds: List<String> = emptyList(),
     val ingredientSeeds: List<String> = emptyList(),
     val components: List<KitchenSeedComponent> = emptyList(),
+    val steps: List<KitchenSeedStep> = emptyList(),
+)
+
+@Serializable
+data class KitchenSeedStep(
+    val title: String,
+    val body: String,
+    val timeSeconds: Int = 0,
+)
+
+@Serializable
+data class KitchenSeedSauceComponent(
+    val ingredientSeedId: String,
+    val quantity: Double,
+    val unitCode: String,
+    val isOptional: Boolean = false,
 )
 
 @Serializable
 data class KitchenSeedComponent(
-    val ingredientSeedId: String,
+    val ingredientSeedId: String? = null,
+    val sauceSeedId: String? = null,
+    val targetKind: String = "INGREDIENT",
     val label: String? = null,
     val quantity: Double,
     val unitCode: String,
+    val isOptional: Boolean = false,
 )
 
 @Serializable

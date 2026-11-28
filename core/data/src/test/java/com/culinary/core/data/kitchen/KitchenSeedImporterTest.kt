@@ -97,11 +97,11 @@ class KitchenSeedImporterTest {
             assertThat(first.value.counts)
                 .isEqualTo(
                     KitchenSeedCounts(
-                        ingredients = 18,
-                        sauces = 10,
-                        recipes = 10,
+                        ingredients = 26,
+                        sauces = 15,
+                        recipes = 15,
                         references = 30,
-                        relations = 260,
+                        relations = 290,
                         productionPlans = 2,
                         workPlans = 3,
                     ),
@@ -109,11 +109,11 @@ class KitchenSeedImporterTest {
 
             val second = importer.ensureImported()
             assertThat((second as Outcome.Success).value.imported).isFalse()
-            assertThat(database.ingredientDao().countSeed("v1")).isEqualTo(18)
-            assertThat(database.sauceDao().countSeed("v1")).isEqualTo(10)
+            assertThat(database.ingredientDao().countSeed("v2")).isEqualTo(26)
+            assertThat(database.sauceDao().countSeed("v2")).isEqualTo(15)
             assertThat(database.recipeDao().countSeed("v1")).isEqualTo(10)
-            assertThat(database.kitchenReferenceDao().countSeed("v1")).isEqualTo(30)
-            assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(260)
+            assertThat(database.kitchenReferenceDao().countSeed("v2")).isEqualTo(30)
+            assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(290)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(2)
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(3)
         }
@@ -127,7 +127,7 @@ class KitchenSeedImporterTest {
             assertThat(cleared).isInstanceOf(Outcome.Success::class.java)
             assertThat(importer.status().disabled).isTrue()
             assertThat(importer.status().counts.ingredients).isEqualTo(0)
-            assertThat(database.ingredientDao().countSeed("v1")).isEqualTo(0)
+            assertThat(database.ingredientDao().countSeed("v2")).isEqualTo(0)
             assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(0)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(0)
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(0)
@@ -138,8 +138,8 @@ class KitchenSeedImporterTest {
 
             val reimported = importer.reimport()
             assertThat((reimported as Outcome.Success).value.imported).isTrue()
-            assertThat(importer.status().counts.ingredients).isEqualTo(18)
-            assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(260)
+            assertThat(importer.status().counts.ingredients).isEqualTo(26)
+            assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(290)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(2)
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(3)
         }
