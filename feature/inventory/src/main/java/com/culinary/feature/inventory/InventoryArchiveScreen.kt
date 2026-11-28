@@ -370,9 +370,11 @@ private fun ArchiveDetailScreen(
                     }
                     InventoryArchiveSectionHeader(english = "STOCK OVERVIEW", title = "库存总量")
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs), verticalAlignment = Alignment.Bottom) {
-                        Text(formatAmount(detail.row.onHand), style = CulinaryTextStyles.numeralL, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.width(CulinarySpacing.xs))
-                        Text(detail.archive.stockUnit.symbol, style = CulinaryTextStyles.unit, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            formatArchiveStockQuantity(detail.row.onHand, detail.archive, detail.links),
+                            style = CulinaryTextStyles.numeralL,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                         Spacer(modifier = Modifier.weight(1f))
                         StatusBadge(text = InventoryText.stockStatus(detail.row.status), tone = StatusTone.Accent)
                     }
@@ -743,3 +745,44 @@ private fun archiveDeltaColor(entry: InventoryLedgerEntry) =
         entry.onHandDelta < 0.0 -> CulinaryColorScheme.current.danger
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+
+/** Prefer the package expression configured for this archive; show loose content as a remainder. */
+private fun formatArchiveStockQuantity(
+    amount: Double,
+    archive: com.culinary.core.domain.model.InventoryArchive,
+    links: List<ArchiveProductLink>,
+): String {
+    val link = links.firstOrNull { it.isDefault } ?: links.firstOrNull()
+    if (link != null) {
+        val packageUnitsPerProduct = link.conversionRatio
+        val contentPerArchiveUnit =
+            link.product.contentQty * link.product.stockToContentFactor / packageUnitsPerProduct
+        if (packageUnitsPerProduct > 0.0 && contentPerArchiveUnit > 0.0 &&
+            contentPerArchiveUnit.isFinite()
+        ) {
+            val wholePackages = kotlin.math.floor((amount + 1e-9) / packageUnitsPerProduct)
+            val remainderArchiveUnits = amount - wholePackages * packageUnitsPerProduct
+            val looseContent = remainderArchiveUnits * contentPerArchiveUnit
+            val packageText = "${formatAmount(wholePackages)}${archive.stockUnit.symbol}"
+            return if (looseContent > 1e-7) {
+                "$packageText＋${formatAmount(looseContent)}${link.product.contentUnit.symbol}"
+            } else {
+                packageText
+            }
+        }
+    }
+
+    val expression = archive.unitConversion.orEmpty()
+    val match = Regex("""^\s*1\s*(.+?)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(.+?)\s*$""")
+        .matchEntire(expression)
+    if (match != null && match.groupValues[1].trim() in setOf(archive.stockUnit.symbol, archive.stockUnit.name)) {
+        val contentPerPackage = match.groupValues[2].toDoubleOrNull()
+        if (contentPerPackage != null && contentPerPackage > 0.0) {
+            val wholePackages = kotlin.math.floor(amount + 1e-9)
+            val looseContent = (amount - wholePackages) * contentPerPackage
+            val packageText = "${formatAmount(wholePackages)}${archive.stockUnit.symbol}"
+            return if (looseContent > 1e-7) "$packageText＋${formatAmount(looseContent)}${match.groupValues[3].trim()}" else packageText
+        }
+    }
+    return "${formatAmount(amount)}${archive.stockUnit.symbol}"
+}
