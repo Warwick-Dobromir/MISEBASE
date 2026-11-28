@@ -792,7 +792,6 @@ internal fun IssueScreen(
 @Composable
 private fun ArchiveIssueScreen(
     state: IssueUiState,
-    onBack: () -> Unit,
     onQuantityChange: (String) -> Unit,
     onServingsChange: (String) -> Unit,
     onBuildPlan: () -> Unit,
@@ -813,7 +812,8 @@ private fun ArchiveIssueScreen(
     )
 
     // 份数/用量变化后自动重算，不再要求用户点击“生成出库单”。
-    LaunchedEffect(state.servings, state.quantity, state.mode) {
+    LaunchedEffect(state.servings, state.quantity, state.mode, state.isLoading) {
+        if (state.isLoading) return@LaunchedEffect
         if (state.mode == IssueMode.RECIPE && state.servings.toDoubleOrNull()?.let { it > 0.0 } == true) {
             delay(280)
             onBuildPlan()
@@ -878,7 +878,7 @@ private fun ArchiveIssueScreen(
                                 onDragCancel = { dragging = false; offsetY = 0f },
                             )
                         }
-                        .offset { IntOffset(0, offsetY.roundToInt()) }
+                        .offset { IntOffset(0, animatedOffset.roundToInt()) }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
                     Text(
@@ -1026,7 +1026,7 @@ private fun ArchiveIssueScreen(
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = CulinarySpacing.sm),
                     )
                     Text(
-                        text = "取消                         撕下确认出库  →",
+                        text = "向下撕下确认出库  →",
                         style = MaterialTheme.typography.labelLarge,
                         color = Color(0xFF8A6A2B),
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs),
