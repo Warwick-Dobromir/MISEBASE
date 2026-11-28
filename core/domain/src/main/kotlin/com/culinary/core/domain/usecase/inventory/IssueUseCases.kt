@@ -28,6 +28,7 @@ import com.culinary.core.domain.repository.InventoryArchiveRepository
 import com.culinary.core.domain.repository.RecipeRepository
 import com.culinary.core.domain.repository.SauceRepository
 import com.culinary.core.domain.repository.UnitRepository
+import com.culinary.core.domain.rule.unit.ArchiveQuantityConverter
 import com.culinary.core.domain.rule.unit.UnitConverter
 import com.culinary.core.domain.transaction.TransactionRunner
 import java.time.Instant
@@ -149,8 +150,20 @@ class BuildManualIssuePlanUseCase(
                     .UnitId(unitId),
             )
                 ?: return Outcome.failure(CulinaryError.NotFound("unit", unitId))
+        val links =
+            when (val result = repository.archiveLinks(archive.id)) {
+                is Outcome.Failure -> return result
+                is Outcome.Success -> result.value
+            }
         val converted =
-            when (val result = unitConverter.convert(Quantity(quantity, unit), archive.stockUnit)) {
+            when (
+                val result =
+                    ArchiveQuantityConverter(unitRepository, unitConverter).convert(
+                        Quantity(quantity, unit),
+                        archive.stockUnit,
+                        links,
+                    )
+            ) {
                 is Outcome.Failure -> return result
                 is Outcome.Success -> result.value
             }
