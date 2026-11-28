@@ -50,9 +50,9 @@ private class TestUnitRepository(
 
     override suspend fun create(unit: Unit) = kotlin.Unit
 
-    override suspend fun update(unit: Unit) = Unit
+    override suspend fun update(unit: Unit) = kotlin.Unit
 
-    override suspend fun setActive(id: UnitId, active: Boolean) = Unit
+    override suspend fun setActive(id: UnitId, active: Boolean) = kotlin.Unit
 
     override suspend fun conversionsFor(ingredientId: IngredientId): List<IngredientUnitConversion> =
         emptyList()
