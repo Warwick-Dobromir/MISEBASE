@@ -292,6 +292,11 @@ class IssueViewModel
                         archiveMode = routeRecipeVersionId != null || routeSauceId != null,
                         selectedArchiveId = archive?.archive?.id,
                         unitCode = archive?.archive?.stockUnit?.code.orEmpty(),
+                        error = if (routeSauceId != null && archive == null) {
+                            "未找到与该酱汁关联的库存档案。请先在库存中建立酱汁现货档案，并绑定此酱汁。"
+                        } else {
+                            null
+                        },
                         servings =
                             recipes
                                 .firstOrNull { it.currentVersion?.id?.value == routeRecipeVersionId }
@@ -816,8 +821,10 @@ private fun ArchiveIssueScreen(
     )
 
     // 份数/用量变化后自动重算，不再要求用户点击“生成出库单”。
-    LaunchedEffect(state.servings, state.quantity, state.mode, state.isLoading) {
+    LaunchedEffect(state.servings, state.quantity, state.mode, state.isLoading, state.selectedArchiveId, state.archiveMode) {
         if (state.isLoading) return@LaunchedEffect
+        // 酱汁没有绑定库存现货档案时，不允许触发手工出库计算。
+        if (state.archiveMode && state.mode == IssueMode.MANUAL && state.selectedArchiveId == null) return@LaunchedEffect
         if (state.mode == IssueMode.RECIPE && state.servings.toDoubleOrNull()?.let { it > 0.0 } == true) {
             delay(280)
             onBuildPlan()
@@ -956,6 +963,13 @@ private fun ArchiveIssueScreen(
                                 Text("份", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF666666), modifier = Modifier.padding(start = CulinarySpacing.sm))
                             }
                         }
+                    } else if (state.archiveMode && state.selectedArchiveId == null) {
+                        Text(
+                            text = "尚未关联酱汁现货档案，暂不能计算原料扣减或出库。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CulinaryColorScheme.current.danger,
+                            modifier = Modifier.padding(vertical = CulinarySpacing.md),
+                        )
                     } else {
                         Row(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             CulinaryTextButton(text = "−", onClick = {
