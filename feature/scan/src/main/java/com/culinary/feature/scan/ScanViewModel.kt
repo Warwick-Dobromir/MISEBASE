@@ -48,7 +48,7 @@ class ScanViewModel
         fun onSetMode(mode: ScanMode) {
             if (_uiState.value.lookupInProgress) return
             gate.reset()
-            _uiState.update { it.copy(mode = mode) }
+            _uiState.update { it.copy(mode = mode, codeSelection = null) }
         }
 
         fun onToggleMode() {
@@ -59,6 +59,8 @@ class ScanViewModel
             _uiState.update { state ->
                 state.copy(
                     mode = if (state.mode == ScanMode.STOCK_IN) ScanMode.VIEW_DETAILS else ScanMode.STOCK_IN,
+                    scanning = state.hasCamera && state.cameraAccess == CameraAccessState.GRANTED,
+                    codeSelection = null,
                     matchedArchive = null,
                     successFeedbacks = emptyList(),
                     openArchiveId = null,
@@ -139,6 +141,36 @@ class ScanViewModel
             val state = _uiState.value
             if (!state.showCamera || !state.scanning) return
             if (!gate.offer(capture.normalizedValue, clock.now().toEpochMilli())) return
+            beginCameraCapture(capture)
+        }
+
+        fun onMultipleCodes(selection: ScanCodeSelection) {
+            val state = _uiState.value
+            if (!state.showCamera || !state.scanning || state.lookupInProgress) return
+            _uiState.update { it.copy(scanning = false, codeSelection = selection, torchOn = false) }
+        }
+
+        fun onSelectCode(capture: ScanCapture) {
+            if (_uiState.value.codeSelection == null) return
+            _uiState.update { it.copy(codeSelection = null) }
+            if (!gate.offer(capture.normalizedValue, clock.now().toEpochMilli())) {
+                onCancelCodeSelection()
+                return
+            }
+            beginCameraCapture(capture)
+        }
+
+        fun onCancelCodeSelection() {
+            gate.reset()
+            _uiState.update { state ->
+                state.copy(
+                    codeSelection = null,
+                    scanning = state.showCamera && state.cameraAccess == CameraAccessState.GRANTED,
+                )
+            }
+        }
+
+        private fun beginCameraCapture(capture: ScanCapture) {
             _uiState.update {
                 it.copy(
                     scanning = false,
@@ -147,6 +179,7 @@ class ScanViewModel
                     status = null,
                     error = null,
                     pendingCapture = null,
+                    codeSelection = null,
                 )
             }
             resolveCapture(capture.copy(source = ScanSource.CAMERA))
@@ -341,6 +374,8 @@ class ScanViewModel
                     scanning = state.hasCamera && state.cameraAccess == CameraAccessState.GRANTED,
                     lookupInProgress = false,
                     pendingCapture = null,
+                    codeSelection = null,
+                    codeSelection = null,
                     matchedArchive = null,
                     successFeedbacks = emptyList(),
                     status = null,
@@ -374,6 +409,7 @@ class ScanViewModel
                 it.copy(
                     manualEntry = true,
                     scanning = false,
+                    codeSelection = null,
                     manualError = null,
                     error = null,
                     status = null,

@@ -1,6 +1,7 @@
 package com.culinary.feature.scan.camera
 
 import androidx.camera.view.PreviewView
+import com.culinary.feature.scan.ScanCodeSelection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +31,8 @@ internal fun CameraBarcodePreview(
     onTorchResult: (Boolean) -> Unit,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier,
+    multiCodeSelectionEnabled: Boolean = false,
+    onMultipleCodes: (ScanCodeSelection) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -41,6 +44,7 @@ internal fun CameraBarcodePreview(
         remember {
             PreviewView(context).apply {
                 scaleType = PreviewView.ScaleType.FILL_CENTER
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             }
         }
     val session =
@@ -51,6 +55,8 @@ internal fun CameraBarcodePreview(
                 previewView = previewView,
                 onCapture = { capture -> currentOnCapture(capture) },
                 onError = { message -> currentOnError(message) },
+                multiCodeSelectionEnabled = multiCodeSelectionEnabled,
+                onMultipleCodes = onMultipleCodes,
             )
         }
 

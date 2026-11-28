@@ -3,6 +3,8 @@ package com.culinary.feature.scan.recognize
 import android.annotation.SuppressLint
 import androidx.camera.core.ImageProxy
 import com.culinary.core.domain.barcode.ScanCapture
+import com.culinary.feature.scan.recognize.BarcodeFormatNames
+import com.culinary.feature.scan.recognize.DetectedBarcode
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
@@ -19,7 +21,7 @@ internal class MlKitBarcodeDecoder(
     @SuppressLint("UnsafeOptInUsageError")
     fun decode(
         imageProxy: ImageProxy,
-        onResult: (List<ScanCapture>) -> Unit,
+        onResult: (List<DetectedBarcode>) -> Unit,
         onFailure: (Throwable) -> Unit,
     ) {
         val mediaImage = imageProxy.image
@@ -32,7 +34,28 @@ internal class MlKitBarcodeDecoder(
         scanner
             .process(image)
             .addOnSuccessListener { barcodes ->
-                onResult(BarcodeValueMapper.toCaptures(barcodes.map { it.rawValue to it.format }))
+                val rotation = imageProxy.imageInfo.rotationDegrees
+                val frameWidth = if (rotation == 90 || rotation == 270) imageProxy.height else imageProxy.width
+                val frameHeight = if (rotation == 90 || rotation == 270) imageProxy.width else imageProxy.height
+                onResult(
+                    barcodes.mapNotNull { barcode ->
+                        val capture = BarcodeValueMapper.toCapture(
+                            rawValue = barcode.rawValue,
+                            formatName = BarcodeFormatNames.name(barcode.format),
+                        ) ?: return@mapNotNull null
+                        val bounds = barcode.boundingBox ?: return@mapNotNull null
+                        if (frameWidth <= 0 || frameHeight <= 0) return@mapNotNull null
+                        DetectedBarcode(
+                            capture = capture,
+                            left = (bounds.left.toFloat() / frameWidth).coerceIn(0f, 1f),
+                            top = (bounds.top.toFloat() / frameHeight).coerceIn(0f, 1f),
+                            right = (bounds.right.toFloat() / frameWidth).coerceIn(0f, 1f),
+                            bottom = (bounds.bottom.toFloat() / frameHeight).coerceIn(0f, 1f),
+                            frameWidth = frameWidth,
+                            frameHeight = frameHeight,
+                        )
+                    },
+                )
             }.addOnFailureListener(onFailure)
             .addOnCompleteListener { imageProxy.close() }
     }

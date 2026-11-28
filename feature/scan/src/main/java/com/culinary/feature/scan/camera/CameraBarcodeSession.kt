@@ -1,6 +1,7 @@
 package com.culinary.feature.scan.camera
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -11,7 +12,13 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.culinary.core.domain.barcode.ScanCapture
 import com.culinary.feature.scan.recognize.BarcodeChecksumValidator
+import com.culinary.feature.scan.ScanCodeBounds
+import com.culinary.feature.scan.ScanCodeCandidate
+import com.culinary.feature.scan.ScanCodeSelection
 import com.culinary.feature.scan.recognize.BarcodeFrameConsensus
+import com.culinary.feature.scan.recognize.BarcodeMultiCodeConsensus
+import com.culinary.feature.scan.recognize.BarcodeMultiCodeDecision
+import com.culinary.feature.scan.recognize.DetectedBarcode
 import com.culinary.feature.scan.recognize.MlKitBarcodeDecoder
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.ExecutionException
@@ -37,11 +44,14 @@ internal class CameraBarcodeSession(
     private val previewView: PreviewView,
     private val onCapture: (ScanCapture) -> Unit,
     private val onError: (String) -> Unit,
+    private val multiCodeSelectionEnabled: Boolean = false,
+    private val onMultipleCodes: (ScanCodeSelection) -> Unit = {},
 ) {
     private val executor: ExecutorService =
         Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "culinary-scan-analysis") }
     private val decoder = MlKitBarcodeDecoder()
     private val frameConsensus = BarcodeFrameConsensus()
+    private val multiCodeConsensus = BarcodeMultiCodeConsensus()
     private val analyzing = AtomicBoolean(false)
 
     // ML Kit callbacks may outlive analyze() itself; keep only one decode in flight to preserve frame order.
@@ -67,16 +77,24 @@ internal class CameraBarcodeSession(
                 onResult = { captures ->
                     try {
                         if (analyzing.get() && analysisGeneration.get() == frameGeneration) {
-                            val frameCapture =
-                                captures.firstOrNull { BarcodeChecksumValidator.isValid(it) }
-                            val confirmedCapture = frameConsensus.offer(frameCapture)
-                            if (confirmedCapture != null) {
-                                // A lookup may finish before Compose observes scanning=false.
-                                // Release consensus here instead of relying on an active-state
-                                // transition to reset it; ScanFrameGate still blocks duplicates
-                                // until the ViewModel explicitly resumes the scan session.
-                                frameConsensus.reset()
-                                onCapture(confirmedCapture)
+                            if (multiCodeSelectionEnabled) {
+                                when (val decision = multiCodeConsensus.offer(captures, SystemClock.elapsedRealtime())) {
+                                    is BarcodeMultiCodeDecision.Single -> {
+                                        multiCodeConsensus.reset()
+                                        onCapture(decision.candidate.capture)
+                                    }
+                                    is BarcodeMultiCodeDecision.Multiple -> freezeForCodeSelection(decision.candidates)
+                                    null -> Unit
+                                }
+                            } else {
+                                val frameCapture = captures.firstOrNull {
+                                    BarcodeChecksumValidator.isValid(it.capture)
+                                }?.capture
+                                val confirmedCapture = frameConsensus.offer(frameCapture)
+                                if (confirmedCapture != null) {
+                                    frameConsensus.reset()
+                                    onCapture(confirmedCapture)
+                                }
                             }
                         }
                     } finally {
@@ -149,6 +167,7 @@ internal class CameraBarcodeSession(
     fun setActive(active: Boolean) {
         analysisGeneration.incrementAndGet()
         frameConsensus.reset()
+        multiCodeConsensus.reset()
         // Release a decode slot left by an in-flight ML Kit task. Its stale callback is
         // generation-guarded and cannot release a newer frame's slot after resume.
         decodingFrame.set(false)
@@ -171,6 +190,7 @@ internal class CameraBarcodeSession(
 
         analysisGeneration.incrementAndGet()
         frameConsensus.reset()
+        multiCodeConsensus.reset()
         decodingFrame.set(false)
         analyzing.set(false)
         runCatching { cameraProvider.unbind(previewUseCase, imageAnalysis) }
@@ -187,6 +207,42 @@ internal class CameraBarcodeSession(
             onError("${ERROR_BIND}（${e.message ?: "configuration rejected"}）")
         } catch (e: IllegalStateException) {
             onError("${ERROR_BIND}（${e.message ?: "camera unavailable"}）")
+        }
+    }
+
+    private fun freezeForCodeSelection(candidates: List<DetectedBarcode>) {
+        analysisGeneration.incrementAndGet()
+        analyzing.set(false)
+        decodingFrame.set(false)
+        frameConsensus.reset()
+        multiCodeConsensus.reset()
+        previewView.post {
+            val bitmap = runCatching { previewView.bitmap }.getOrNull()
+            if (bitmap == null || candidates.isEmpty()) {
+                onError("无法冻结当前扫描画面，请重新扫描。")
+                return@post
+            }
+            val frameWidth = candidates.first().frameWidth.toFloat()
+            val frameHeight = candidates.first().frameHeight.toFloat()
+            if (frameWidth <= 0f || frameHeight <= 0f) {
+                onError("无法确定条码位置，请重新扫描。")
+                return@post
+            }
+            val scale = maxOf(bitmap.width / frameWidth, bitmap.height / frameHeight)
+            val offsetX = (bitmap.width - frameWidth * scale) / 2f
+            val offsetY = (bitmap.height - frameHeight * scale) / 2f
+            val mapped = candidates.map { candidate ->
+                val left = (candidate.left * frameWidth * scale + offsetX).coerceIn(0f, bitmap.width.toFloat())
+                val top = (candidate.top * frameHeight * scale + offsetY).coerceIn(0f, bitmap.height.toFloat())
+                val right = (candidate.right * frameWidth * scale + offsetX).coerceIn(0f, bitmap.width.toFloat())
+                val bottom = (candidate.bottom * frameHeight * scale + offsetY).coerceIn(0f, bitmap.height.toFloat())
+                ScanCodeCandidate(candidate.capture, ScanCodeBounds(left, top, right, bottom))
+            }.filter { it.bounds.right > it.bounds.left && it.bounds.bottom > it.bounds.top }
+            if (mapped.size < 2) {
+                onError("无法准确标记多个条码，请重新扫描。")
+                return@post
+            }
+            onMultipleCodes(ScanCodeSelection(bitmap, mapped))
         }
     }
 

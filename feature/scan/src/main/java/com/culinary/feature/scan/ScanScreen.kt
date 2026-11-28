@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.culinary.core.domain.barcode.ScanCapture
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import com.culinary.core.designsystem.component.BrandPageHeader
@@ -80,6 +81,8 @@ internal fun ScanScreen(
     onDismissTorchNotice: () -> Unit,
     cameraContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectCode: (ScanCapture) -> Unit = {},
+    onCancelCodeSelection: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         BrandPageHeader(
@@ -91,18 +94,27 @@ internal fun ScanScreen(
             when {
                 state.showCamera -> {
                     cameraContent()
-                    ScanFrameOverlay(modifier = Modifier.fillMaxSize())
-                    CameraActions(
-                        state = state,
-                        onToggleTorch = onToggleTorch,
-                        onOpenManualEntry = onOpenManualEntry,
-                        onResumeScanning = onResumeScanning,
-                    )
-                    ScanModeButton(
-                        state = state,
-                        onToggleMode = onToggleMode,
-                        modifier = Modifier.align(Alignment.TopStart).padding(CulinarySpacing.sm),
-                    )
+                    val selection = state.codeSelection
+                    if (selection != null) {
+                        ScanCodeSelectionOverlay(
+                            selection = selection,
+                            onSelect = onSelectCode,
+                            onCancel = onCancelCodeSelection,
+                        )
+                    } else {
+                        ScanFrameOverlay(modifier = Modifier.fillMaxSize())
+                        CameraActions(
+                            state = state,
+                            onToggleTorch = onToggleTorch,
+                            onOpenManualEntry = onOpenManualEntry,
+                            onResumeScanning = onResumeScanning,
+                        )
+                        ScanModeButton(
+                            state = state,
+                            onToggleMode = onToggleMode,
+                            modifier = Modifier.align(Alignment.TopStart).padding(CulinarySpacing.sm),
+                        )
+                    }
                 }
 
                 state.manualEntry ->

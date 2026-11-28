@@ -49,6 +49,7 @@ data class ScanUiState(
     val openBatchId: String? = null,
     val pendingCapture: ScanCapture? = null,
     val matchedArchive: InventoryArchive? = null,
+    val codeSelection: ScanCodeSelection? = null,
 ) {
     /** 是否应展示相机预览：必须有相机、已授权、未切到手工输入。 */
     val showCamera: Boolean

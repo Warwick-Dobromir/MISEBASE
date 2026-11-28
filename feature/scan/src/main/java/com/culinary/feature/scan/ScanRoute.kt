@@ -91,6 +91,8 @@ fun ScanRoute(
         onBack = onBack,
         onToggleMode = viewModel::onToggleMode,
         onDismissTorchNotice = viewModel::onTorchNoticeShown,
+        onSelectCode = viewModel::onSelectCode,
+        onCancelCodeSelection = viewModel::onCancelCodeSelection,
         cameraContent = {
             // 查询已有档案时只暂停分析，不释放相机预览；匹配结果提示显示在预览上方。
             if (state.showCamera) {
@@ -101,6 +103,8 @@ fun ScanRoute(
                     onTorchResult = viewModel::onTorchResult,
                     onError = viewModel::onError,
                     modifier = Modifier,
+                    multiCodeSelectionEnabled = true,
+                    onMultipleCodes = viewModel::onMultipleCodes,
                 )
             }
         },
