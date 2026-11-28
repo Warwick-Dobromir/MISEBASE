@@ -919,7 +919,7 @@ private fun ArchiveIssueScreen(
                         muted = Color(0xFF666666),
                     )
                     if (state.mode == IssueMode.RECIPE) {
-                        SlipLine(label = "默认产量", value = state.recipes.firstOrNull { it.currentVersion?.id?.value == state.selectedRecipeVersionId }?.currentVersion?.servings?.let(::formatAmount)?.plus(" 份") ?: "—", ink = Color(0xFF222222), muted = Color(0xFF666666))
+                        SlipLine(label = "默认产量", value = state.recipes.firstOrNull { it.currentVersion?.id?.value == state.selectedRecipeVersionId }?.currentVersion?.servings?.let { formatAmount(it.toDouble()) }?.plus(" 份") ?: "—", ink = Color(0xFF222222), muted = Color(0xFF666666))
                     }
                     SlipRule(Color(0xFFBDBDBD))
                     Text(
