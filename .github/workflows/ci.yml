@@ -20,6 +20,6 @@ jobs:
       - name: Scan module tests and style (independent diagnostic)
         if: always()
         run: ./gradlew :feature:scan:testDebugUnitTest --no-daemon
-      - name: Inventory unit conversion tests (independent diagnostic)
+      - name: Inventory package conversion test (independent diagnostic)
         if: always()
-        run: ./gradlew :core:domain:test --no-daemon
+        run: ./gradlew :feature:inventory:testDebugUnitTest --no-daemon
