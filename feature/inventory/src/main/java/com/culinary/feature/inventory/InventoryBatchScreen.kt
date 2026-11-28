@@ -382,41 +382,34 @@ private fun BatchDetailScreen(
                         SectionHeader(title = "批次操作")
                     }
                     Row(
-                        modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CulinarySpacing.pageHorizontal),
                         horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (batch.isFrozen) {
-                            CulinaryTextButton(
-                                text = "解冻",
-                                onClick = { reasonDialog = FreezeDialogMode.Unfreeze },
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                            )
-                        } else {
-                            CulinaryTextButton(
-                                text = "冻结",
-                                onClick = { reasonDialog = FreezeDialogMode.Freeze },
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                            )
-                        }
+                        CulinaryTextButton(
+                            text = if (batch.isFrozen) "解冻" else "冻结",
+                            onClick = {
+                                reasonDialog =
+                                    if (batch.isFrozen) FreezeDialogMode.Unfreeze else FreezeDialogMode.Freeze
+                            },
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                        )
                         CulinaryTextButton(
                             text = "库位转移",
                             onClick = { transferDialog = true },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         )
-                    }
-                    Row(
-                        modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal),
-                        horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
-                    ) {
                         CulinaryTextButton(
                             text = "打印批次标签",
                             onClick = { onPrintLabel(batch.id) },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         )
                         CulinaryTextButton(
                             text = "纯批次条码",
                             onClick = { onPrintBarcode(batch.id) },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         )
                     }
                     SectionHeader(
