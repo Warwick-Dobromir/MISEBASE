@@ -9,18 +9,23 @@ import com.culinary.core.database.dao.TemporaryBarcodeDao
 import com.culinary.core.domain.barcode.ScanCapture
 import com.culinary.core.domain.barcode.ScanFrameGate
 import com.culinary.core.domain.barcode.ScanSource
+import com.culinary.core.domain.model.BatchLifecycleStatus
+import com.culinary.core.domain.model.InventoryArchive
 import com.culinary.core.domain.repository.InventoryArchiveRepository
 import com.culinary.core.domain.repository.PendingStockDraft
 import com.culinary.core.domain.repository.PendingStockRepository
+import com.culinary.core.domain.usecase.inventory.GetInventoryArchiveDetailUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import javax.inject.Inject
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * 扫码页状态机。
@@ -39,6 +44,7 @@ class ScanViewModel
         private val pendingStockRepository: PendingStockRepository? = null,
         private val temporaryBarcodeDao: TemporaryBarcodeDao? = null,
         private val inventoryBatchDao: InventoryBatchDao? = null,
+        private val getArchiveDetail: GetInventoryArchiveDetailUseCase? = null,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(ScanUiState())
         val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
@@ -50,7 +56,20 @@ class ScanViewModel
         fun onSetMode(mode: ScanMode) {
             if (_uiState.value.lookupInProgress) return
             gate.reset()
-            _uiState.update { it.copy(mode = mode, codeSelection = null) }
+            dismissMatchJob?.cancel()
+            cancelFeedbackDismissJobs()
+            _uiState.update {
+                it.copy(
+                    mode = mode,
+                    codeSelection = null,
+                    matchedArchive = null,
+                    successFeedbacks = emptyList(),
+                    openArchiveId = null,
+                    openBatchId = null,
+                    status = null,
+                    error = null,
+                )
+            }
         }
 
         fun onToggleMode() {
@@ -205,17 +224,36 @@ class ScanViewModel
                 return
             }
             viewModelScope.launch {
-                val batchLabelMatch = inventoryBatchDao?.findByBatchLabelCode(capture.rawValue.trim())
+                val batchLabelMatch = inventoryBatchDao?.findByBatchLabelCode(capture.rawValue.trim().uppercase())
                 if (batchLabelMatch != null) {
+                    if (_uiState.value.mode != ScanMode.VIEW_DETAILS) {
+                        gate.resume()
+                        _uiState.update { state ->
+                            state.copy(
+                                lookupInProgress = false,
+                                scanning = state.hasCamera && state.cameraAccess == CameraAccessState.GRANTED,
+                                pendingCapture = null,
+                                error = "这是批次条码，请切换到扫描查看模式。",
+                            )
+                        }
+                        return@launch
+                    }
+                    val batchResult = batchScanResult(batchLabelMatch.id)
                     gate.resume()
-                    _uiState.update { state ->
-                        state.copy(
-                            lookupInProgress = false,
-                            scanning = false,
-                            pendingCapture = null,
-                            matchedArchive = null,
-                            openBatchId = batchLabelMatch.id,
-                            error = null,
+                    if (batchResult == null) {
+                        _uiState.update { state ->
+                            state.copy(
+                                lookupInProgress = false,
+                                scanning = state.hasCamera && state.cameraAccess == CameraAccessState.GRANTED,
+                                pendingCapture = null,
+                                error = "无法读取该批次的档案信息，请检查批次记录。",
+                            )
+                        }
+                    } else {
+                        showScanFeedback(
+                            archive = batchResult.archive,
+                            batchStatus = batchResult.status,
+                            remainingShelfLife = batchResult.remainingShelfLife,
                         )
                     }
                     return@launch
@@ -224,22 +262,47 @@ class ScanViewModel
                 if (temporaryBarcode != null) {
                     val activeBatchId =
                         temporaryBarcode.batchId.takeIf { temporaryBarcode.status == "ALLOCATED" }
+                    if (activeBatchId != null && _uiState.value.mode == ScanMode.VIEW_DETAILS) {
+                        val batchResult = batchScanResult(activeBatchId)
+                        gate.resume()
+                        if (batchResult == null) {
+                            _uiState.update { state ->
+                                state.copy(
+                                    lookupInProgress = false,
+                                    scanning = state.hasCamera && state.cameraAccess == CameraAccessState.GRANTED,
+                                    pendingCapture = null,
+                                    error = "无法读取该批次的档案信息，请检查批次记录。",
+                                )
+                            }
+                        } else {
+                            showScanFeedback(
+                                archive = batchResult.archive,
+                                batchStatus = batchResult.status,
+                                remainingShelfLife = batchResult.remainingShelfLife,
+                            )
+                        }
+                        return@launch
+                    }
                     val unavailableMessage =
                         when (temporaryBarcode.status) {
-                            "PENDING_CLEAN" -> "此临时条码待清洁，不能用于识别批次或创建新档案。"
-                            "FREE" -> "此临时条码已归还空闲池，旧标签不能继续使用。"
-                            "ALLOCATED" -> if (activeBatchId == null) "临时条码关联批次缺失，请检查条码池。" else null
-                            else -> "此临时条码状态异常，不能继续使用。"
+                            "PENDING_CLEAN" -> "此旧临时条码待清洁，不能用于识别批次或创建新档案。"
+                            "FREE" -> "此旧临时条码已失效，不能继续使用。"
+                            "ALLOCATED" ->
+                                if (activeBatchId == null) {
+                                    "旧临时条码关联批次缺失，请检查历史记录。"
+                                } else {
+                                    "这是旧批次条码，请切换到扫描查看模式。"
+                                }
+                            else -> "此旧临时条码状态异常，不能继续使用。"
                         }
                     gate.resume()
                     _uiState.update { state ->
                         state.copy(
                             lookupInProgress = false,
-                            scanning = activeBatchId == null &&
-                                state.hasCamera && state.cameraAccess == CameraAccessState.GRANTED,
+                            scanning = state.hasCamera && state.cameraAccess == CameraAccessState.GRANTED,
                             pendingCapture = null,
                             matchedArchive = null,
-                            openBatchId = activeBatchId,
+                            openBatchId = null,
                             error = unavailableMessage,
                         )
                     }
@@ -293,7 +356,12 @@ class ScanViewModel
                             return@launch
                         }
 
-                        if (_uiState.value.mode == ScanMode.VIEW_DETAILS || _uiState.value.mode == ScanMode.BARCODE_ASSIGNMENT) {
+                        if (_uiState.value.mode == ScanMode.VIEW_DETAILS) {
+                            gate.resume()
+                            showScanFeedback(archive = archive)
+                            return@launch
+                        }
+                        if (_uiState.value.mode == ScanMode.BARCODE_ASSIGNMENT) {
                             gate.resume()
                             _uiState.update { state ->
                                 state.copy(
@@ -474,6 +542,119 @@ class ScanViewModel
 
         fun onDismissError() {
             _uiState.update { it.copy(error = null) }
+        }
+
+        private data class BatchScanResult(
+            val archive: InventoryArchive,
+            val status: String,
+            val remainingShelfLife: String,
+        )
+
+        private suspend fun batchScanResult(batchId: String): BatchScanResult? {
+            val batchDao = inventoryBatchDao ?: return null
+            val detailUseCase = getArchiveDetail ?: return null
+            val batchEntity = batchDao.findById(batchId) ?: return null
+            val archiveId = batchEntity.archiveId ?: return null
+            val detail =
+                when (val result = detailUseCase(archiveId)) {
+                    is Outcome.Failure -> return null
+                    is Outcome.Success -> result.value
+                }
+            val batch = detail.batches.firstOrNull { it.id == batchId } ?: return null
+            val today = LocalDate.now()
+            val remainingDays = batch.expiresOn?.let { ChronoUnit.DAYS.between(today, it) }
+            val lifecycle =
+                when {
+                    remainingDays != null && remainingDays < 0 -> "已过期"
+                    batch.status == BatchLifecycleStatus.ACTIVE -> "在库"
+                    batch.status == BatchLifecycleStatus.FROZEN -> "冻结"
+                    batch.status == BatchLifecycleStatus.RECYCLED -> "已回收"
+                    batch.status == BatchLifecycleStatus.DEPLETED -> "已耗尽"
+                    batch.status == BatchLifecycleStatus.EXPIRED -> "已过期"
+                    batch.status == BatchLifecycleStatus.DISCARDED -> "已报废"
+                    else -> "状态未知"
+                }
+            val shelfLifeTier =
+                if (
+                    remainingDays == null ||
+                    remainingDays <= 0 ||
+                    batch.status !in setOf(BatchLifecycleStatus.ACTIVE, BatchLifecycleStatus.FROZEN) ||
+                    batch.productionDate == null ||
+                    batch.expiresOn == null
+                ) {
+                    null
+                } else {
+                    val totalDays = ChronoUnit.DAYS.between(batch.productionDate, batch.expiresOn).coerceAtLeast(1)
+                    val ratio = remainingDays.toDouble() / totalDays.toDouble()
+                    when {
+                        ratio > 0.5 -> "正常"
+                        ratio > 0.2 -> "关注"
+                        else -> "临期"
+                    }
+                }
+            val remainingText =
+                when {
+                    remainingDays == null -> "效期未登记"
+                    batch.status == BatchLifecycleStatus.EXPIRED &&
+                        remainingDays != null &&
+                        remainingDays >= 0 -> "已标记过期"
+                    remainingDays != null && remainingDays < 0 -> "已过期 ${-remainingDays} 天"
+                    remainingDays == 0L -> "今日到期"
+                    else -> "剩余 ${remainingDays} 天"
+                }
+            return BatchScanResult(
+                archive = detail.archive,
+                status = listOfNotNull(lifecycle, shelfLifeTier).distinct().joinToString(" · "),
+                remainingShelfLife = remainingText,
+            )
+        }
+
+        private fun showScanFeedback(
+            archive: InventoryArchive,
+            batchStatus: String? = null,
+            remainingShelfLife: String? = null,
+        ) {
+            val feedback = ScanSuccessFeedback(
+                id = ++feedbackSequence,
+                name = archive.name,
+                brand = archive.brand,
+                specification = archive.productSpecification,
+                batchStatus = batchStatus,
+                remainingShelfLife = remainingShelfLife,
+                imageUri = archive.imageUri,
+            )
+            val retainedIds = _uiState.value.successFeedbacks
+                .takeLast(MAX_SUCCESS_FEEDBACKS - 1)
+                .map { it.id }
+                .toSet()
+            _uiState.value.successFeedbacks
+                .filterNot { it.id in retainedIds }
+                .forEach { old -> feedbackDismissJobs.remove(old.id)?.cancel() }
+            _uiState.update { state ->
+                state.copy(
+                    lookupInProgress = false,
+                    scanning = state.hasCamera && state.cameraAccess == CameraAccessState.GRANTED,
+                    manualEntry =
+                        if (state.hasCamera && state.cameraAccess == CameraAccessState.GRANTED) {
+                            false
+                        } else {
+                            state.manualEntry
+                        },
+                    matchedArchive = archive,
+                    successFeedbacks = (state.successFeedbacks + feedback).takeLast(MAX_SUCCESS_FEEDBACKS),
+                    openArchiveId = null,
+                    openBatchId = null,
+                    status = null,
+                    error = null,
+                )
+            }
+            scheduleFeedbackDismissal(feedback.id)
+            dismissMatchJob?.cancel()
+            dismissMatchJob =
+                viewModelScope.launch {
+                    delay(MATCH_NOTICE_MILLIS)
+                    _uiState.update { it.copy(matchedArchive = null) }
+                }
         }
 
         private fun scheduleFeedbackDismissal(feedbackId: Long) {

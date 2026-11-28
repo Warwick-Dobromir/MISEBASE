@@ -380,6 +380,20 @@ private fun ScanSuccessStack(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
+                                    val batchInfo =
+                                        listOfNotNull(
+                                            feedback.batchStatus?.takeIf { it.isNotBlank() },
+                                            feedback.remainingShelfLife?.takeIf { it.isNotBlank() },
+                                        ).joinToString(" · ")
+                                    if (batchInfo.isNotBlank()) {
+                                        Text(
+                                            text = batchInfo,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFFD2BA8A),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                                 if (feedback.success) {
                                     Icon(

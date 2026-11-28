@@ -793,9 +793,8 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
                 )
             },
             onPrintBarcode = { batchId ->
-                navController.navigate(
-                    InventoryRoutes.printPreview("BATCH_CODE", batchId, 50),
-                )
+                val route = InventoryRoutes.printPreview("BATCH_CODE", batchId, 50)
+                navController.navigate(route)
             },
         )
     }
