@@ -89,7 +89,7 @@ class KitchenSeedImporterTest {
     }
 
     @Test
-    fun `imports v1 once and does not duplicate on second start`() =
+    fun `imports v2 once and does not duplicate on second start`() =
         runBlocking {
             val first = importer.ensureImported()
             assertThat(first).isInstanceOf(Outcome.Success::class.java)
@@ -111,7 +111,7 @@ class KitchenSeedImporterTest {
             assertThat((second as Outcome.Success).value.imported).isFalse()
             assertThat(database.ingredientDao().countSeed("v2")).isEqualTo(26)
             assertThat(database.sauceDao().countSeed("v2")).isEqualTo(15)
-            assertThat(database.recipeDao().countSeed("v1")).isEqualTo(10)
+            assertThat(database.recipeDao().countSeed("v2")).isEqualTo(15)
             assertThat(database.kitchenReferenceDao().countSeed("v2")).isEqualTo(30)
             assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(290)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(2)
@@ -134,7 +134,7 @@ class KitchenSeedImporterTest {
 
             val afterClear = importer.ensureImported()
             assertThat((afterClear as Outcome.Success).value.imported).isFalse()
-            assertThat(database.ingredientDao().countSeed("v1")).isEqualTo(0)
+            assertThat(database.ingredientDao().countSeed("v2")).isEqualTo(0)
 
             val reimported = importer.reimport()
             assertThat((reimported as Outcome.Success).value.imported).isTrue()
