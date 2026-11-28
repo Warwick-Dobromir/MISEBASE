@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -38,8 +39,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.common.Outcome
-import com.culinary.core.designsystem.component.CulinaryButton
-import com.culinary.core.designsystem.component.CulinaryButtonVariant
 import com.culinary.core.designsystem.component.CulinaryFilterPill
 import com.culinary.core.designsystem.component.CulinaryTextButton
 import com.culinary.core.designsystem.component.EmptyState
@@ -612,14 +611,13 @@ internal fun PrintPreviewScreen(
             ) {
                 PageHeader(
                     eyebrow = "PRINT",
-                    title = "打印预览 · " + state.title,
+                    title = state.title,
                     supporting =
                         if (state.labelPlan != null) {
-                            "实体标签预览；打印失败不会回滚库存，可重新打印。"
+                            "打印预览 · 实体标签；打印失败不会回滚库存，可重新打印。"
                         } else {
-                            "预览按 58/80mm 比例显示；打印失败不会回滚库存，可重新打印。"
+                            "打印预览 · 58/80mm 单据；打印失败不会回滚库存，可重新打印。"
                         },
-                    actions = { CulinaryTextButton(text = "返回", onClick = onBack) },
                 )
                 Column(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
                     state.message?.let { text ->
@@ -686,19 +684,21 @@ internal fun PrintPreviewScreen(
                         } else {
                             SlipPreview(plan = requireNotNull(plan))
                         }
-                        CulinaryButton(
-                            text = if (state.isPrinting) "正在打印" else "打印",
+                        CulinaryTextButton(
+                            text = if (state.isPrinting) "正在打印…" else "打印",
                             onClick = onPrint,
-                            enabled = !state.isPrinting,
-                            loading = state.isPrinting,
-                            modifier = Modifier.fillMaxWidth().padding(top = CulinarySpacing.block),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = CulinarySpacing.block)
+                                .defaultMinSize(minHeight = 52.dp),
                         )
-                        CulinaryButton(
+                        CulinaryTextButton(
                             text = "重新打印",
                             onClick = onReprint,
-                            variant = CulinaryButtonVariant.Secondary,
-                            enabled = !state.isPrinting,
-                            modifier = Modifier.fillMaxWidth().padding(top = CulinarySpacing.xs),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = CulinarySpacing.xs)
+                                .defaultMinSize(minHeight = 48.dp),
                         )
                         Text(
                             text = "说明：打印失败只把打印任务标记为失败，库存已记账且不会回滚。",
