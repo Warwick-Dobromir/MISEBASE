@@ -2,9 +2,6 @@ package com.culinary.feature.scan.recognize
 
 import android.annotation.SuppressLint
 import androidx.camera.core.ImageProxy
-import com.culinary.core.domain.barcode.ScanCapture
-import com.culinary.feature.scan.recognize.BarcodeFormatNames
-import com.culinary.feature.scan.recognize.DetectedBarcode
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage

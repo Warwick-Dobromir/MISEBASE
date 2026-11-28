@@ -23,8 +23,9 @@ internal class BarcodeMultiCodeConsensus(
     @Synchronized
     fun offer(frame: List<DetectedBarcode>, nowMillis: Long): BarcodeMultiCodeDecision? {
         if (confirmed) return null
-        if (startedAt == null) startedAt = nowMillis
-        frame.filter { BarcodeChecksumValidator.isValid(it.capture) }
+        val validFrame = frame.filter { BarcodeChecksumValidator.isValid(it.capture) }
+        if (validFrame.isNotEmpty() && startedAt == null) startedAt = nowMillis
+        validFrame
             .distinctBy { "${it.capture.format.orEmpty()}:${it.capture.normalizedValue}" }
             .forEach { detected ->
             val key = "${detected.capture.format.orEmpty()}:${detected.capture.normalizedValue}"

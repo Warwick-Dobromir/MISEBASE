@@ -1,7 +1,6 @@
 package com.culinary.feature.scan.camera
 
 import androidx.camera.view.PreviewView
-import com.culinary.feature.scan.ScanCodeSelection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.culinary.core.domain.barcode.ScanCapture
+import com.culinary.feature.scan.ScanCodeSelection
 
 /**
  * CameraX 预览 + 识别（真实相机入口）。

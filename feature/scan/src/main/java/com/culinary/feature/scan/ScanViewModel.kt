@@ -375,7 +375,6 @@ class ScanViewModel
                     lookupInProgress = false,
                     pendingCapture = null,
                     codeSelection = null,
-                    codeSelection = null,
                     matchedArchive = null,
                     successFeedbacks = emptyList(),
                     status = null,

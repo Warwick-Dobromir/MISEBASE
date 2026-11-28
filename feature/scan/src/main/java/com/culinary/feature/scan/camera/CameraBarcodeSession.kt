@@ -11,10 +11,10 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.culinary.core.domain.barcode.ScanCapture
-import com.culinary.feature.scan.recognize.BarcodeChecksumValidator
 import com.culinary.feature.scan.ScanCodeBounds
 import com.culinary.feature.scan.ScanCodeCandidate
 import com.culinary.feature.scan.ScanCodeSelection
+import com.culinary.feature.scan.recognize.BarcodeChecksumValidator
 import com.culinary.feature.scan.recognize.BarcodeFrameConsensus
 import com.culinary.feature.scan.recognize.BarcodeMultiCodeConsensus
 import com.culinary.feature.scan.recognize.BarcodeMultiCodeDecision
@@ -219,12 +219,14 @@ internal class CameraBarcodeSession(
         previewView.post {
             val bitmap = runCatching { previewView.bitmap }.getOrNull()
             if (bitmap == null || candidates.isEmpty()) {
+                analyzing.set(true)
                 onError("无法冻结当前扫描画面，请重新扫描。")
                 return@post
             }
             val frameWidth = candidates.first().frameWidth.toFloat()
             val frameHeight = candidates.first().frameHeight.toFloat()
             if (frameWidth <= 0f || frameHeight <= 0f) {
+                analyzing.set(true)
                 onError("无法确定条码位置，请重新扫描。")
                 return@post
             }
@@ -239,6 +241,7 @@ internal class CameraBarcodeSession(
                 ScanCodeCandidate(candidate.capture, ScanCodeBounds(left, top, right, bottom))
             }.filter { it.bounds.right > it.bounds.left && it.bounds.bottom > it.bounds.top }
             if (mapped.size < 2) {
+                analyzing.set(true)
                 onError("无法准确标记多个条码，请重新扫描。")
                 return@post
             }
