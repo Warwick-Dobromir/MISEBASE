@@ -162,6 +162,7 @@ class BuildManualIssuePlanUseCase(
                         Quantity(quantity, unit),
                         archive.stockUnit,
                         links,
+                        archiveUnitConversion = archive.unitConversion,
                     )
             ) {
                 is Outcome.Failure -> return result
