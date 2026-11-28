@@ -780,13 +780,26 @@ private fun InventoryLabelPreview(plan: InventoryLabelPlan) {
             } else {
                 Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFF999999)))
             }
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = plan.batchCode,
-                    color = Color(0xFF111111),
-                    fontSize = if (plan.kind == InventoryLabelKind.MANAGEMENT) 13.sp else 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+            if (plan.kind == InventoryLabelKind.MANAGEMENT) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = "批次编码 / BATCH ID", color = Color(0xFF555555), fontSize = 6.sp)
+                    Box(modifier = Modifier.weight(1f))
+                    Text(
+                        text = plan.batchCode,
+                        color = Color(0xFF111111),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            } else {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = plan.batchCode,
+                        color = Color(0xFF111111),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
             Canvas(
                 modifier =

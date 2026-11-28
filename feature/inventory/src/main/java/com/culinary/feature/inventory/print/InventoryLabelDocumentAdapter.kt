@@ -164,7 +164,8 @@ class InventoryLabelDocumentAdapter(
         val codeBaseline = metadataBaseline + 14f
         val barcodeTop = codeBaseline + 5f
         val barcodeHeight = min(24f, height - 20f - barcodeTop)
-        drawTextCentered(canvas, plan.batchCode, width / 2f, codeBaseline, 10f, bold)
+        drawText(canvas, "批次编码 / BATCH ID", margin, codeBaseline, 5.2f, regular)
+        drawTextRight(canvas, plan.batchCode, width - margin, codeBaseline, 10f, bold)
         drawBarcode(canvas, margin + 4f, barcodeTop, width - margin * 2f - 8f, barcodeHeight)
         drawText(canvas, "入库人签字", margin, height - 10f, 5.8f, regular)
         line(canvas, margin + 31f, height - 7f, width - margin, height - 7f)
