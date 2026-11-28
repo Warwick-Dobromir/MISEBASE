@@ -2,26 +2,30 @@ package com.culinary.feature.inventory
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -29,9 +33,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.common.Outcome
 import com.culinary.core.designsystem.component.CulinaryButton
@@ -48,29 +52,35 @@ import com.culinary.core.designsystem.component.StatusTone
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.domain.model.InventoryLedgerEntry
 import com.culinary.core.domain.model.LedgerEntryType
+import com.culinary.core.domain.model.PrintJobRecord
 import com.culinary.core.domain.model.PrintKind
 import com.culinary.core.domain.model.PrintStatus
-import com.culinary.core.domain.model.PrintJobRecord
 import com.culinary.core.domain.usecase.inventory.CreatePrintJobUseCase
+import com.culinary.core.domain.usecase.inventory.GetInventoryArchiveDetailUseCase
 import com.culinary.core.domain.usecase.inventory.InventoryLedgerUseCases
 import com.culinary.core.domain.usecase.inventory.ListInventoryArchivesUseCase
 import com.culinary.core.domain.usecase.inventory.ListStorageLocationsUseCase
 import com.culinary.core.domain.usecase.inventory.PrintJobUseCases
+import com.culinary.feature.inventory.print.InventoryLabelKind
+import com.culinary.feature.inventory.print.InventoryLabelPlan
 import com.culinary.feature.inventory.print.InventoryPrintService
 import com.culinary.feature.inventory.print.PrintResult
 import com.culinary.feature.inventory.print.SlipLayout
 import com.culinary.feature.inventory.print.SlipLine
 import com.culinary.feature.inventory.print.SlipRenderPlan
 import com.culinary.feature.inventory.print.SlipTextBuilder
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.oned.Code128Writer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import javax.inject.Inject
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import javax.inject.Inject
 
 // ---------------------------------------------------------------------------
 // 路由
@@ -113,6 +123,7 @@ data class PrintPreviewUiState(
     val refId: String = "",
     val widthMm: Int = 80,
     val plan: SlipRenderPlan? = null,
+    val labelPlan: InventoryLabelPlan? = null,
     val jobId: String? = null,
     val jobStatus: PrintStatus? = null,
     val reprintCount: Int = 0,
@@ -128,7 +139,8 @@ data class PrintPreviewUiState(
         get() =
             when (kind) {
                 "ISSUE" -> "出库单"
-                "LABEL" -> "批次标签"
+                "LABEL" -> "批次管理标签"
+                "BATCH_CODE" -> "纯批次条码"
                 else -> "入库单"
             }
 
@@ -137,6 +149,7 @@ data class PrintPreviewUiState(
             when (kind) {
                 "ISSUE" -> "issue_slip"
                 "LABEL" -> "inventory_batch"
+                "BATCH_CODE" -> "inventory_batch_code"
                 else -> "stock_receipt"
             }
 }
@@ -152,6 +165,7 @@ class PrintPreviewViewModel
         private val listLocations: ListStorageLocationsUseCase,
         private val printJobs: PrintJobUseCases,
         private val createPrintJob: CreatePrintJobUseCase,
+        private val getArchiveDetail: GetInventoryArchiveDetailUseCase,
     ) : ViewModel() {
         private val kind: String =
             savedStateHandle.get<String>(InventoryRoutes.ARG_PRINT_KIND)
@@ -163,9 +177,14 @@ class PrintPreviewViewModel
         private val refId: String = savedStateHandle.get<String>(InventoryRoutes.ARG_REF_ID).orEmpty()
 
         private val routeWidth: Int =
-            when (savedStateHandle.get<String>(InventoryRoutes.ARG_WIDTH)?.toIntOrNull()) {
-                58 -> 58
-                else -> 80
+            when (kind) {
+                "LABEL" -> 70
+                "BATCH_CODE" -> 50
+                else ->
+                    when (savedStateHandle.get<String>(InventoryRoutes.ARG_WIDTH)?.toIntOrNull()) {
+                        58 -> 58
+                        else -> 80
+                    }
             }
 
         private val _uiState =
@@ -212,7 +231,38 @@ class PrintPreviewViewModel
                         is Outcome.Failure -> null
                         is Outcome.Success -> result.value
                     }
-                val width = job?.paperWidthMm ?: state.widthMm
+                val isLabel = state.kind == "LABEL" || state.kind == "BATCH_CODE"
+                val labelPlan =
+                    if (isLabel) {
+                        val archiveId = entries.firstNotNullOfOrNull { it.archiveId }
+                        val detail =
+                            archiveId?.let {
+                                when (val result = getArchiveDetail(it)) {
+                                    is Outcome.Failure -> null
+                                    is Outcome.Success -> result.value
+                                }
+                            }
+                        val batch = detail?.batches?.firstOrNull { it.id == state.refId }
+                        val code = batch?.batchLabelCode
+                        if (detail != null && batch != null && !code.isNullOrBlank()) {
+                            InventoryLabelPlan(
+                                kind = if (state.kind == "LABEL") InventoryLabelKind.MANAGEMENT else InventoryLabelKind.BARCODE,
+                                productName = detail.archive.name,
+                                englishName = detail.archive.englishName,
+                                brand = detail.archive.brand,
+                                specification = detail.archive.productSpecification,
+                                productionDate = batch.productionDate?.toString(),
+                                expiryDate = batch.expiresOn?.toString(),
+                                receivedAt = detailTime(batch.receivedAt),
+                                batchCode = code,
+                            )
+                        } else {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                val width = if (isLabel) state.widthMm else job?.paperWidthMm ?: state.widthMm
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -220,7 +270,9 @@ class PrintPreviewViewModel
                         jobId = job?.id,
                         jobStatus = job?.status,
                         reprintCount = job?.reprintCount ?: 0,
-                        plan = buildPlan(state.kind, width, entries, archiveNames, locationNames),
+                        plan = if (isLabel) null else buildPlan(state.kind, width, entries, archiveNames, locationNames),
+                        labelPlan = labelPlan,
+                        error = if (isLabel && labelPlan == null) "批次标签信息不完整，缺少批次编码或批次档案。" else null,
                     )
                 }
             }
@@ -229,7 +281,7 @@ class PrintPreviewViewModel
         /** 只切换纸宽：复用同一组逻辑行，重新折行与估算高度。 */
         fun selectWidth(widthMm: Int) {
             val state = _uiState.value
-            if (state.widthMm == widthMm) return
+            if (state.labelPlan != null || state.widthMm == widthMm) return
             val plan = state.plan
             _uiState.update {
                 it.copy(
@@ -246,7 +298,7 @@ class PrintPreviewViewModel
         ): Outcome<List<InventoryLedgerEntry>> =
             when (kind) {
                 "ISSUE" -> ledger.forReference("issue_slip", refId)
-                "LABEL" -> ledger.forBatch(refId)
+                "LABEL", "BATCH_CODE" -> ledger.forBatch(refId)
                 else -> {
                     val byReference = ledger.forReference("stock_receipt", refId)
                     when (byReference) {
@@ -378,7 +430,9 @@ class PrintPreviewViewModel
         /** 打印：成功标记已打印，失败标记打印失败；两种情况都不改变库存。 */
         fun print(service: InventoryPrintService) {
             val state = _uiState.value
-            val plan = state.plan ?: run {
+            val slipPlan = state.plan
+            val labelPlan = state.labelPlan
+            if (slipPlan == null && labelPlan == null) {
                 _uiState.update { it.copy(error = "没有可打印的内容。") }
                 return
             }
@@ -386,7 +440,10 @@ class PrintPreviewViewModel
             viewModelScope.launch {
                 _uiState.update { it.copy(isPrinting = true, printFailed = false, failureReason = null, error = null) }
                 val jobId = ensureJob(state)
-                when (val result = service.print(jobName(state), plan)) {
+                val result =
+                    if (labelPlan != null) service.printLabel(jobName(state), labelPlan)
+                    else service.print(jobName(state), requireNotNull(slipPlan))
+                when (result) {
                     is PrintResult.Started -> {
                         val job = jobId?.let { id -> markPrintedJob(id) }
                         _uiState.update {
@@ -395,7 +452,7 @@ class PrintPreviewViewModel
                                 printed = true,
                                 jobStatus = PrintStatus.PRINTED,
                                 reprintCount = job?.reprintCount ?: it.reprintCount,
-                                message = "已提交打印（${plan.widthMm}mm）。",
+                                message = if (labelPlan != null) "已提交标签打印。" else "已提交单据打印。",
                             )
                         }
                     }
@@ -420,13 +477,18 @@ class PrintPreviewViewModel
         /** 重新打印：先把任务置回待打印（计数 +1），再打印一次。 */
         fun reprint(service: InventoryPrintService) {
             val state = _uiState.value
-            val plan = state.plan ?: return
+            val slipPlan = state.plan
+            val labelPlan = state.labelPlan
+            if (slipPlan == null && labelPlan == null) return
             if (state.isPrinting) return
             viewModelScope.launch {
                 _uiState.update { it.copy(isPrinting = true, error = null) }
                 val jobId = state.jobId ?: ensureJob(state)
                 val refreshed = jobId?.let { id -> markPendingJob(id) }
-                when (val result = service.print(jobName(state), plan)) {
+                val result =
+                    if (labelPlan != null) service.printLabel(jobName(state), labelPlan)
+                    else service.print(jobName(state), requireNotNull(slipPlan))
+                when (result) {
                     is PrintResult.Started -> {
                         val job = jobId?.let { id -> markPrintedJob(id) }
                         _uiState.update {
@@ -463,7 +525,7 @@ class PrintPreviewViewModel
             val kindValue =
                 when (state.kind) {
                     "ISSUE" -> PrintKind.ISSUE
-                    "LABEL" -> PrintKind.LABEL
+                    "LABEL", "BATCH_CODE" -> PrintKind.LABEL
                     else -> PrintKind.RECEIPT
                 }
             val job: PrintJobRecord? =
@@ -539,8 +601,13 @@ internal fun PrintPreviewScreen(
             ) {
                 PageHeader(
                     eyebrow = "PRINT",
-                    title = "打印预览 · ${state.title}",
-                    supporting = "预览按 58/80mm 比例显示；打印失败不会回滚库存，可重新打印。",
+                    title = "打印预览 · " + state.title,
+                    supporting =
+                        if (state.labelPlan != null) {
+                            "实体标签预览；打印失败不会回滚库存，可重新打印。"
+                        } else {
+                            "预览按 58/80mm 比例显示；打印失败不会回滚库存，可重新打印。"
+                        },
                     actions = { CulinaryTextButton(text = "返回", onClick = onBack) },
                 )
                 Column(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
@@ -555,45 +622,58 @@ internal fun PrintPreviewScreen(
                         ErrorBanner(
                             message =
                                 "打印失败，库存已记账，可重新打印。" +
-                                    (state.failureReason?.let { "（$it）" } ?: ""),
+                                    (state.failureReason?.let { "（" + it + "）" } ?: ""),
                             actionLabel = "重新打印",
                             onAction = onReprint,
                         )
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xs),
-                    ) {
-                        CulinaryFilterPill(
-                            text = "58mm",
-                            selected = state.widthMm == 58,
-                            onClick = { onWidthChange(58) },
-                        )
-                        CulinaryFilterPill(
-                            text = "80mm",
-                            selected = state.widthMm == 80,
-                            onClick = { onWidthChange(80) },
-                        )
-                        Text(
-                            text = "打印任务：${state.jobStatus?.let { InventoryText.printStatus(it) } ?: "未创建"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    if (state.labelPlan == null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xs),
+                        ) {
+                            CulinaryFilterPill(
+                                text = "58mm",
+                                selected = state.widthMm == 58,
+                                onClick = { onWidthChange(58) },
+                            )
+                            CulinaryFilterPill(
+                                text = "80mm",
+                                selected = state.widthMm == 80,
+                                onClick = { onWidthChange(80) },
+                            )
+                        }
                     }
-                    SectionHeader(
-                        title = "单据预览",
-                        subtitle = "纸宽 ${state.widthMm}mm · 重打 ${state.reprintCount} 次",
+                    Text(
+                        text = "打印任务：" + (state.jobStatus?.let { InventoryText.printStatus(it) } ?: "未创建"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val labelPlan = state.labelPlan
                     val plan = state.plan
-                    if (plan == null || plan.lines.isEmpty()) {
+                    SectionHeader(
+                        title = if (labelPlan != null) "标签预览" else "单据预览",
+                        subtitle =
+                            if (labelPlan != null) {
+                                "纸张 " + labelPlan.widthMm + "×" + labelPlan.heightMm + "mm · 重打 " + state.reprintCount + " 次"
+                            } else {
+                                "纸宽 " + state.widthMm + "mm · 重打 " + state.reprintCount + " 次"
+                            },
+                    )
+                    val hasPreview = labelPlan != null || (plan != null && plan.lines.isNotEmpty())
+                    if (!hasPreview) {
                         EmptyState(
-                            title = "没有可预览的单据",
-                            description = "单据明细为空或读取失败，请返回库存流水确认后再试。",
+                            title = "没有可预览的内容",
+                            description = "标签或单据明细读取失败，请返回批次详情或库存流水重试。",
                             actionLabel = "重新加载",
                             onAction = onReload,
                         )
                     } else {
-                        SlipPreview(plan = plan)
+                        if (labelPlan != null) {
+                            InventoryLabelPreview(plan = labelPlan)
+                        } else {
+                            SlipPreview(plan = requireNotNull(plan))
+                        }
                         CulinaryButton(
                             text = if (state.isPrinting) "正在打印" else "打印",
                             onClick = onPrint,
@@ -616,6 +696,101 @@ internal fun PrintPreviewScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** 标签预览：按最终纸张比例显示，条码与打印 PDF 使用相同 Code 128 编码。 */
+@Composable
+private fun InventoryLabelPreview(plan: InventoryLabelPlan) {
+    val width = (plan.widthMm * 3).dp
+    val height = (plan.heightMm * 3).dp
+    val matrix = remember(plan.batchCode) {
+        Code128Writer().encode(
+            plan.batchCode,
+            BarcodeFormat.CODE_128,
+            1,
+            1,
+            mapOf(EncodeHintType.MARGIN to 10),
+        )
+    }
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(height)
+            .border(1.dp, Color(0xFF777777))
+            .background(Color.White)
+            .padding(7.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "MISEBASE",
+                    color = Color(0xFF202020),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (plan.kind == InventoryLabelKind.MANAGEMENT) 12.sp else 11.sp,
+                )
+                Box(modifier = Modifier.weight(1f))
+                Text(
+                    text = if (plan.kind == InventoryLabelKind.MANAGEMENT) "BATCH RECORD" else "BATCH ID",
+                    color = Color(0xFF777777),
+                    fontSize = 6.sp,
+                )
+            }
+            if (plan.kind == InventoryLabelKind.MANAGEMENT) {
+                Text(
+                    text = plan.productName,
+                    color = Color(0xFF111111),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                val identity = listOfNotNull(plan.brand, plan.englishName, plan.specification)
+                    .filter { it.isNotBlank() }
+                    .joinToString("  ")
+                Text(text = identity, color = Color(0xFF555555), fontSize = 7.sp, maxLines = 1)
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFF999999)))
+                if (plan.productionDate != null || plan.expiryDate != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        plan.productionDate?.let {
+                            Text(text = "生产 " + it, color = Color(0xFF222222), fontSize = 7.sp)
+                        }
+                        plan.expiryDate?.let {
+                            Text(text = "到期 " + it, color = Color(0xFF222222), fontSize = 7.sp)
+                        }
+                    }
+                }
+                Text(text = "入库 " + plan.receivedAt, color = Color(0xFF222222), fontSize = 7.sp)
+            } else {
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFF999999)))
+            }
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = plan.batchCode,
+                    color = Color(0xFF111111),
+                    fontSize = if (plan.kind == InventoryLabelKind.MANAGEMENT) 13.sp else 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Canvas(
+                modifier = Modifier.fillMaxWidth().height(if (plan.kind == InventoryLabelKind.MANAGEMENT) 25.dp else 34.dp),
+            ) {
+                val moduleWidth = size.width / matrix.width.toFloat()
+                for (x in 0 until matrix.width) {
+                    if (matrix.get(x, 0)) {
+                        drawRect(
+                            color = Color.Black,
+                            topLeft = Offset(x * moduleWidth, 0f),
+                            size = Size(moduleWidth, size.height),
+                        )
+                    }
+                }
+            }
+            if (plan.kind == InventoryLabelKind.MANAGEMENT) {
+                Box(modifier = Modifier.weight(1f))
+                Text(text = "入库人签字", color = Color(0xFF555555), fontSize = 7.sp)
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFF777777)))
             }
         }
     }

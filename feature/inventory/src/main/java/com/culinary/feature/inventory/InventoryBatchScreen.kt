@@ -475,7 +475,7 @@ private fun BatchDetailScreen(
                         SectionHeader(title = "批次条码")
                         CulinaryInfoRow(
                             label = "永久批次编码",
-                            value = batch.batchLabelCode ?: "编码缺失，请重新加载批次",
+                            value = state.batchLabelCode ?: "编码缺失，请重新加载批次",
                         )
                         SectionHeader(title = "批次操作")
                     }

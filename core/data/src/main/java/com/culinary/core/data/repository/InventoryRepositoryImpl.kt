@@ -11,10 +11,12 @@ import com.culinary.core.data.mapper.ProductMapper
 import com.culinary.core.data.mapper.StorageLocationMapper
 import com.culinary.core.data.mapper.UnitMapper
 import com.culinary.core.data.transaction.DbErrorMapper
+import com.culinary.core.database.dao.InventoryArchiveDao
 import com.culinary.core.database.dao.InventoryBatchDao
 import com.culinary.core.database.dao.InventoryLedgerDao
 import com.culinary.core.database.dao.ProductDao
 import com.culinary.core.database.dao.StorageLocationDao
+import com.culinary.core.database.dao.TemporaryBarcodeDao
 import com.culinary.core.database.dao.UnitDao
 import com.culinary.core.database.entity.InventoryBatchEntity
 import com.culinary.core.database.model.BatchStatusDb
@@ -30,8 +32,9 @@ import com.culinary.core.domain.model.StorageLocation
 import com.culinary.core.domain.model.Unit
 import com.culinary.core.domain.repository.InventoryRepository
 import com.culinary.core.domain.rule.common.NameText
-import kotlinx.coroutines.CancellationException
+import java.security.SecureRandom
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 
 /**
  * 库存 Repository 的 Room 实现。
@@ -45,6 +48,8 @@ class InventoryRepositoryImpl
     @Inject
     constructor(
         private val batchDao: InventoryBatchDao,
+        private val archiveDao: InventoryArchiveDao,
+        private val temporaryBarcodeDao: TemporaryBarcodeDao,
         private val ledgerDao: InventoryLedgerDao,
         private val productDao: ProductDao,
         private val locationDao: StorageLocationDao,
@@ -52,6 +57,8 @@ class InventoryRepositoryImpl
         private val idGenerator: IdGenerator,
         private val clock: Clock,
     ) : InventoryRepository {
+        private val batchLabelCodeRandom = SecureRandom()
+
         override suspend fun listItems(): Outcome<List<InventoryItem>> =
             read {
                 batchDao.listActive().mapNotNull { batch ->
@@ -191,12 +198,14 @@ class InventoryRepositoryImpl
             read {
                 val now = clock.now().toEpochMilli()
                 val id = idGenerator.newId()
+                val batchLabelCode = generateBatchLabelCode()
                 batchDao.insert(
                     InventoryBatchEntity(
                         id = id,
                         productId = batch.productId.value,
                         locationId = batch.locationId.value,
                         batchCode = batch.batchCode,
+                        batchLabelCode = batchLabelCode,
                         receivedAt = batch.receivedAt.toEpochMilli(),
                         expiryDate = batch.expiresOn?.toString(),
                         quantityOnHand = 0.0,
@@ -209,6 +218,25 @@ class InventoryRepositoryImpl
                 )
                 BatchId(id)
             }
+
+        private suspend fun generateBatchLabelCode(): String {
+            repeat(BATCH_LABEL_CODE_ATTEMPTS) {
+                val candidate =
+                    buildString(BATCH_LABEL_CODE_LENGTH) {
+                        repeat(BATCH_LABEL_CODE_LENGTH) {
+                            append(BATCH_LABEL_ALPHABET[batchLabelCodeRandom.nextInt(BATCH_LABEL_ALPHABET.length)])
+                        }
+                    }
+                if (batchDao.findByBatchLabelCode(candidate) == null &&
+                    archiveDao.findAnyByBarcode(candidate) == null &&
+                    temporaryBarcodeDao.findByBarcode(candidate) == null &&
+                    temporaryBarcodeDao.findHistoricalBarcode(candidate) == null
+                ) {
+                    return candidate
+                }
+            }
+            throw IllegalStateException("暂时无法生成唯一批次编码，请重试。")
+        }
 
         override suspend fun ledgerForBatch(batchId: BatchId): Outcome<List<InventoryLedgerEntry>> =
             read {
@@ -291,6 +319,9 @@ class InventoryRepositoryImpl
             }
 
         private companion object {
+            const val BATCH_LABEL_CODE_LENGTH = 8
+            const val BATCH_LABEL_CODE_ATTEMPTS = 256
+            const val BATCH_LABEL_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
             const val EPSILON = 1e-9
             const val DEFAULT_LOCATION_NAME = "默认储藏"
         }

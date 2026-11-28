@@ -22,6 +22,7 @@ import com.culinary.core.database.dao.InventoryLifecycleDao
 import com.culinary.core.database.dao.InventoryStocktakeDao
 import com.culinary.core.database.dao.ProductDao
 import com.culinary.core.database.dao.StorageLocationDao
+import com.culinary.core.database.dao.TemporaryBarcodeDao
 import com.culinary.core.database.dao.UnitDao
 import com.culinary.core.database.entity.AppMetadataEntity
 import com.culinary.core.database.entity.InventoryArchiveEntity
@@ -94,6 +95,7 @@ class InventoryArchiveRepositoryImpl
         private val archiveDao: InventoryArchiveDao,
         private val archiveProductDao: InventoryArchiveProductDao,
         private val batchDao: InventoryBatchDao,
+        private val temporaryBarcodeDao: TemporaryBarcodeDao,
         private val capacityDao: InventoryCapacityDao,
         private val transactionRunner: TransactionRunner,
         private val ledgerDao: InventoryLedgerDao,
@@ -316,7 +318,9 @@ class InventoryArchiveRepositoryImpl
                         }
                     }
                 if (batchDao.findByBatchLabelCode(candidate) == null &&
-                    archiveDao.findAnyByBarcode(candidate) == null
+                    archiveDao.findAnyByBarcode(candidate) == null &&
+                    temporaryBarcodeDao.findByBarcode(candidate) == null &&
+                    temporaryBarcodeDao.findHistoricalBarcode(candidate) == null
                 ) {
                     return candidate
                 }
@@ -1148,7 +1152,7 @@ class InventoryArchiveRepositoryImpl
         const val BATCH_LABEL_CODE_LENGTH = 8
         const val BATCH_LABEL_CODE_ATTEMPTS = 256
         const val BATCH_LABEL_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-            const val EPSILON = 1e-9
+        const val EPSILON = 1e-9
             const val DEFAULT_CELL_CAPACITY_CU = 100.0
             const val KEY_TEMPORARY_REMIND_DAYS = "inventory.rule.temporary_remind_days"
             const val KEY_TEMPORARY_PENDING_DAYS = "inventory.rule.temporary_pending_days"

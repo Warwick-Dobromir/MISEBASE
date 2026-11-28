@@ -62,6 +62,32 @@ class InventoryPrintService(
         }
     }
 
+    /** 独立标签打印；不经过小票排版器。 */
+    fun printLabel(
+        jobName: String,
+        plan: InventoryLabelPlan,
+    ): PrintResult {
+        val name = jobName.trim().ifEmpty { "MISEBASE 批次标签" }
+        val activity =
+            context.findActivity()
+                ?: return PrintResult.Unavailable("打印需要页面上下文（Activity），当前上下文不可用")
+        val printManager =
+            activity.getSystemService(PrintManager::class.java)
+                ?: return PrintResult.Unavailable("设备没有可用的打印服务")
+        return try {
+            val adapter = InventoryLabelDocumentAdapter(activity, plan, name)
+            val job = printManager.print(name, adapter, InventoryLabelDocumentAdapter.attributesFor(plan))
+            if (job == null) {
+                PrintResult.Unavailable("系统未创建打印任务（可能缺少打印服务插件）")
+            } else {
+                PrintResult.Started(name)
+            }
+        } catch (error: RuntimeException) {
+            Log.w(tag, "[$name] 标签打印启动失败", error)
+            PrintResult.Unavailable(error.message ?: "标签打印启动失败")
+        }
+    }
+
     /** 沿 [ContextWrapper] 链找到 Activity；超过深度上限按不可用处理，避免异常链导致死循环。 */
     private fun Context.findActivity(): Activity? {
         var current: Context? = this
