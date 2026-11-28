@@ -26,10 +26,6 @@ class ArchiveQuantityConverter(
         links: List<ArchiveProductLink>,
         sourceProductId: String? = null,
     ): Outcome<Quantity> {
-        if (quantity.unit.id == target.id) {
-            return unitConverter.convert(quantity, target)
-        }
-
         val explicitLink =
             sourceProductId?.let { id -> links.firstOrNull { it.product.id.value == id } }
         if (sourceProductId != null && explicitLink == null) {
@@ -39,6 +35,9 @@ class ArchiveQuantityConverter(
                     rule = "所选采购商品未关联当前库存档案，不能使用其包装换算关系",
                 ),
             )
+        }
+        if (quantity.unit.id == target.id) {
+            return unitConverter.convert(quantity, target)
         }
 
         val packageCandidates =
