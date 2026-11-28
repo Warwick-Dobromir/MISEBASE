@@ -397,17 +397,17 @@ private fun BatchDetailScreen(
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         )
                         CulinaryTextButton(
-                            text = "库位转移",
+                            text = "转移",
                             onClick = { transferDialog = true },
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         )
                         CulinaryTextButton(
-                            text = "打印批次标签",
+                            text = "打印标签",
                             onClick = { onPrintLabel(batch.id) },
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         )
                         CulinaryTextButton(
-                            text = "纯批次条码",
+                            text = "纯条码",
                             onClick = { onPrintBarcode(batch.id) },
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         )

@@ -610,13 +610,13 @@ internal fun PrintPreviewScreen(
                         .padding(bottom = CulinarySpacing.xl),
             ) {
                 PageHeader(
-                    eyebrow = "PRINT",
-                    title = state.title,
+                    eyebrow = if (state.labelPlan != null) "PRINT · LABEL" else "PRINT",
+                    title = if (state.labelPlan != null) "批次标签" else state.title,
                     supporting =
                         if (state.labelPlan != null) {
-                            "打印预览 · 实体标签；打印失败不会回滚库存，可重新打印。"
+                            "70×50 mm 实体标签 · 打印失败可重试，库存不回滚。"
                         } else {
-                            "打印预览 · 58/80mm 单据；打印失败不会回滚库存，可重新打印。"
+                            "58/80 mm 单据 · 打印失败可重试，库存不回滚。"
                         },
                 )
                 Column(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
