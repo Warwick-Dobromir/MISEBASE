@@ -44,7 +44,11 @@ internal fun CameraBarcodePreview(
         remember {
             PreviewView(context).apply {
                 scaleType = PreviewView.ScaleType.FILL_CENTER
-                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                implementationMode = if (multiCodeSelectionEnabled) {
+                    PreviewView.ImplementationMode.COMPATIBLE
+                } else {
+                    PreviewView.ImplementationMode.PERFORMANCE
+                }
             }
         }
     val session =
