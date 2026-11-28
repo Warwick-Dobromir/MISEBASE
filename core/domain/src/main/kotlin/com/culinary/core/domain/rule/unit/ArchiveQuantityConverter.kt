@@ -25,6 +25,7 @@ class ArchiveQuantityConverter(
         target: Unit,
         links: List<ArchiveProductLink>,
         sourceProductId: String? = null,
+        archiveUnitConversion: String? = null,
     ): Outcome<Quantity> {
         val explicitLink =
             sourceProductId?.let { id -> links.firstOrNull { it.product.id.value == id } }
@@ -119,13 +120,45 @@ class ArchiveQuantityConverter(
             return Outcome.success(Quantity(convertedAmount, target))
         }
 
-        // Also honor the archive editor's explicit "1 package = N content units" value.
-        // Unit names/symbols are resolved against the unit catalog; free text is never guessed.
-        val archive = links.firstOrNull()?.let { it } // Keep the lookup scoped to linked products.
+        // Honor the archive editor's explicit "1 package = N content units" value.
+        // Resolve both units against the unit catalog; never infer an unknown unit.
+        val parsed = parseArchiveConversion(archiveUnitConversion, quantity.unit, target)
+        if (parsed != null) {
+            val convertedAmount = quantity.amount / parsed
+            if (!convertedAmount.isFinite() || convertedAmount <= 0.0) {
+                return Outcome.failure(
+                    CulinaryError.Validation(field = "unitConversion", rule = "档案单位换算结果无效"),
+                )
+            }
+            return Outcome.success(Quantity(convertedAmount, target))
+        }
+
         val ingredientId: IngredientId? =
             explicitLink?.product?.ingredientId
                 ?: links.map { it.product.ingredientId }.distinct().singleOrNull()
         val conversions = ingredientId?.let { unitRepository.conversionsFor(it) }.orEmpty()
         return unitConverter.convert(quantity, target, conversions, ingredientId)
+    }
+
+    private suspend fun parseArchiveConversion(
+        expression: String?,
+        source: Unit,
+        target: Unit,
+    ): Double? {
+        val match = Regex("""^\\s*1\\s*(.+?)\\s*=\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(.+?)\\s*$""")
+            .matchEntire(expression.orEmpty()) ?: return null
+        val packageLabel = match.groupValues[1].trim()
+        val contentAmount = match.groupValues[2].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+            ?: return null
+        val contentLabel = match.groupValues[3].trim()
+        val units = unitRepository.all()
+        fun matches(label: String, unit: Unit): Boolean =
+            label.equals(unit.symbol, ignoreCase = true) ||
+                label.equals(unit.name, ignoreCase = true) ||
+                label.equals(unit.code, ignoreCase = true)
+        val packageUnit = units.singleOrNull { matches(packageLabel, it) } ?: return null
+        val contentUnit = units.singleOrNull { matches(contentLabel, it) } ?: return null
+        if (packageUnit.id != target.id || contentUnit.id != source.id) return null
+        return contentAmount
     }
 }
