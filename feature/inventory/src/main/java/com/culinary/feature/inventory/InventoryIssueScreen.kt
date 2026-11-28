@@ -116,6 +116,7 @@ fun IssueRoute(
     onBack: () -> Unit,
     onPrint: (String, String) -> Unit,
     onOpenPickRecipe: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier,
     viewModel: IssueViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -141,6 +142,7 @@ fun IssueRoute(
         onOpenRecipe = onOpenPickRecipe,
         onReload = viewModel::load,
         onDismissError = viewModel::clearError,
+        modifier = modifier,
     )
 }
 
@@ -520,6 +522,7 @@ internal fun IssueScreen(
     onOpenRecipe: ((String) -> Unit)?,
     onReload: () -> Unit,
     onDismissError: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (state.archiveMode) {
         ArchiveIssueScreen(
@@ -530,6 +533,7 @@ internal fun IssueScreen(
             onBuildPlan = onBuildPlan,
             onTear = onTear,
             onDismissError = onDismissError,
+            modifier = modifier,
         )
         return
     }
@@ -572,7 +576,7 @@ internal fun IssueScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             state.error?.let { message ->
                 ErrorBanner(
@@ -794,6 +798,7 @@ private fun ArchiveIssueScreen(
     onBuildPlan: () -> Unit,
     onTear: () -> Unit,
     onDismissError: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
     val thresholdPx = with(density) { IssueTearThreshold.toPx() }
@@ -809,7 +814,7 @@ private fun ArchiveIssueScreen(
     LaunchedEffect(state.plan) { offsetY = 0f; tearing = false }
     LaunchedEffect(state.error) { if (state.error != null) { offsetY = 0f; tearing = false } }
     LaunchedEffect(tearing) { if (tearing) { delay(220); onTear() } }
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = CulinarySpacing.pageHorizontal),

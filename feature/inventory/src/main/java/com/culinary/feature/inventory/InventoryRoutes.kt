@@ -36,6 +36,7 @@ object InventoryRoutes {
     const val PURCHASE = "inventory/purchase"
     const val MANUAL_RECEIPT = "inventory/receipt/manual"
     const val ISSUE = "inventory/issue?archiveId={archiveId}&recipeVersionId={recipeVersionId}&sauceId={sauceId}"
+    const val ARCHIVE_ISSUE = "inventory/archive-issue?recipeVersionId={recipeVersionId}&sauceId={sauceId}"
     const val STOCKTAKE = "inventory/stocktake?scope={scope}&scopeRef={scopeRef}"
     const val FREEZE = "inventory/freeze"
     const val TEMPORARY = "inventory/temporary"
@@ -114,6 +115,15 @@ object InventoryRoutes {
     fun manualReceipt(): String = MANUAL_RECEIPT
 
     fun purchase(): String = PURCHASE
+
+    fun archiveIssue(recipeVersionId: String? = null, sauceId: String? = null): String {
+        val query =
+            listOfNotNull(
+                recipeVersionId?.let { "recipeVersionId=$it" },
+                sauceId?.let { "sauceId=$it" },
+            ).joinToString("&")
+        return "inventory/archive-issue?$query"
+    }
 
     fun issue(archiveId: String? = null, recipeVersionId: String? = null, sauceId: String? = null): String {
         val query =
