@@ -528,7 +528,6 @@ internal fun IssueScreen(
     if (state.archiveMode) {
         ArchiveIssueScreen(
             state = state,
-            onBack = onBack,
             onQuantityChange = onQuantityChange,
             onServingsChange = onServingsChange,
             onBuildPlan = onBuildPlan,
@@ -814,11 +813,11 @@ private fun ArchiveIssueScreen(
     )
 
     // 份数/用量变化后自动重算，不再要求用户点击“生成出库单”。
-    LaunchedEffect(state.servings, state.quantity, state.mode, state.isLoading) {
-        if (!state.isLoading && state.mode == IssueMode.RECIPE && state.servings.toDoubleOrNull()?.let { it > 0.0 } == true) {
+    LaunchedEffect(state.servings, state.quantity, state.mode) {
+        if (state.mode == IssueMode.RECIPE && state.servings.toDoubleOrNull()?.let { it > 0.0 } == true) {
             delay(280)
             onBuildPlan()
-        } else if (!state.isLoading && state.mode == IssueMode.MANUAL && state.quantity.toDoubleOrNull()?.let { it > 0.0 } == true) {
+        } else if (state.mode == IssueMode.MANUAL && state.quantity.toDoubleOrNull()?.let { it > 0.0 } == true) {
             delay(280)
             onBuildPlan()
         }
@@ -857,6 +856,29 @@ private fun ArchiveIssueScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color(0xFFFFFEFC))
+                        .pointerInput(state.canTear) {
+                            detectVerticalDragGestures(
+                                onDragStart = { dragging = true; tearing = false },
+                                onVerticalDrag = { change, dragAmount ->
+                                    if (state.canTear) {
+                                        change.consume()
+                                        offsetY = (offsetY + dragAmount).coerceIn(with(density) { (-96).dp.toPx() }, maxOffsetPx)
+                                    }
+                                },
+                                onDragEnd = {
+                                    dragging = false
+                                    if (offsetY >= thresholdPx && state.canTear) {
+                                        tearing = true
+                                        offsetY = maxOffsetPx
+                                    } else {
+                                        tearing = false
+                                        offsetY = 0f
+                                    }
+                                },
+                                onDragCancel = { dragging = false; offsetY = 0f },
+                            )
+                        }
+                        .offset { IntOffset(0, offsetY.roundToInt()) }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
                     Text(
@@ -1014,34 +1036,6 @@ private fun ArchiveIssueScreen(
                             .fillMaxWidth()
                             .height(12.dp)
                             .background(Color(0xFFF2F0EB)),
-                    )
-                    // 拖动识别覆盖整张票据；不足时不消费手势，不会提交。
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .pointerInput(state.canTear) {
-                                detectVerticalDragGestures(
-                                    onDragStart = { dragging = true; tearing = false },
-                                    onVerticalDrag = { change, dragAmount ->
-                                        if (state.canTear) {
-                                            change.consume()
-                                            offsetY = (offsetY + dragAmount).coerceIn(with(density) { (-96).dp.toPx() }, maxOffsetPx)
-                                        }
-                                    },
-                                    onDragEnd = {
-                                        dragging = false
-                                        if (offsetY >= thresholdPx && state.canTear) {
-                                            tearing = true
-                                            offsetY = maxOffsetPx
-                                        } else {
-                                            tearing = false
-                                            offsetY = 0f
-                                        }
-                                    },
-                                    onDragCancel = { dragging = false; offsetY = 0f },
-                                )
-                            },
                     )
                 }
             }
