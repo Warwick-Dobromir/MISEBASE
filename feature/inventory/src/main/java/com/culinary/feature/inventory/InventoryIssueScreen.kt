@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -1031,12 +1033,26 @@ private fun ArchiveIssueScreen(
                         color = Color(0xFF8A6A2B),
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs),
                     )
-                    Box(
+                    Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(12.dp)
                             .background(Color(0xFFF2F0EB)),
-                    )
+                    ) {
+                        val tooth = 18.dp.toPx()
+                        val edge = Path().apply {
+                            moveTo(0f, 0f)
+                            var x = 0f
+                            while (x < size.width) {
+                                lineTo((x + tooth / 2f).coerceAtMost(size.width), size.height)
+                                x += tooth
+                                lineTo(x.coerceAtMost(size.width), 0f)
+                            }
+                            lineTo(size.width, 0f)
+                            close()
+                        }
+                        drawPath(edge, Color(0xFFFFFEFC))
+                    }
                 }
             }
             if (state.plan?.isCovered == false) {
