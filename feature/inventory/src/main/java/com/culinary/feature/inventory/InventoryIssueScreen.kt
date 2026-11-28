@@ -1061,25 +1061,26 @@ Text(text = statusText, style = MaterialTheme.typography.bodyMedium, color = whe
                         color = Color(0xFF8A6A2B),
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs),
                     )
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(12.dp)
-                            .background(Color(0xFFF2F0EB)),
-                    ) {
-                        val tooth = 18.dp.toPx()
-                        val edge = Path().apply {
+                    Canvas(modifier = Modifier.fillMaxWidth().height(24.dp)) {
+                        val backingTop = 8.dp.toPx()
+                        drawRect(
+                            color = Color(0xFFD8D5CF).copy(alpha = 0.48f),
+                            topLeft = androidx.compose.ui.geometry.Offset(0f, backingTop),
+                            size = androidx.compose.ui.geometry.Size(size.width, size.height - backingTop),
+                        )
+                        val paperEdge = Path().apply {
                             moveTo(0f, 0f)
                             var x = 0f
-                            while (x < size.width) {
-                                lineTo((x + tooth / 2f).coerceAtMost(size.width), size.height)
-                                x += tooth
-                                lineTo(x.coerceAtMost(size.width), 0f)
+                            while (x <= size.width) {
+                                val wave = kotlin.math.sin(x / 11.dp.toPx()) * 2.4f + kotlin.math.sin(x / 4.7.dp.toPx()) * 1.1f
+                                lineTo(x, 5.dp.toPx() + wave)
+                                x += 2.dp.toPx()
                             }
-                            lineTo(size.width, 0f)
+                            lineTo(size.width, size.height)
+                            lineTo(0f, size.height)
                             close()
                         }
-                        drawPath(edge, Color(0xFFFFFEFC))
+                        drawPath(paperEdge, Color(0xFFFFFEFC))
                     }
                 }
             }
