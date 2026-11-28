@@ -263,6 +263,24 @@ class IssuePlanningTest {
         }
 
     @Test
+    fun `manual issue reads archive unit conversion text`() =
+        runBlocking {
+            val box = MeasureUnit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
+            val egg = MeasureUnit(UnitId("egg"), "egg", "枚", "枚", UnitDimension.COUNT, 1.0, true, false, 0)
+            val archive =
+                ingredientArchive(BUTTER_ARCHIVE, "鸡蛋")
+                    .copy(stockUnit = box, unitConversion = "1盒=10枚")
+            repository.seedArchive(archive)
+            repository.seedBatch("egg-box-batch", archive, onHand = 5.0)
+            val useCase = BuildManualIssuePlanUseCase(repository, FakeUnitRepository(box, egg))
+
+            val plan = useCase(archive.id, quantity = 30.0, unitId = egg.id.value).successValue()
+
+            assertThat(plan.lines.single().required).isWithin(1e-9).of(3.0)
+            assertThat(plan.lines.single().allocated).isWithin(1e-9).of(3.0)
+        }
+
+    @Test
     fun `manual issue plan reports the uncovered shortfall`() =
         runBlocking {
             val archive = ingredientArchive(BUTTER_ARCHIVE, "冷黄油")
