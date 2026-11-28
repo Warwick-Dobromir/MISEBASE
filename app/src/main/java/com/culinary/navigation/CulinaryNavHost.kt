@@ -5,6 +5,8 @@ package com.culinary.navigation
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -315,10 +317,34 @@ private fun AppNavGraph(
         navController = navController,
         startDestination = APP_START_ROUTE,
         modifier = modifier,
-        enterTransition = { fadeIn(animationSpec = tween(durationMillis = 160)) },
-        exitTransition = { fadeOut(animationSpec = tween(durationMillis = 120)) },
-        popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 160)) },
-        popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 120)) },
+        enterTransition = {
+            if (targetState.destination.route == InventoryRoutes.ISSUE) {
+                slideInVertically(initialOffsetY = { -it }, animationSpec = tween(260))
+            } else {
+                fadeIn(animationSpec = tween(durationMillis = 160))
+            }
+        },
+        exitTransition = {
+            if (initialState.destination.route == InventoryRoutes.ISSUE) {
+                slideOutVertically(targetOffsetY = { -it }, animationSpec = tween(220))
+            } else {
+                fadeOut(animationSpec = tween(durationMillis = 120))
+            }
+        },
+        popEnterTransition = {
+            if (initialState.destination.route == InventoryRoutes.ISSUE) {
+                slideInVertically(initialOffsetY = { -it }, animationSpec = tween(220))
+            } else {
+                fadeIn(animationSpec = tween(durationMillis = 160))
+            }
+        },
+        popExitTransition = {
+            if (targetState.destination.route == InventoryRoutes.ISSUE) {
+                slideOutVertically(targetOffsetY = { -it }, animationSpec = tween(220))
+            } else {
+                fadeOut(animationSpec = tween(durationMillis = 120))
+            }
+        },
     ) {
         homeGraph(navController)
         planGraph(navController)
@@ -570,6 +596,7 @@ private fun NavGraphBuilder.sauceGraph(navController: NavHostController) {
             .collectAsStateWithLifecycle()
         SauceDetailRoute(
             onEdit = { sauceId -> navController.navigate(SaucesRoutes.edit(sauceId)) },
+            onIssue = { sauceVersionId -> navController.navigate(InventoryRoutes.issue(sauceId = entry.arguments?.getString(SaucesRoutes.ARG_SAUCE_ID))) },
             onOpenRelation = navController::openKitchenRelated,
             onBack = { navController.popBackStack() },
             onStartTimer = { stepNo ->
@@ -625,6 +652,7 @@ private fun NavGraphBuilder.recipeGraph(navController: NavHostController) {
             .collectAsStateWithLifecycle()
         RecipeDetailRoute(
             onEdit = { id -> navController.navigate(RecipesRoutes.edit(id)) },
+            onIssue = { versionId -> navController.navigate(InventoryRoutes.issue(recipeVersionId = versionId)) },
             onOpenRelation = navController::openKitchenRelated,
             onBack = { navController.popBackStack() },
             onStartTimer = { stepNo ->
@@ -808,6 +836,7 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
             listOf(
                 nullableString(InventoryRoutes.ARG_ARCHIVE_ID),
                 nullableString(InventoryRoutes.ARG_RECIPE_VERSION_ID),
+                nullableString(InventoryRoutes.ARG_SAUCE_ID),
             ),
     ) {
         IssueRoute(

@@ -71,6 +71,8 @@ fun ArchiveDetailBar(
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
     backLabel: String? = null,
+    issueLabel: String? = null,
+    onIssue: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -98,6 +100,17 @@ fun ArchiveDetailBar(
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
+            if (issueLabel != null && onIssue != null) {
+                Text(
+                    text = issueLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = onIssue)
+                        .defaultMinSize(minHeight = 44.dp)
+                        .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.sm),
+                )
+            }
             Text(
                 text = editLabel,
                 style = MaterialTheme.typography.labelLarge,

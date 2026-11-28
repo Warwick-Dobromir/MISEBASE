@@ -222,6 +222,9 @@ class IssueViewModel
         private val routeRecipeVersionId: String? =
             savedStateHandle.get<String>(InventoryRoutes.ARG_RECIPE_VERSION_ID)?.takeIf { it.isNotBlank() }
 
+        private val routeSauceId: String? =
+            savedStateHandle.get<String>(InventoryRoutes.ARG_SAUCE_ID)?.takeIf { it.isNotBlank() }
+
         /** 同一屏幕只生成一次：重复撕单 / 动画重复触发都命中幂等重放。 */
         private val idempotencyKey: String = UUID.randomUUID().toString()
 
@@ -265,7 +268,13 @@ class IssueViewModel
                     }
                 val recipes = runCatching { listRecipes() }.getOrDefault(emptyList())
                 val archive =
-                    archives.firstOrNull { it.archive.id == routeArchiveId } ?: archives.firstOrNull()
+                    archives.firstOrNull { it.archive.id == routeArchiveId }
+                        ?: routeSauceId?.let { sauceId -> archives.firstOrNull { it.archive.sauceId == sauceId } }
+                        ?: if (routeArchiveId == null && routeSauceId == null && routeRecipeVersionId == null) {
+                            archives.firstOrNull()
+                        } else {
+                            null
+                        }
                 _uiState.update {
                     it.copy(
                         archives = archives,
@@ -379,7 +388,18 @@ class IssueViewModel
             val unit =
                 state.units.firstOrNull { it.code == state.unitCode }
                     ?: return Outcome.failure(invalid("unitId", "请选择单位。"))
-            return buildManualPlan(archiveId, amount, unit.id.value, state.manualBatchId)
+            return buildManualPlan(archiveId, amount, unit.id.value, state.manualBatchId).let { result ->
+                if (routeSauceId == null || result !is Outcome.Success) {
+                    result
+                } else {
+                    Outcome.success(
+                        result.value.copy(
+                            type = IssueType.SAUCE,
+                            lines = result.value.lines.map { it.copy(role = com.culinary.core.domain.model.IssueRole.SAUCE) },
+                        ),
+                    )
+                }
+            }
         }
 
         private suspend fun buildRecipe(): Outcome<IssuePlan> {

@@ -65,6 +65,7 @@ import com.culinary.core.domain.model.SauceVersionId
 @Composable
 fun SauceDetailRoute(
     onEdit: (String) -> Unit,
+    onIssue: (String) -> Unit = {},
     onOpenRelation: (KitchenRecordKind, String) -> Unit = { _, _ -> },
     onBack: () -> Unit = {},
     onStartTimer: (Int) -> Unit = {},
@@ -78,6 +79,7 @@ fun SauceDetailRoute(
     SauceDetailScreen(
         state = state,
         onEdit = onEdit,
+        onIssue = onIssue,
         onPublish = viewModel::publish,
         onRetry = viewModel::load,
         onDismissError = viewModel::clearError,
@@ -93,6 +95,7 @@ fun SauceDetailRoute(
 internal fun SauceDetailScreen(
     state: SauceDetailUiState,
     onEdit: (String) -> Unit,
+    onIssue: (String) -> Unit,
     onPublish: (SauceVersionId) -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
@@ -128,6 +131,7 @@ internal fun SauceDetailScreen(
                     imageBytes = state.imageBytes,
                     isPublishing = state.isPublishing,
                     onEdit = onEdit,
+                    onIssue = onIssue,
                     onPublish = onPublish,
                     onDismissError = onDismissError,
                     relations = state.relations,
@@ -150,6 +154,7 @@ internal fun SauceDetailContent(
     imageBytes: ByteArray? = null,
     isPublishing: Boolean,
     onEdit: (String) -> Unit,
+    onIssue: (String) -> Unit,
     onPublish: (SauceVersionId) -> Unit,
     onDismissError: () -> Unit,
     relations: List<KitchenRelatedRecord>,
@@ -181,6 +186,8 @@ internal fun SauceDetailContent(
             editLabel = "编辑档案 ↗",
             onBack = onBack,
             onEdit = { onEdit(sauce.id.value) },
+            issueLabel = "出库",
+            onIssue = { shown?.id?.value?.let(onIssue) },
         )
         Column(
             modifier =

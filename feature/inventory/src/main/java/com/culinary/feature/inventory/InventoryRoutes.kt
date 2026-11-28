@@ -35,7 +35,7 @@ object InventoryRoutes {
     const val RECEIPT = "inventory/receipt?archiveId={archiveId}"
     const val PURCHASE = "inventory/purchase"
     const val MANUAL_RECEIPT = "inventory/receipt/manual"
-    const val ISSUE = "inventory/issue?archiveId={archiveId}&recipeVersionId={recipeVersionId}"
+    const val ISSUE = "inventory/issue?archiveId={archiveId}&recipeVersionId={recipeVersionId}&sauceId={sauceId}"
     const val STOCKTAKE = "inventory/stocktake?scope={scope}&scopeRef={scopeRef}"
     const val FREEZE = "inventory/freeze"
     const val TEMPORARY = "inventory/temporary"
@@ -115,10 +115,11 @@ object InventoryRoutes {
 
     fun purchase(): String = PURCHASE
 
-    fun issue(archiveId: String? = null, recipeVersionId: String? = null): String =
+    fun issue(archiveId: String? = null, recipeVersionId: String? = null, sauceId: String? = null): String =
         "inventory/issue" +
             (archiveId?.let { "?archiveId=$it" } ?: "?") +
-            (recipeVersionId?.let { "&recipeVersionId=$it" } ?: "")
+            (recipeVersionId?.let { "&recipeVersionId=$it" } ?: "") +
+            (sauceId?.let { "&sauceId=$it" } ?: "")
 
     fun stocktake(scope: String = "ALL", scopeRef: String? = null): String =
         "inventory/stocktake?scope=$scope" + (scopeRef?.let { "&scopeRef=$it" } ?: "")

@@ -66,6 +66,7 @@ import com.culinary.core.domain.model.VersionStatus
 @Composable
 fun RecipeDetailRoute(
     onEdit: (String) -> Unit,
+    onIssue: (String) -> Unit = {},
     onOpenRelation: (KitchenRecordKind, String) -> Unit = { _, _ -> },
     onBack: () -> Unit = {},
     onStartTimer: (Int) -> Unit = {},
@@ -79,6 +80,7 @@ fun RecipeDetailRoute(
     RecipeDetailScreen(
         state = state,
         onEdit = onEdit,
+        onIssue = onIssue,
         onPublish = viewModel::publish,
         onRetry = viewModel::load,
         onDismissError = viewModel::clearError,
@@ -94,6 +96,7 @@ fun RecipeDetailRoute(
 private fun RecipeDetailScreen(
     state: RecipeDetailUiState,
     onEdit: (String) -> Unit,
+    onIssue: (String) -> Unit,
     onPublish: (RecipeVersionId) -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
@@ -127,6 +130,7 @@ private fun RecipeDetailScreen(
                     detail = state.detail,
                     state = state,
                     onEdit = onEdit,
+                    onIssue = onIssue,
                     onPublish = onPublish,
                     onDismissError = onDismissError,
                     onOpenRelation = onOpenRelation,
@@ -143,6 +147,7 @@ internal fun RecipeDetailContent(
     detail: RecipeDetail,
     state: RecipeDetailUiState,
     onEdit: (String) -> Unit,
+    onIssue: (String) -> Unit,
     onPublish: (RecipeVersionId) -> Unit,
     onDismissError: () -> Unit,
     onOpenRelation: (KitchenRecordKind, String) -> Unit,
@@ -170,6 +175,8 @@ internal fun RecipeDetailContent(
             editLabel = "编辑档案 ↗",
             onBack = onBack,
             onEdit = { onEdit(recipe.id.value) },
+            issueLabel = "出库",
+            onIssue = { shown?.id?.value?.let(onIssue) },
         )
         Column(
             modifier =
