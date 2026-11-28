@@ -1,5 +1,6 @@
 package com.culinary.feature.inventory
 
+import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.IngredientId
 import com.culinary.core.domain.model.IngredientUnitConversion
 import com.culinary.core.domain.model.Quantity
@@ -27,8 +28,8 @@ class ArchiveUnitConversionTest {
                 archiveUnitConversion = "1盒=10枚",
             )
 
-        assertThat(result.isSuccess).isTrue()
-        assertThat((result as com.culinary.core.common.Outcome.Success).value.amount)
+        assertThat(result).isInstanceOf(Outcome.Success::class.java)
+        assertThat((result as Outcome.Success).value.amount)
             .isWithin(1e-9)
             .of(3.0)
     }
