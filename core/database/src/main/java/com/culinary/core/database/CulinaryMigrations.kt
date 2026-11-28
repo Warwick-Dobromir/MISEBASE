@@ -1143,8 +1143,10 @@ private val MIGRATION_19_20_IMPL =
                         }
                         db.query(
                             "SELECT 1 FROM `inventory_batch` WHERE `batch_label_code` = ? " +
-                                "UNION ALL SELECT 1 FROM `inventory_archive` WHERE `barcode` = ? LIMIT 1",
-                            arrayOf(candidate, candidate),
+                                "UNION ALL SELECT 1 FROM `inventory_archive` WHERE `barcode` = ? " +
+                                "UNION ALL SELECT 1 FROM `temporary_barcode` WHERE `barcode` = ? " +
+                                "UNION ALL SELECT 1 FROM `temporary_barcode_history` WHERE `barcode` = ? LIMIT 1",
+                            arrayOf(candidate, candidate, candidate, candidate),
                         ).use { collision ->
                             if (collision.moveToFirst()) candidate = ""
                         }

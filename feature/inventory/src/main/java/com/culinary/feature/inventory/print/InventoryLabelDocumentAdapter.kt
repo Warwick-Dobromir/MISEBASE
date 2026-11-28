@@ -31,6 +31,7 @@ data class InventoryLabelPlan(
     val englishName: String? = null,
     val brand: String? = null,
     val specification: String? = null,
+    val supplierBatchCode: String? = null,
     val productionDate: String? = null,
     val expiryDate: String? = null,
     val receivedAt: String,
@@ -153,13 +154,18 @@ class InventoryLabelDocumentAdapter(
         val hasDate = plan.productionDate != null || plan.expiryDate != null
         plan.productionDate?.let { drawText(canvas, "生产 MFG  $it", margin, 55f, 6.2f, regular) }
         plan.expiryDate?.let { drawText(canvas, "到期 EXP  $it", width * 0.52f, 55f, 6.2f, regular) }
-        val receivedBaseline = if (hasDate) 66f else 57f
-        drawText(canvas, "入库 RECEIVED  ${plan.receivedAt}", margin, receivedBaseline, 6.2f, regular)
+        var metadataBaseline = if (hasDate) 66f else 57f
+        drawText(canvas, "入库 RECEIVED  ${plan.receivedAt}", margin, metadataBaseline, 6.2f, regular)
+        plan.supplierBatchCode?.takeIf { it.isNotBlank() }?.let { supplierCode ->
+            metadataBaseline += 9f
+            drawText(canvas, "供应商批号 LOT  $supplierCode", margin, metadataBaseline, 5.8f, regular)
+        }
 
-        val codeBaseline = if (hasDate) 80f else 72f
-        val barcodeTop = if (hasDate) 85f else 77f
+        val codeBaseline = metadataBaseline + 14f
+        val barcodeTop = codeBaseline + 5f
+        val barcodeHeight = min(24f, height - 20f - barcodeTop)
         drawTextCentered(canvas, plan.batchCode, width / 2f, codeBaseline, 10f, bold)
-        drawBarcode(canvas, margin + 4f, barcodeTop, width - margin * 2f - 8f, 24f)
+        drawBarcode(canvas, margin + 4f, barcodeTop, width - margin * 2f - 8f, barcodeHeight)
         drawText(canvas, "入库人签字", margin, height - 10f, 5.8f, regular)
         line(canvas, margin + 31f, height - 7f, width - margin, height - 7f)
     }
@@ -169,7 +175,7 @@ class InventoryLabelDocumentAdapter(
         drawTextRight(canvas, "BATCH ID", width - margin, 14.5f, 5f, regular)
         line(canvas, margin, 20f, width - margin, 20f)
         drawTextCentered(canvas, plan.batchCode, width / 2f, 36f, 11f, bold)
-        drawBarcode(canvas, margin + 2f, 43f, width - margin * 2f - 4f, min(27f, height - 49f))
+        drawBarcode(canvas, margin, 43f, width - margin * 2f, min(27f, height - 49f))
     }
 
     private fun drawBarcode(canvas: Canvas, left: Float, top: Float, width: Float, height: Float) {
@@ -210,7 +216,14 @@ class InventoryLabelDocumentAdapter(
         canvas.drawText(value, right - paint.measureText(value), baseline, paint)
     }
 
-    private fun drawTextCentered(canvas: Canvas, value: String, center: Float, baseline: Float, size: Float, paint: Paint) {
+    private fun drawTextCentered(
+        canvas: Canvas,
+        value: String,
+        center: Float,
+        baseline: Float,
+        size: Float,
+        paint: Paint,
+    ) {
         paint.textSize = size
         canvas.drawText(value, center - paint.measureText(value) / 2f, baseline, paint)
     }

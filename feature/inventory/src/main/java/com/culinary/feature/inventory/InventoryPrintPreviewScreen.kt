@@ -246,11 +246,17 @@ class PrintPreviewViewModel
                         val code = batch?.batchLabelCode
                         if (detail != null && batch != null && !code.isNullOrBlank()) {
                             InventoryLabelPlan(
-                                kind = if (state.kind == "LABEL") InventoryLabelKind.MANAGEMENT else InventoryLabelKind.BARCODE,
+                                kind =
+                                    if (state.kind == "LABEL") {
+                                        InventoryLabelKind.MANAGEMENT
+                                    } else {
+                                        InventoryLabelKind.BARCODE
+                                    },
                                 productName = detail.archive.name,
                                 englishName = detail.archive.englishName,
                                 brand = detail.archive.brand,
                                 specification = detail.archive.productSpecification,
+                                supplierBatchCode = batch.batchCode,
                                 productionDate = batch.productionDate?.toString(),
                                 expiryDate = batch.expiresOn?.toString(),
                                 receivedAt = detailTime(batch.receivedAt),
@@ -270,7 +276,12 @@ class PrintPreviewViewModel
                         jobId = job?.id,
                         jobStatus = job?.status,
                         reprintCount = job?.reprintCount ?: 0,
-                        plan = if (isLabel) null else buildPlan(state.kind, width, entries, archiveNames, locationNames),
+                        plan =
+                            if (isLabel) {
+                                null
+                            } else {
+                                buildPlan(state.kind, width, entries, archiveNames, locationNames)
+                            },
                         labelPlan = labelPlan,
                         error = if (isLabel && labelPlan == null) "批次标签信息不完整，缺少批次编码或批次档案。" else null,
                     )
@@ -655,7 +666,8 @@ internal fun PrintPreviewScreen(
                         title = if (labelPlan != null) "标签预览" else "单据预览",
                         subtitle =
                             if (labelPlan != null) {
-                                "纸张 " + labelPlan.widthMm + "×" + labelPlan.heightMm + "mm · 重打 " + state.reprintCount + " 次"
+                                "纸张 " + labelPlan.widthMm + "×" + labelPlan.heightMm +
+                                    "mm · 重打 " + state.reprintCount + " 次"
                             } else {
                                 "纸宽 " + state.widthMm + "mm · 重打 " + state.reprintCount + " 次"
                             },
@@ -762,6 +774,9 @@ private fun InventoryLabelPreview(plan: InventoryLabelPlan) {
                     }
                 }
                 Text(text = "入库 " + plan.receivedAt, color = Color(0xFF222222), fontSize = 7.sp)
+                plan.supplierBatchCode?.takeIf { it.isNotBlank() }?.let {
+                    Text(text = "供应商批号 " + it, color = Color(0xFF555555), fontSize = 6.sp, maxLines = 1)
+                }
             } else {
                 Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFF999999)))
             }
@@ -774,7 +789,10 @@ private fun InventoryLabelPreview(plan: InventoryLabelPlan) {
                 )
             }
             Canvas(
-                modifier = Modifier.fillMaxWidth().height(if (plan.kind == InventoryLabelKind.MANAGEMENT) 25.dp else 34.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(if (plan.kind == InventoryLabelKind.MANAGEMENT) 25.dp else 34.dp),
             ) {
                 val moduleWidth = size.width / matrix.width.toFloat()
                 for (x in 0 until matrix.width) {
