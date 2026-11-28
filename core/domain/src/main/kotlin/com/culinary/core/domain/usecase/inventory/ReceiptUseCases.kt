@@ -116,6 +116,7 @@ class RecordArchiveReceiptUseCase(
                         archive.stockUnit,
                         links,
                         input.sourceProductId,
+                        archive.unitConversion,
                     )
             ) {
                 is Outcome.Failure -> return result
