@@ -596,7 +596,7 @@ private fun NavGraphBuilder.sauceGraph(navController: NavHostController) {
             .collectAsStateWithLifecycle()
         SauceDetailRoute(
             onEdit = { sauceId -> navController.navigate(SaucesRoutes.edit(sauceId)) },
-            onIssue = { sauceVersionId -> navController.navigate(InventoryRoutes.issue(sauceId = entry.arguments?.getString(SaucesRoutes.ARG_SAUCE_ID))) },
+            onIssue = { _ -> navController.navigate(InventoryRoutes.issue(sauceId = entry.arguments?.getString(SaucesRoutes.ARG_SAUCE_ID))) },
             onOpenRelation = navController::openKitchenRelated,
             onBack = { navController.popBackStack() },
             onStartTimer = { stepNo ->

@@ -115,11 +115,15 @@ object InventoryRoutes {
 
     fun purchase(): String = PURCHASE
 
-    fun issue(archiveId: String? = null, recipeVersionId: String? = null, sauceId: String? = null): String =
-        "inventory/issue" +
-            (archiveId?.let { "?archiveId=$it" } ?: "?") +
-            (recipeVersionId?.let { "&recipeVersionId=$it" } ?: "") +
-            (sauceId?.let { "&sauceId=$it" } ?: "")
+    fun issue(archiveId: String? = null, recipeVersionId: String? = null, sauceId: String? = null): String {
+        val query =
+            listOfNotNull(
+                archiveId?.let { "archiveId=$it" },
+                recipeVersionId?.let { "recipeVersionId=$it" },
+                sauceId?.let { "sauceId=$it" },
+            ).joinToString("&")
+        return if (query.isEmpty()) "inventory/issue" else "inventory/issue?$query"
+    }
 
     fun stocktake(scope: String = "ALL", scopeRef: String? = null): String =
         "inventory/stocktake?scope=$scope" + (scopeRef?.let { "&scopeRef=$it" } ?: "")
