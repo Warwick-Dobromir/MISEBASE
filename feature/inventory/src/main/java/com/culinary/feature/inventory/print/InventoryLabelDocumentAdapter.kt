@@ -187,6 +187,11 @@ class InventoryLabelDocumentAdapter(
             mapOf(EncodeHintType.MARGIN to 10),
         )
         val moduleWidth = width / matrix.width.toFloat()
+        val barcodePaint = Paint().apply {
+            color = Color.BLACK
+            style = Paint.Style.FILL
+            isAntiAlias = false
+        }
         for (x in 0 until matrix.width) {
             if (matrix.get(x, 0)) {
                 canvas.drawRect(
@@ -194,7 +199,7 @@ class InventoryLabelDocumentAdapter(
                     top,
                     left + (x + 1) * moduleWidth,
                     top + height,
-                    regular,
+                    barcodePaint,
                 )
             }
         }
