@@ -174,6 +174,7 @@ data class IssueUiState(
     val confirmedSlipNo: String? = null,
     val printRef: String? = null,
     val error: String? = null,
+    val archiveMode: Boolean = false,
 ) {
     val selectedArchiveName: String?
         get() = archives.firstOrNull { it.archive.id == selectedArchiveId }?.archive?.name
@@ -281,6 +282,7 @@ class IssueViewModel
                         units = options.units,
                         recipes = recipes,
                         isLoading = false,
+                        archiveMode = routeRecipeVersionId != null || routeSauceId != null,
                         selectedArchiveId = archive?.archive?.id,
                         unitCode = archive?.archive?.stockUnit?.code.orEmpty(),
                         servings =
@@ -519,6 +521,18 @@ internal fun IssueScreen(
     onReload: () -> Unit,
     onDismissError: () -> Unit,
 ) {
+    if (state.archiveMode) {
+        ArchiveIssueScreen(
+            state = state,
+            onBack = onBack,
+            onQuantityChange = onQuantityChange,
+            onServingsChange = onServingsChange,
+            onBuildPlan = onBuildPlan,
+            onTear = onTear,
+            onDismissError = onDismissError,
+        )
+        return
+    }
     var picker by remember { mutableStateOf<IssuePicker?>(null) }
     val density = LocalDensity.current
     val thresholdPx = with(density) { IssueTearThreshold.toPx() }
@@ -770,6 +784,138 @@ internal fun IssueScreen(
     }
 }
 
+@Suppress("LongMethod")
+@Composable
+private fun ArchiveIssueScreen(
+    state: IssueUiState,
+    onBack: () -> Unit,
+    onQuantityChange: (String) -> Unit,
+    onServingsChange: (String) -> Unit,
+    onBuildPlan: () -> Unit,
+    onTear: () -> Unit,
+    onDismissError: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val thresholdPx = with(density) { IssueTearThreshold.toPx() }
+    val maxOffsetPx = with(density) { 520.dp.toPx() }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var tearing by remember { mutableStateOf(false) }
+    val animatedOffset by animateFloatAsState(
+        targetValue = offsetY,
+        animationSpec = if (dragging) snap() else if (tearing) tween(220) else spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
+        label = "archiveIssueSlipOffset",
+    )
+    LaunchedEffect(state.plan) { offsetY = 0f; tearing = false }
+    LaunchedEffect(state.error) { if (state.error != null) { offsetY = 0f; tearing = false } }
+    LaunchedEffect(tearing) { if (tearing) { delay(220); onTear() } }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = CulinarySpacing.pageHorizontal),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CulinaryTextButton(text = "‹ 返回档案", onClick = onBack)
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = if (state.mode == IssueMode.RECIPE) "RECIPE OUT" else "SAUCE OUT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = if (state.mode == IssueMode.RECIPE) "菜谱制作出库" else "酱汁出库",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (state.mode == IssueMode.RECIPE) {
+                    state.plan?.recipeName ?: state.selectedRecipeName ?: "按当前菜谱配方计算原料"
+                } else {
+                    state.selectedArchiveName ?: "当前酱汁档案"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = CulinarySpacing.xs),
+            )
+            Spacer(modifier = Modifier.height(CulinarySpacing.md))
+            if (state.mode == IssueMode.RECIPE) {
+                Text("本次制作份数", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CulinaryTextButton(
+                        text = "−",
+                        onClick = { val v = state.servings.toDoubleOrNull() ?: 1.0; onServingsChange((v - 1.0).coerceAtLeast(1.0).toString()) },
+                    )
+                    Text(state.servings, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = CulinarySpacing.md))
+                    CulinaryTextButton(
+                        text = "+",
+                        onClick = { val v = state.servings.toDoubleOrNull() ?: 1.0; onServingsChange((v + 1.0).toString()) },
+                    )
+                }
+            } else {
+                CulinaryTextField(
+                    value = state.quantity,
+                    onValueChange = onQuantityChange,
+                    label = "本次出库数量（${state.selectedUnitSymbol}）",
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.padding(top = CulinarySpacing.xs),
+                )
+            }
+            CulinaryTextButton(
+                text = if (state.isBuilding) "正在计算…" else "生成 / 更新出库单",
+                onClick = onBuildPlan,
+                enabled = !state.isBuilding && !state.isSubmitting,
+            )
+            state.error?.let { ErrorBanner(message = it, onAction = onDismissError, modifier = Modifier.padding(vertical = CulinarySpacing.sm)) }
+            state.confirmedSlipNo?.let {
+                Text("已完成出库 · $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = CulinarySpacing.sm))
+            }
+            if (state.isLoading || state.isBuilding) {
+                LoadingRows()
+            } else {
+                val plan = state.plan
+                if (plan == null) {
+                    Text(
+                        text = if (state.mode == IssueMode.RECIPE) "正在准备当前菜谱的出库计算。" else "输入本次使用量后生成出库单。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = CulinarySpacing.lg),
+                    )
+                } else {
+                    AnimatedVisibility(visible = true, enter = slideInVertically(initialOffsetY = { -it }) + fadeIn()) {
+                        IssueSlip(
+                            plan = plan,
+                            offsetY = animatedOffset,
+                            canTear = state.canTear,
+                            onDragStart = { dragging = true; tearing = false },
+                            onDrag = { delta -> offsetY = (offsetY + delta).coerceIn(with(density) { (-96).dp.toPx() }, maxOffsetPx) },
+                            onDragEnd = {
+                                dragging = false
+                                if (offsetY >= thresholdPx && state.canTear) {
+                                    tearing = true
+                                    offsetY = maxOffsetPx
+                                } else {
+                                    tearing = false
+                                    offsetY = 0f
+                                }
+                            },
+                        )
+                    }
+                    if (!plan.isCovered) {
+                        Text("库存不足，当前出库单不能确认。", style = MaterialTheme.typography.bodySmall, color = CulinaryColorScheme.current.danger, modifier = Modifier.padding(top = CulinarySpacing.sm))
+                        ShortfallPanel(shortfalls = plan.shortfalls)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(CulinarySpacing.xl))
+        }
+    }
+}
+
 @Composable
 private fun ManualIssueFields(
     state: IssueUiState,
@@ -849,7 +995,7 @@ private fun IssueSlip(
     val slipTime = remember(plan) {
         LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
     }
-    val visibleLines = plan.lines.take(2)
+    val visibleLines = plan.lines
     Column(
         modifier =
             Modifier
@@ -879,13 +1025,21 @@ private fun IssueSlip(
             modifier = Modifier.padding(top = CulinarySpacing.sm),
         )
         Text(
-            text = "库存出库单",
+            text = when (plan.type) {
+                IssueType.RECIPE -> "菜谱制作出库单"
+                IssueType.SAUCE -> "酱汁出库单"
+                IssueType.MANUAL -> "库存出库单"
+            },
             style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
             color = ink,
             modifier = Modifier.padding(top = CulinarySpacing.xxs),
         )
         Text(
-            text = "INVENTORY ISSUE SLIP",
+            text = when (plan.type) {
+                IssueType.RECIPE -> "RECIPE PRODUCTION ISSUE"
+                IssueType.SAUCE -> "SAUCE ISSUE"
+                IssueType.MANUAL -> "INVENTORY ISSUE SLIP"
+            },
             style = mono.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
             color = muted,
         )
@@ -894,7 +1048,11 @@ private fun IssueSlip(
         SlipLine(label = "时间", value = slipTime, ink = ink, muted = muted)
         SlipLine(
             label = "出库类型",
-            value = if (plan.type == IssueType.RECIPE) "菜谱出库" else "手工出库",
+            value = when (plan.type) {
+                IssueType.RECIPE -> "菜谱制作"
+                IssueType.SAUCE -> "酱汁使用"
+                IssueType.MANUAL -> "手工出库"
+            },
             ink = ink,
             muted = muted,
         )
@@ -925,18 +1083,10 @@ private fun IssueSlip(
                 }
             }
         }
-        if (plan.lines.size > visibleLines.size) {
-            Text(
-                text = "其他物料",
-                style = mono,
-                color = ink,
-                modifier = Modifier.padding(top = CulinarySpacing.xs),
-            )
-            Text(
-                text = "请查看具体打印单或库存流水",
-                style = mono,
-                color = muted,
-            )
+        plan.sauceGaps.forEach { gap ->
+            SlipRule(ink)
+            SlipLine(label = "酱汁缺口", value = gap.sauceName, ink = ink, muted = muted)
+            SlipLine(label = "需补制作", value = "${formatAmount(gap.productionQty)} ${gap.unit.symbol}", ink = ink, muted = muted)
         }
         SlipRule(ink)
         SlipLine(label = "物料档案数", value = "${plan.totalLines}", ink = ink, muted = muted)
