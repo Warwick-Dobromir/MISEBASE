@@ -1037,7 +1037,20 @@ private fun ArchiveIssueScreen(
                     }
                     SlipRule(Color(0xFFBDBDBD))
                     Text(
-                        text = if (state.canTear) "向下拖动完成出库" else "库存不足或计算中，暂不可撕单",
+                        val plan = state.plan
+val statusText = when {
+    state.isLoading || state.isBuilding -> "正在计算原料需求与批次分配…"
+    state.error != null -> "计算失败：" + state.error
+    plan == null -> "等待输入有效数量后开始计算。"
+    !plan.isCovered -> "库存不足：" + plan.shortfalls.size + " 项原料无法满足。"
+    else -> "库存充足 · 已完成批次分配"
+}
+Text(text = statusText, style = MaterialTheme.typography.bodyMedium, color = when {
+    state.isLoading || state.isBuilding -> Color(0xFF777777)
+    state.error != null || plan?.isCovered == false -> CulinaryColorScheme.current.danger
+    plan?.isCovered == true -> Color(0xFF287A3D)
+    else -> Color(0xFF777777)
+}, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = CulinarySpacing.sm)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFF555555),
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = CulinarySpacing.sm),
