@@ -439,7 +439,7 @@ private fun purchaseDate(time: Long) = java.text.SimpleDateFormat("yyyy.MM.dd", 
 private fun purchaseTime(time: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(time))
 private fun purchaseItemStatus(status: PurchaseOrderItemStatusDb) = when (status) {
     PurchaseOrderItemStatusDb.OPEN -> "待采购"
-    PurchaseOrderItemStatusDb.PARTIALLY_RECEIVED -> "部分到货"
+    PurchaseOrderItemStatusDb.PARTIAL -> "部分到货"
     PurchaseOrderItemStatusDb.RECEIVED -> "已到货"
     PurchaseOrderItemStatusDb.CANCELLED -> "已取消"
 }
