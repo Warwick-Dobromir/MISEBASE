@@ -1,4 +1,8 @@
 name: Android APK
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 # Build the pending-stock inventory workflow.
 # Re-run signed build after repository signing secrets were configured.
 # Rebuild after coroutine-safe archive auto-scroll correction.
