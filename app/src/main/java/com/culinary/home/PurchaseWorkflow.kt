@@ -329,7 +329,10 @@ fun PurchaseListRoute(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "创建时间：${java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(order.createdAt))}",
+                        "创建时间：${java.text.SimpleDateFormat(
+                            "yyyy.MM.dd HH:mm",
+                            java.util.Locale.getDefault(),
+                        ).format(java.util.Date(order.createdAt))}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -349,7 +352,10 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
     val state by viewModel.state.collectAsState()
     LaunchedEffect(id) { viewModel.loadDetail(id) }
     val order = state.selectedOrder
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         TextButton(onClick = onBack) { Text("返回采购单") }
         Text(
             order?.notes?.substringBefore("\n")?.ifBlank { order.code } ?: order?.code ?: "采购单详情",
@@ -358,7 +364,10 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
         order?.let {
             Text("单号：${it.code}", style = MaterialTheme.typography.labelSmall)
             Text(
-                "创建时间：${java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.createdAt))}",
+                "创建时间：${java.text.SimpleDateFormat(
+                    "yyyy.MM.dd HH:mm",
+                    java.util.Locale.getDefault(),
+                ).format(java.util.Date(it.createdAt))}",
                 style = MaterialTheme.typography.labelSmall,
             )
             Text("计划采购日期：${it.expectedDate ?: "未指定"}", style = MaterialTheme.typography.labelSmall)
