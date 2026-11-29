@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -242,6 +243,7 @@ class PurchaseWorkflowViewModel @Inject constructor(
 }
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: PurchaseWorkflowViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
