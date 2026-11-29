@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.core.data.startup.StartupState
@@ -28,8 +27,7 @@ import kotlinx.coroutines.withContext
 fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val appContext = LocalContext.current.applicationContext
-    val fallbackGreeting = stringResource(com.culinary.R.string.startup_greeting_first)
-    var greeting by remember(appContext) { mutableStateOf(fallbackGreeting) }
+    var greeting by remember(appContext) { mutableStateOf<String?>(null) }
     var brandSequenceFinished by remember { mutableStateOf(false) }
 
     LaunchedEffect(appContext) {
@@ -38,11 +36,14 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
         }
     }
 
-    if (state == null || !brandSequenceFinished) {
-        StartupLoadingScreen(
-            greeting = greeting,
-            onAnimationFinished = { brandSequenceFinished = true },
-        )
+    if (greeting == null || state == null || !brandSequenceFinished) {
+        // 日历问候语尚未选定前不挂载启动动画，避免旧默认文案闪现。
+        greeting?.let { selectedGreeting ->
+            StartupLoadingScreen(
+                greeting = selectedGreeting,
+                onAnimationFinished = { brandSequenceFinished = true },
+            )
+        }
     } else {
         when (val current = state) {
             StartupState.Ready -> CulinaryNavHost()
