@@ -70,7 +70,7 @@ fun StartupLoadingScreen(
             }
         }
         // 保留原版完整开屏时长；原第二句的切换时段改为第一句静态停留。
-        delay(900 + 720 + 1_050)
+        delay(900 + 720 + 900)
         onAnimationFinished()
     }
 
