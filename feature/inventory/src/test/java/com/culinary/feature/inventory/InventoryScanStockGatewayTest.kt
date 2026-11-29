@@ -230,11 +230,11 @@ class InventoryScanStockGatewayTest {
 
         override suspend fun allIncludingInactive(): List<Unit> = units
 
-        override suspend fun create(unit: Unit) = Unit
+        override suspend fun create(unit: Unit) = kotlin.Unit
 
-        override suspend fun update(unit: Unit) = Unit
+        override suspend fun update(unit: Unit) = kotlin.Unit
 
-        override suspend fun setActive(id: UnitId, active: Boolean) = Unit
+        override suspend fun setActive(id: UnitId, active: Boolean) = kotlin.Unit
 
         override suspend fun find(id: UnitId): Unit? = units.firstOrNull { it.id == id }
 
