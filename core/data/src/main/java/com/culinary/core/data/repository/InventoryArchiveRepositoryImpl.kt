@@ -1169,6 +1169,8 @@ class InventoryArchiveRepositoryImpl
             const val BATCH_LABEL_CODE_ATTEMPTS = 256
             const val BATCH_LABEL_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
             const val EPSILON = 1e-9
+            const val STOCK_AMOUNT_SCALE = 8
+            val STOCK_ZERO_EPSILON = BigDecimal("0.00000001")
             const val DEFAULT_CELL_CAPACITY_CU = 100.0
             const val KEY_TEMPORARY_REMIND_DAYS = "inventory.rule.temporary_remind_days"
             const val KEY_TEMPORARY_PENDING_DAYS = "inventory.rule.temporary_pending_days"
