@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MISEBASE</string>
+    <string name="app_name">AVELOR</string>
     <string name="framework_placeholder">MISEBASE framework</string>
     <string name="home_subtitle">专业个人烹饪档案与研发管理</string>
     <string name="placeholder_body">该模块将在后续阶段实现</string>
@@ -31,7 +31,7 @@
     <string name="scan_confirm_title">导入确认</string>
 
     <!-- MB-HOME-001 独立首页（Kitchen Dashboard） -->
-    <string name="home_brand">MISEBASE</string>
+    <string name="home_brand">AVELOR</string>
     <string name="home_greeting">你好，</string>
     <string name="home_headline">开始今天的厨房工作吧</string>
     <string name="home_footer">数据保存在本机 · 离线可用</string>
@@ -59,7 +59,7 @@
     <string name="home_brand_home">返回首页</string>
 
     <!-- HOME-001 首页（Editorial Minimalism + Swiss） -->
-    <string name="home_brand_subtitle" translatable="false">Culinary Records and Inventory System</string>
+    <string name="home_brand_subtitle" translatable="false">CULINARY OPERATIONS PLATFORM</string>
     <string name="home_timer">计时器</string>
     <string name="home_more">设置与更多</string>
 
@@ -262,7 +262,7 @@
     <string name="settings_diag_hint">诊断信息只包含版本、设备与数据规模，不包含业务内容。</string>
 
     <string name="settings_section_about">关于</string>
-    <string name="settings_about_body">MISEBASE 是离线优先的个人烹饪档案与研发管理应用：食材、酱汁、菜谱、库存与扫码入库都保存在本机，没有账号、没有云端同步、没有网络权限。</string>
+    <string name="settings_about_body">AVELOR 是面向专业厨房的离线运营管理平台，涵盖食材、酱汁、菜谱、库存与扫码作业。业务数据保存在本机。</string>
     <string name="settings_about_version">版本 %1$s（%2$d）</string>
     <string name="settings_about_license">开源许可</string>
 
