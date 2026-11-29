@@ -21,7 +21,7 @@ object StartupGreetingProvider {
     private const val PREFERENCES_NAME = "startup_greeting_history"
     private const val KEY_LAST_GREETING = "last_greeting_id"
 
-    fun choose(
+    internal fun choose(
         context: Context,
         now: ZonedDateTime = ZonedDateTime.now(),
         style: GreetingStyle = GreetingStyle.PROFESSIONAL,
