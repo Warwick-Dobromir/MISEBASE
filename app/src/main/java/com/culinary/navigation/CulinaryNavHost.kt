@@ -107,6 +107,9 @@ import com.culinary.home.HomePlaceholderRoute
 import com.culinary.home.HomePlaceholderSection
 import com.culinary.home.HomePurchasePlaceholderRoute
 import com.culinary.home.HomeRoute
+import com.culinary.home.PurchaseCreateRoute
+import com.culinary.home.PurchaseListRoute
+import com.culinary.home.PurchaseDetailRoute
 import com.culinary.plans.AddPlanRoute
 import com.culinary.plans.AllPlansRoute
 import com.culinary.plans.PlanDetailRoute
@@ -349,7 +352,7 @@ private fun AppNavGraph(
     ) {
         homeGraph(navController)
         planGraph(navController)
-        homePlaceholderGraph()
+        homePlaceholderGraph(navController)
         kitchenReferenceGraph(navController)
         libraryGraph(navController, onArchiveSortingChanged, onArchiveBackLabelChanged)
         sauceGraph(navController)
@@ -371,8 +374,8 @@ private fun NavGraphBuilder.homeGraph(navController: NavHostController) {
             onOpenAllPlans = { navController.navigate(ALL_PLANS_ROUTE) },
             onAddPlan = { navController.navigate(PLAN_ADD_ROUTE) },
             onOpenPlan = { planId -> navController.navigate("home/plans/detail/$planId") },
-            onNewPurchase = { navController.navigate(homePlaceholderRoute(HomePlaceholderSection.PURCHASE_ADD)) },
-            onOpenAllPurchases = { navController.navigate(homePlaceholderRoute(HomePlaceholderSection.PURCHASES)) },
+            onNewPurchase = { navController.navigate("home/purchases/new") },
+            onOpenAllPurchases = { navController.navigate("home/purchases") },
             onOpenPurchase = { purchaseId -> navController.navigate(homePurchaseDetailRoute(purchaseId)) },
         )
     }
@@ -426,7 +429,20 @@ private fun NavGraphBuilder.planGraph(navController: NavHostController) {
 }
 
 /** 首页二级入口的明确占位页；本次不提前实现这些页面。 */
-private fun NavGraphBuilder.homePlaceholderGraph() {
+private fun NavGraphBuilder.homePlaceholderGraph(navController: NavHostController) {
+    composable("home/purchases/new") {
+        PurchaseCreateRoute(
+            onBack = { navController.popBackStack() },
+            onSaved = { navController.popBackStack() },
+        )
+    }
+    composable("home/purchases") {
+        PurchaseListRoute(
+            onBack = { navController.popBackStack() },
+            onNew = { navController.navigate("home/purchases/new") },
+            onOpen = { id -> navController.navigate(homePurchaseDetailRoute(id)) },
+        )
+    }
     composable(
         route = HOME_PLACEHOLDER_ROUTE,
         arguments =
@@ -447,8 +463,9 @@ private fun NavGraphBuilder.homePlaceholderGraph() {
                 navArgument(HOME_PURCHASE_ID_ARG) { type = NavType.StringType },
             ),
     ) { entry ->
-        HomePurchasePlaceholderRoute(
-            purchaseId = entry.arguments?.getString(HOME_PURCHASE_ID_ARG).orEmpty(),
+        PurchaseDetailRoute(
+            id = entry.arguments?.getString(HOME_PURCHASE_ID_ARG).orEmpty(),
+            onBack = { navController.popBackStack() },
         )
     }
 }
