@@ -35,7 +35,7 @@ class HomeViewModel
                     val created = Instant.ofEpochMilli(order.createdAt).atZone(ZoneId.systemDefault())
                     HomePurchaseRecord(
                         id = order.id,
-                        name = order.notes?.takeIf { it.isNotBlank() } ?: order.code,
+                        name = order.notes?.substringBefore("\\n")?.takeIf { it.isNotBlank() } ?: order.code,
                         createdDate = created.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")),
                         createdTime = created.format(DateTimeFormatter.ofPattern("HH:mm")),
                         status = when (order.status.name) {
