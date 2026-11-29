@@ -245,6 +245,8 @@ class PurchaseWorkflowViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: PurchaseWorkflowViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
     var title by remember { mutableStateOf("") }
