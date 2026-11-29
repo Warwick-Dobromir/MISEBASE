@@ -1,9 +1,6 @@
 package com.culinary.feature.inventory
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -162,22 +158,7 @@ private fun ArchiveListScreen(
             title = "库存物品",
             supporting = "共 ${state.total} 个档案 · 当前显示 ${state.rows.size} 个",
             actions = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xs)) {
-                    CulinaryTextButton(text = "＋ 新建档案", onClick = onNewArchive)
-                    // Visual placeholder only: mode switching is intentionally not wired yet.
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        androidx.compose.material3.Text(
-                            text = "≡",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                CulinaryTextButton(text = "＋ 新建档案", onClick = onNewArchive)
             },
         )
         CulinarySearchField(

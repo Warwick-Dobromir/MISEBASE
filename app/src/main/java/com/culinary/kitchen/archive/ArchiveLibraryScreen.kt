@@ -3,7 +3,6 @@ package com.culinary.kitchen.archive
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -736,20 +735,6 @@ private fun ArchiveContextHeader(
             }
             onCreateSubcategory?.let { action ->
                 CulinaryTextButton(text = "＋ 新建子库", onClick = action)
-            }
-            // Visual placeholder only: mode switching is intentionally not wired yet.
-            Box(
-                modifier = Modifier
-                    .padding(start = CulinarySpacing.xs)
-                    .size(28.dp)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "≡",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
         if (categoryPath.isNotEmpty()) {
