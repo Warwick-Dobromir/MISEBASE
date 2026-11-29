@@ -211,7 +211,19 @@ fun CulinaryNavHost(
         modifier = modifier.fillMaxSize(),
         topBar = {
             // 首页、厨房首页、六库目录与酱汁编辑器都自带品牌/操作顶栏。
-            if ((!showBottomBar || isKitchenArchive) && !isHome && !isKitchen && !isKitchenArchive && !isInventoryCategory && !isInventoryArchiveEditor && !isSauceEditor && !isRecipeEditor && !isCooking && !isHomeTimer && !ownsTopBar) {
+            if (
+                (!showBottomBar || isKitchenArchive) &&
+                !isHome &&
+                !isKitchen &&
+                !isKitchenArchive &&
+                !isInventoryCategory &&
+                !isInventoryArchiveEditor &&
+                !isSauceEditor &&
+                !isRecipeEditor &&
+                !isCooking &&
+                !isHomeTimer &&
+                !ownsTopBar
+            ) {
                 Column {
                     AppTopBar(
                         topLevel = topLevel,
