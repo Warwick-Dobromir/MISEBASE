@@ -145,7 +145,7 @@ private object TimerPresetStore {
     }
 }
 
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun HomeTimerRoute(
     onBack: () -> Unit,
@@ -643,7 +643,7 @@ private fun TimerTextAction(
     )
 }
 
-@Suppress("LongMethod")
+@Suppress("LongMethod", "ComplexCondition")
 @Composable
 private fun TimerPresetEditorDialog(
     initialPreset: TimerPreset?,
