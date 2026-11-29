@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -559,7 +558,6 @@ private fun TimerCookingScene(
             val ink = palette.onSurface
             val wine = palette.secondary
             val metal = palette.outlineVariant
-            val muted = palette.onSurfaceVariant
             val vegetableGreen = androidx.compose.ui.graphics.Color(0xFF6E8B58)
             val tomato = androidx.compose.ui.graphics.Color(0xFFB95749)
             val pepper = androidx.compose.ui.graphics.Color(0xFFD5A34D)
