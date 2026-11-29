@@ -288,7 +288,10 @@ class KitchenSeedImporter
         }
 
         private suspend fun ensurePlanSeeded(): Outcome<kotlin.Unit> {
-            if (metadataDao.find(PLAN_VERSION_KEY)?.value == PLAN_SEED_VERSION) return Outcome.success(kotlin.Unit)
+            val versionReady = metadataDao.find(PLAN_VERSION_KEY)?.value == PLAN_SEED_VERSION
+            val productionCount = productionPlanDao.countSeed(PLAN_SEED_VERSION)
+            val workCount = workPlanDao.countSeed(PLAN_SEED_VERSION)
+            if (versionReady && productionCount >= 2 && workCount >= 3) return Outcome.success(kotlin.Unit)
             val now = clock.now().toEpochMilli()
             return transactionRunner.write {
                 insertPlanSeeds(now)
@@ -312,24 +315,30 @@ class KitchenSeedImporter
                 Triple("TODAY-PROD-01", "制作法式番茄酱", "按标准批量制作，记录成品状态与实际产量。"),
                 Triple("TODAY-PROD-02", "测试奶油蘑菇酱配方", "验证奶油比例、浓稠度与冷藏后的质地变化。"),
             ).forEach { (seedId, title, notes) ->
-                productionPlanDao.insert(
-                    ProductionPlanEntity(
-                        id = id(seedId), title = title, plannedDate = today, notes = notes,
-                        createdAt = now, updatedAt = now, seedId = seedId, seedVersion = PLAN_SEED_VERSION,
-                    ),
-                )
+                val planId = id(seedId)
+                if (productionPlanDao.findById(planId) == null) {
+                    productionPlanDao.insert(
+                        ProductionPlanEntity(
+                            id = planId, title = title, plannedDate = today, notes = notes,
+                            createdAt = now, updatedAt = now, seedId = seedId, seedVersion = PLAN_SEED_VERSION,
+                        ),
+                    )
+                }
             }
             listOf(
                 Triple("TODAY-WORK-01", "检查今日食材库存", "核对主要食材数量、批次与效期。"),
                 Triple("TODAY-WORK-02", "整理冷藏库位", "检查库位占用情况，整理并确认容量。"),
                 Triple("TODAY-WORK-03", "核对黄油批次效期", "检查黄油各批次的生产日期、到期日期与状态。"),
             ).forEach { (seedId, title, description) ->
-                workPlanDao.insert(
-                    WorkPlanEntity(
-                        id = id(seedId), title = title, description = description, plannedDate = today,
-                        createdAt = now, updatedAt = now, seedId = seedId, seedVersion = PLAN_SEED_VERSION,
-                    ),
-                )
+                val planId = id(seedId)
+                if (workPlanDao.findById(planId) == null) {
+                    workPlanDao.insert(
+                        WorkPlanEntity(
+                            id = planId, title = title, description = description, plannedDate = today,
+                            createdAt = now, updatedAt = now, seedId = seedId, seedVersion = PLAN_SEED_VERSION,
+                        ),
+                    )
+                }
             }
             metadataDao.put(AppMetadataEntity(key = PLAN_VERSION_KEY, value = PLAN_SEED_VERSION, updatedAt = now))
         }
