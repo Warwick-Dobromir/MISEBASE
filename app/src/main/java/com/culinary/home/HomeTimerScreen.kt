@@ -3,6 +3,7 @@ package com.culinary.home
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -72,9 +73,6 @@ import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.kitchen.archive.ArchiveBackFloatButton
 import java.util.Locale
 import java.util.UUID
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -229,53 +227,53 @@ fun HomeTimerRoute(
                 AnimatedContent(
                     targetState = hasStarted,
                     transitionSpec = {
-                        (fadeIn(tween(480)) + scaleIn(initialScale = 0.94f, animationSpec = tween(480)))
-                            .togetherWith(fadeOut(tween(320)))
+                        (fadeIn(tween(320)) + scaleIn(initialScale = 0.97f, animationSpec = tween(320)))
+                            .togetherWith(fadeOut(tween(220)))
                     },
-                    label = "timer-setting-to-clock",
-                ) { clockMode ->
-                    if (clockMode) {
+                    label = "timer-setting-to-cooking",
+                ) { cookingMode ->
+                    if (cookingMode) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
                         ) {
-                            TimerClockFace(
+                            TimerCookingScene(
                                 remainingSeconds = remainingSeconds,
-                                totalSeconds = selectedSeconds,
+                                isRunning = isRunning,
+                                onReturn = onBack,
                             )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xl),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                TimerTextAction(
-                                    text = if (isRunning) stringResource(R.string.home_timer_pause) else {
-                                        if (remainingSeconds == 0) stringResource(R.string.home_timer_restart)
-                                        else stringResource(R.string.home_timer_resume)
-                                    },
-                                    onClick = {
-                                        if (isRunning) {
-                                            val millis = (endAtElapsedRealtime - SystemClock.elapsedRealtime())
-                                                .coerceAtLeast(0L)
-                                            remainingSeconds = ((millis + 999L) / 1000L).toInt()
+                            if (remainingSeconds > 0) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xl),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    TimerTextAction(
+                                        text = if (isRunning) stringResource(R.string.home_timer_pause)
+                                        else stringResource(R.string.home_timer_resume),
+                                        onClick = {
+                                            if (isRunning) {
+                                                val millis = (endAtElapsedRealtime - SystemClock.elapsedRealtime())
+                                                    .coerceAtLeast(0L)
+                                                remainingSeconds = ((millis + 999L) / 1000L).toInt()
+                                                isRunning = false
+                                            } else {
+                                                endAtElapsedRealtime = SystemClock.elapsedRealtime() +
+                                                    remainingSeconds * 1000L
+                                                isRunning = true
+                                            }
+                                        },
+                                        emphasized = true,
+                                    )
+                                    TimerTextAction(
+                                        text = stringResource(R.string.home_timer_reset),
+                                        onClick = {
                                             isRunning = false
-                                        } else {
-                                            if (remainingSeconds == 0) remainingSeconds = selectedSeconds
-                                            endAtElapsedRealtime = SystemClock.elapsedRealtime() +
-                                                remainingSeconds * 1000L
-                                            isRunning = true
-                                        }
-                                    },
-                                    emphasized = true,
-                                )
-                                TimerTextAction(
-                                    text = stringResource(R.string.home_timer_reset),
-                                    onClick = {
-                                        isRunning = false
-                                        hasStarted = false
-                                        remainingSeconds = selectedSeconds
-                                        endAtElapsedRealtime = 0L
-                                    },
-                                )
+                                            hasStarted = false
+                                            remainingSeconds = selectedSeconds
+                                            endAtElapsedRealtime = 0L
+                                        },
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -515,86 +513,170 @@ private fun TimerPresetTile(
     }
 }
 
-@Suppress("LongMethod")
 @Composable
-private fun TimerClockFace(
+private fun TimerCookingScene(
     remainingSeconds: Int,
-    totalSeconds: Int,
+    isRunning: Boolean,
+    onReturn: () -> Unit,
 ) {
-    val progress = if (totalSeconds <= 0) 0f else {
-        (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
-    }
-    val trackColor = MaterialTheme.colorScheme.outlineVariant
-    val handColor = MaterialTheme.colorScheme.primary
-    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        modifier = Modifier.size(248.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val radius = size.minDimension * 0.43f
-            drawCircle(
-                color = trackColor,
-                radius = radius,
-                center = center,
-                style = Stroke(width = 2.dp.toPx()),
-            )
-            drawArc(
-                color = handColor,
-                startAngle = -90f,
-                sweepAngle = 360f * progress,
-                useCenter = false,
-                topLeft = Offset(center.x - radius, center.y - radius),
-                size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
-                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
-            )
-            for (tick in 0 until 60) {
-                val angle = (tick * 6.0 - 90.0) * PI / 180.0
-                val outer = radius - 9.dp.toPx()
-                val inner = radius - if (tick % 5 == 0) 19.dp.toPx() else 14.dp.toPx()
-                drawLine(
-                    color = tickColor.copy(
-                        alpha = if (tick % 5 == 0) 0.72f else 0.32f,
-                    ),
-                    start = Offset(
-                        center.x + cos(angle).toFloat() * inner,
-                        center.y + sin(angle).toFloat() * inner,
-                    ),
-                    end = Offset(
-                        center.x + cos(angle).toFloat() * outer,
-                        center.y + sin(angle).toFloat() * outer,
-                    ),
-                    strokeWidth = if (tick % 5 == 0) 1.6.dp.toPx() else 1.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
+    val lidMotion = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(isRunning, remainingSeconds) {
+        if (isRunning && remainingSeconds > 0) {
+            while (true) {
+                lidMotion.animateTo(1f, animationSpec = tween(820))
+                lidMotion.animateTo(0f, animationSpec = tween(820))
             }
-            val handAngle = (-90f + (1f - progress) * 360f) * PI / 180.0
+        }
+    }
+    val finished = remainingSeconds == 0
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(
+            modifier = Modifier
+                .size(width = 252.dp, height = 194.dp)
+                .then(
+                    if (finished) {
+                        Modifier
+                            .clip(androidx.compose.ui.graphics.RectangleShape)
+                            .clickable(onClick = onReturn)
+                            .semantics {
+                                contentDescription = "计时已完成，点击锅具返回"
+                                role = Role.Button
+                            }
+                    } else {
+                        Modifier
+                    },
+            ),
+        ) {
+            val w = size.width
+            val h = size.height
+            val centerX = w * 0.5f
+            val motion = lidMotion.value
+            val lift = motion * 5.dp.toPx()
+            val ink = MaterialTheme.colorScheme.onSurface
+            val wine = MaterialTheme.colorScheme.secondary
+            val metal = MaterialTheme.colorScheme.outlineVariant
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            val steamAlpha = if (isRunning) 0.22f + motion * 0.24f else 0f
+
+            if (isRunning) {
+                for (index in 0..2) {
+                    val x = centerX + (index - 1) * 25.dp.toPx()
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(x, h * 0.35f)
+                        cubicTo(
+                            x - 8.dp.toPx(), h * 0.29f,
+                            x + 9.dp.toPx(), h * 0.24f,
+                            x, h * 0.17f,
+                        )
+                    }
+                    drawPath(
+                        path = path,
+                        color = muted.copy(alpha = steamAlpha),
+                        style = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+            }
+
+            // 两侧锅耳
+            drawRoundRect(
+                color = metal,
+                topLeft = Offset(w * 0.09f, h * 0.49f),
+                size = androidx.compose.ui.geometry.Size(w * 0.19f, h * 0.12f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+            )
+            drawRoundRect(
+                color = metal,
+                topLeft = Offset(w * 0.72f, h * 0.49f),
+                size = androidx.compose.ui.geometry.Size(w * 0.19f, h * 0.12f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+            )
+            // 深色锅身与底部金属收边
+            drawRoundRect(
+                color = ink,
+                topLeft = Offset(w * 0.19f, h * 0.42f),
+                size = androidx.compose.ui.geometry.Size(w * 0.62f, h * 0.40f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()),
+            )
+            drawRoundRect(
+                color = wine.copy(alpha = 0.88f),
+                topLeft = Offset(w * 0.25f, h * 0.76f),
+                size = androidx.compose.ui.geometry.Size(w * 0.50f, h * 0.035f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
+            )
+            // 锅口与汤面
+            drawRoundRect(
+                color = metal,
+                topLeft = Offset(w * 0.18f, h * 0.39f),
+                size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.075f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+            )
+            drawOval(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                topLeft = Offset(w * 0.22f, h * 0.405f),
+                size = androidx.compose.ui.geometry.Size(w * 0.56f, h * 0.045f),
+            )
+            // 木勺：斜插在锅中，勺柄越过锅沿
             drawLine(
-                color = handColor,
-                start = center,
-                end = Offset(
-                    center.x + cos(handAngle).toFloat() * radius * 0.55f,
-                    center.y + sin(handAngle).toFloat() * radius * 0.55f,
-                ),
-                strokeWidth = 2.5.dp.toPx(),
+                color = wine,
+                start = Offset(w * 0.62f, h * 0.12f),
+                end = Offset(w * 0.49f, h * 0.57f),
+                strokeWidth = 5.dp.toPx(),
                 cap = StrokeCap.Round,
             )
+            drawOval(
+                color = wine,
+                topLeft = Offset(w * 0.455f, h * 0.52f),
+                size = androidx.compose.ui.geometry.Size(15.dp.toPx(), 23.dp.toPx()),
+            )
+            // 锅盖随沸腾轻微起伏
+            drawRoundRect(
+                color = wine,
+                topLeft = Offset(w * 0.16f, h * 0.34f - lift),
+                size = androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.065f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+            )
+            drawRoundRect(
+                color = metal,
+                topLeft = Offset(w * 0.44f, h * 0.295f - lift),
+                size = androidx.compose.ui.geometry.Size(w * 0.12f, h * 0.045f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
+            )
             drawCircle(
-                color = handColor,
-                radius = 4.dp.toPx(),
-                center = center,
+                color = ink,
+                radius = 5.dp.toPx(),
+                center = Offset(centerX, h * 0.285f - lift),
             )
         }
-        Text(
-            text = formatTimerDuration(remainingSeconds),
-            style = MaterialTheme.typography.displayMedium.copy(
-                fontWeight = FontWeight.Normal,
-                fontSize = 42.sp,
-                letterSpacing = 0.sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Spacer(modifier = Modifier.height(CulinarySpacing.xs))
+        if (finished) {
+            Text(
+                text = "计时已完成",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier
+                    .clickable(onClick = onReturn)
+                    .semantics {
+                        contentDescription = "计时已完成，点击返回"
+                        role = Role.Button
+                    },
+            )
+            Text(
+                text = "请点击返回",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        } else {
+            Text(
+                text = formatTimerDuration(remainingSeconds),
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 42.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 
@@ -633,7 +715,7 @@ private fun TimerTextAction(
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (emphasized) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
         modifier = Modifier
             .clip(CircleShape)
