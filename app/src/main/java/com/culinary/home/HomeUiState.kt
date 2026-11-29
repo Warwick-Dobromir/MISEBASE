@@ -1,7 +1,5 @@
 package com.culinary.home
 
-import androidx.annotation.StringRes
-import com.culinary.R
 import com.culinary.settings.InventoryExpiryAlert
 
 /**
@@ -23,7 +21,8 @@ data class HomePlan(
 /** 首页一条采购记录。当前为只读演示数据，点击进入明确的占位详情入口。 */
 data class HomePurchaseRecord(
     val id: String,
-    @StringRes val nameRes: Int,
+    val name: String,
+    val status: String = "待采购",
     val createdDate: String,
     val createdTime: String,
 )
@@ -36,18 +35,7 @@ data class HomePurchaseRecord(
  */
 data class HomeUiState(
     val plans: List<HomePlan> = HomeMockData.plans,
-    val purchases: List<HomePurchaseRecord> = HomeMockData.purchases,
-    val expiryAlert: InventoryExpiryAlert? = null,
-) {
-    val completedPlanCount: Int
-        get() = plans.count { it.completed }
 
-    val totalPlanCount: Int
-        get() = plans.size
-
-    /** 0f..1f；没有计划时视为 0，避免进度条除零。 */
-    val planProgress: Float
-        get() = if (totalPlanCount == 0) 0f else completedPlanCount.toFloat() / totalPlanCount
 }
 
 /**
