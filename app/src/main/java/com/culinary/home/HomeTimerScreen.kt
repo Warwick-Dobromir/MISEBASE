@@ -286,9 +286,9 @@ fun HomeTimerRoute(
                             ) {
                                 TimerAdjustButton(
                                     symbol = "−",
-                                    contentDescription = "减少一分钟",
+                                    contentDescription = "减少一秒",
                                     onClick = {
-                                        selectedSeconds = (selectedSeconds - 60).coerceAtLeast(1)
+                                        selectedSeconds = (selectedSeconds - 1).coerceAtLeast(1)
                                         remainingSeconds = selectedSeconds
                                     },
                                 )
@@ -303,9 +303,9 @@ fun HomeTimerRoute(
                                 )
                                 TimerAdjustButton(
                                     symbol = "+",
-                                    contentDescription = "增加一分钟",
+                                    contentDescription = "增加一秒",
                                     onClick = {
-                                        selectedSeconds = (selectedSeconds + 60).coerceAtMost(MAX_TIMER_SECONDS)
+                                        selectedSeconds = (selectedSeconds + 1).coerceAtMost(MAX_TIMER_SECONDS)
                                         remainingSeconds = selectedSeconds
                                     },
                                 )
