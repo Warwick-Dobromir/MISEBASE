@@ -56,6 +56,7 @@ import com.culinary.plans.PlanManagementViewModel
 import com.culinary.settings.ExpiryAlertStore
 import com.culinary.settings.InventoryExpiryAlert
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * 首页路由（HOME-001）。
@@ -80,7 +81,7 @@ fun HomeRoute(
     LaunchedEffect(Unit) { viewModel.refreshPurchases() }
     val planViewModel: PlanManagementViewModel = hiltViewModel()
     val persistentPlans by planViewModel.plans.collectAsStateWithLifecycle()
-    val today = LocalDate.now().toString()
+    val today = LocalDate.now(ZoneId.of("Asia/Hong_Kong")).toString()
     val todayPlans = persistentPlans
         .filter { it.plannedDate == null || it.plannedDate == today }
         .map { plan -> HomePlan(id = plan.id, titleRes = null, completed = plan.completed, title = plan.title, kind = plan.kind.name, subtitle = listOf(plan.metadata.quantity, plan.metadata.unit).filter { it.isNotBlank() }.joinToString(" ").ifBlank { plan.metadata.category }, hasScheduledTime = plan.metadata.time.isNotBlank() && plan.metadata.time != "不指定") }
