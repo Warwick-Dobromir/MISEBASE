@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,18 +64,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.airbnb.lottie.LottieComposition
+import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.culinary.R
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.kitchen.archive.ArchiveBackFloatButton
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -515,15 +519,57 @@ private fun TimerPresetTile(
 }
 
 @Suppress("LongMethod")
+private fun loadSquarePanComposition(context: Context): LottieComposition? {
+    val json = runCatching {
+        context.assets.open("home_stir_fry.zip").use { assetStream ->
+            java.util.zip.ZipInputStream(assetStream).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null && !entry.name.endsWith(".json")) entry = zip.nextEntry
+                requireNotNull(entry) { "Lottie animation JSON not found" }
+                val root = JSONObject(zip.readBytes().toString(Charsets.UTF_8))
+                val assets = root.optJSONArray("assets") ?: JSONArray()
+                for (assetIndex in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(assetIndex) ?: continue
+                    if (asset.optString("id") != "comp_0") continue
+                    val layers = asset.optJSONArray("layers") ?: continue
+                    for (layerIndex in 0 until layers.length()) {
+                        val layer = layers.optJSONObject(layerIndex) ?: continue
+                        if (layer.optString("nm") != "Pot") continue
+                        val shapes = layer.optJSONArray("shapes") ?: continue
+                        for (shapeIndex in 0 until shapes.length()) {
+                            val group = shapes.optJSONObject(shapeIndex) ?: continue
+                            if (group.optString("nm") !in setOf("Group 3", "Group 4")) continue
+                            val items = group.optJSONArray("it") ?: continue
+                            for (itemIndex in 0 until items.length()) {
+                                val path = items.optJSONObject(itemIndex) ?: continue
+                                if (path.optString("ty") != "sh") continue
+                                val pathData = path.optJSONObject("ks")?.optJSONObject("k") ?: continue
+                                val vertices = pathData.optJSONArray("v") ?: continue
+                                val straightHandles = JSONArray()
+                                repeat(vertices.length()) { straightHandles.put(JSONArray().put(0).put(0)) }
+                                pathData.put("i", straightHandles)
+                                pathData.put("o", straightHandles)
+                            }
+                        }
+                    }
+                }
+                root.toString()
+            }
+        }
+    }.getOrNull() ?: return null
+    return LottieCompositionFactory.fromJsonStringSync(json, "home_stir_fry_square").value
+}
+
 @Composable
 private fun TimerCookingScene(
     remainingSeconds: Int,
     isRunning: Boolean,
     onReturn: () -> Unit,
 ) {
-    val composition by rememberLottieComposition(
-        LottieCompositionSpec.Asset("home_stir_fry.zip"),
-    )
+    val context = LocalContext.current
+    val composition by produceState<LottieComposition?>(initialValue = null, context) {
+        value = withContext(Dispatchers.IO) { loadSquarePanComposition(context) }
+    }
     val finished = remainingSeconds == 0
     val progress by animateLottieCompositionAsState(
         composition = composition,
@@ -534,7 +580,7 @@ private fun TimerCookingScene(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .size(width = 252.dp, height = 194.dp)
+                .size(224.dp)
                 .then(
                     if (finished) {
                         Modifier
