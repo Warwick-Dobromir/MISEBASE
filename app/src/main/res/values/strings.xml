@@ -99,6 +99,7 @@
     <string name="home_timer_start">开始</string>
     <string name="home_timer_pause">暂停</string>
     <string name="home_timer_resume">继续</string>
+    <string name="home_timer_restart">重新开始</string>
     <string name="home_timer_reset">重置</string>
     <string name="home_timer_add_title">新建预设时间</string>
     <string name="home_timer_edit_title">编辑预设时间</string>
