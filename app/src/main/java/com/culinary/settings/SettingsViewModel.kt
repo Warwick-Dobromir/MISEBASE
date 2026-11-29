@@ -79,17 +79,11 @@ class SettingsViewModel
                 _uiState.update { it.copy(seedAction = SeedActionState.Running) }
                 val result = withContext(Dispatchers.IO) { seedImporter.reimport() }
                 val seed = withContext(Dispatchers.IO) { seedImporter.status() }
-                _uiState.update {
-                    it.copy(
-                        seedStatus = seed,
-                        seedAction =
-                            if (result is Outcome.Success) {
-                                SeedActionState.Done(imported = result.value.imported)
-                            } else {
-                                SeedActionState.Failed(result.error.code.value)
-                            },
-                    )
+                val action = when (result) {
+                    is Outcome.Success -> SeedActionState.Done(imported = result.value.imported)
+                    is Outcome.Failure -> SeedActionState.Failed(result.error.code.value)
                 }
+                _uiState.update { it.copy(seedStatus = seed, seedAction = action) }
             }
         }
 
@@ -99,17 +93,11 @@ class SettingsViewModel
                 _uiState.update { it.copy(seedAction = SeedActionState.Running) }
                 val result = withContext(Dispatchers.IO) { seedImporter.clear() }
                 val seed = withContext(Dispatchers.IO) { seedImporter.status() }
-                _uiState.update {
-                    it.copy(
-                        seedStatus = seed,
-                        seedAction =
-                            if (result is Outcome.Success) {
-                                SeedActionState.Done(imported = false)
-                            } else {
-                                SeedActionState.Failed(result.error.code.value)
-                            },
-                    )
+                val action = when (result) {
+                    is Outcome.Success -> SeedActionState.Done(imported = false)
+                    is Outcome.Failure -> SeedActionState.Failed(result.error.code.value)
                 }
+                _uiState.update { it.copy(seedStatus = seed, seedAction = action) }
             }
         }
 
