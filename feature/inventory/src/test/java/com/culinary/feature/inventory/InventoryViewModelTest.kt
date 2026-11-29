@@ -289,11 +289,11 @@ class InventoryViewModelTest {
 
         override suspend fun allIncludingInactive(): List<Unit> = listOf(gram)
 
-        override suspend fun create(unit: Unit) = Unit
+        override suspend fun create(unit: Unit) = kotlin.Unit
 
-        override suspend fun update(unit: Unit) = Unit
+        override suspend fun update(unit: Unit) = kotlin.Unit
 
-        override suspend fun setActive(id: UnitId, active: Boolean) = Unit
+        override suspend fun setActive(id: UnitId, active: Boolean) = kotlin.Unit
 
         override suspend fun find(id: UnitId): Unit? = if (id == gram.id) gram else null
 
