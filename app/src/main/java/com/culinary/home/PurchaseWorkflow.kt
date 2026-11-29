@@ -358,7 +358,9 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
     ) {
         TextButton(onClick = onBack) { Text("返回采购单") }
         Text(
-            order?.notes?.substringBefore("\n")?.ifBlank { order.code } ?: order?.code ?: "采购单详情",
+            order?.let { purchase ->
+                purchase.notes?.substringBefore("\n")?.ifBlank { purchase.code } ?: purchase.code
+            } ?: "采购单详情",
             style = MaterialTheme.typography.titleLarge,
         )
         order?.let {
