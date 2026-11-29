@@ -107,7 +107,7 @@ internal fun KitchenScreen(
     }
 }
 
-/** 顶部：小号 MISEBASE、厨房标题与 CULINARY 副标题。 */
+/** 顶部：厨房标题与 CULINARY 副标题，整体高度与首页品牌头一致。 */
 @Composable
 private fun KitchenHeader() {
     BrandPageHeader(
