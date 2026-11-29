@@ -16,16 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import com.culinary.core.designsystem.theme.CulinarySizes
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
 
 /**
- * 一级页面统一品牌头：与厨房首页同一网格、字号、字重和 92dp 头部高度。
+ * 一级页面统一标题头：与首页统一为 84dp 总高度，标题与副标题保持两级层次。
  * 右侧动作仅供库存等确有页面级操作的一级页面使用。
  */
 @Composable
@@ -39,7 +37,7 @@ fun BrandPageHeader(
         modifier =
             modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 92.dp)
+                .height(84.dp)
                 .padding(
                     start = CulinarySpacing.pageHorizontal,
                     end = CulinarySpacing.xs,
@@ -50,16 +48,6 @@ fun BrandPageHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "MISEBASE",
-                style =
-                    MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.18.em,
-                    ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(CulinarySpacing.xs))
-            Text(
                 text = title,
                 style = CulinaryTextStyles.pageTitle,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -69,11 +57,7 @@ fun BrandPageHeader(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = supporting,
-                style =
-                    MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Normal,
-                        letterSpacing = 0.16.em,
-                    ),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
