@@ -259,10 +259,10 @@ class KitchenSeedImporter
             recipeDao.deleteAllSeed()
             sauceDao.deleteAllSeed()
             referenceDao.deleteAllSeed()
+            clearPurchaseTestSeeds()
             ingredientDao.deleteAllSeed()
             productionPlanDao.deleteSeed(PLAN_SEED_VERSION)
             workPlanDao.deleteSeed(PLAN_SEED_VERSION)
-            clearPurchaseTestSeeds()
             metadataDao.delete(PLAN_VERSION_KEY)
             metadataDao.delete(PURCHASE_SEED_VERSION_KEY)
         }
