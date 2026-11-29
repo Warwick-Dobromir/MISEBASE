@@ -268,10 +268,13 @@ class KitchenSeedImporter
         }
 
         private suspend fun ensurePlanSeeded(): Outcome<kotlin.Unit> {
-            if (metadataDao.find(PLAN_VERSION_KEY)?.value == PLAN_SEED_VERSION) return Outcome.success(kotlin.Unit)
+            val planMissing = metadataDao.find(PLAN_VERSION_KEY)?.value != PLAN_SEED_VERSION
+            val purchaseMissing = metadataDao.find(PURCHASE_SEED_VERSION_KEY)?.value != PURCHASE_SEED_VERSION
+            if (!planMissing && !purchaseMissing) return Outcome.success(kotlin.Unit)
             val now = clock.now().toEpochMilli()
             return transactionRunner.write {
-                if (metadataDao.find(PLAN_VERSION_KEY)?.value != PLAN_SEED_VERSION) insertPlanSeeds(now)
+                if (planMissing) insertPlanSeeds(now)
+                if (purchaseMissing) insertPurchaseTestSeeds(now)
                 kotlin.Unit
             }
         }
@@ -303,6 +306,7 @@ class KitchenSeedImporter
                 )
             }
             metadataDao.put(AppMetadataEntity(key = PLAN_VERSION_KEY, value = PLAN_SEED_VERSION, updatedAt = now))
+            insertPurchaseTestSeeds(now)
         }
 
         private suspend fun readSeed(): KitchenSeedFile {
@@ -310,7 +314,6 @@ class KitchenSeedImporter
             return json.decodeFromString<KitchenSeedFile>(text)
         }
 
-        @Suppress("LongMethod") // 一次性构造 68 条种子及 260 条关系的纯映射，拆开反而隐藏顺序
         private suspend fun clearPurchaseTestSeeds() {
             purchaseOrderDao.deleteTestSeedOrders()
             repeat(PURCHASE_TEST_PRODUCT_COUNT) { productDao.deleteById(purchaseSeedId("product:$it")) }
@@ -435,6 +438,7 @@ class KitchenSeedImporter
         private fun purchaseSeedId(key: String): String =
             UUID.nameUUIDFromBytes("$PURCHASE_SEED_NAMESPACE:$key".toByteArray(Charsets.UTF_8)).toString()
 
+        @Suppress("LongMethod") // 一次性构造 68 条种子及 260 条关系的纯映射，拆开反而隐藏顺序
         private fun buildSeedData(
             seed: KitchenSeedFile,
             units: Map<String, Unit>,
