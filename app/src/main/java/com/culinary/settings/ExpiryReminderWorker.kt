@@ -290,6 +290,7 @@ object ExpiryReminderScheduler {
         // was never scanned.
         val missedReminderTarget = latestReminderTarget(now)
         if (
+            trigger != "application_startup" &&
             lastSuccessfulScan < missedReminderTarget &&
             preferences.getLong(KEY_LAST_MISSED_CATCH_UP_TARGET, 0L) != missedReminderTarget
         ) {
@@ -318,7 +319,9 @@ object ExpiryReminderScheduler {
                     "${it.javaClass.simpleName}: ${it.message ?: "no message"}",
                 )
             }
-        if (lastSuccessfulScan == 0L || now - lastSuccessfulScan >= STARTUP_CATCH_UP_AFTER_MILLIS) {
+        if (trigger != "application_startup" &&
+            (lastSuccessfulScan == 0L || now - lastSuccessfulScan >= STARTUP_CATCH_UP_AFTER_MILLIS)
+        ) {
             ExpiryReminderDiagnostics.record(
                 appContext,
                 "STARTUP_CATCH_UP_ENQUEUED",
