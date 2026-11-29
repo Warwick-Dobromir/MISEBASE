@@ -71,14 +71,9 @@ fun HomePurchasePlaceholderRoute(
     purchaseId: String,
     modifier: Modifier = Modifier,
 ) {
-    val purchaseName = purchaseId.ifBlank { stringResource(R.string.home_placeholder_purchase_unknown) }
     PlaceholderScreen(
         title = stringResource(R.string.home_placeholder_purchase_detail_title),
-        description =
-            stringResource(
-                R.string.home_placeholder_purchase_detail_body,
-                purchaseName,
-            ),
+        description = purchaseId.ifBlank { stringResource(R.string.home_placeholder_purchase_unknown) },
         modifier = modifier,
     )
 }
