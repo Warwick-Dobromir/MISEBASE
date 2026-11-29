@@ -30,6 +30,7 @@ coil = "3.3.0"
 coroutines = "1.10.2"
 serialization = "1.9.0"
 timber = "5.0.1"
+lottie = "6.6.7"
 
 # 测试
 junit = "4.13.2"
@@ -98,6 +99,7 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
+lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottie" }
 
 # 测试
 junit = { module = "junit:junit", version.ref = "junit" }

@@ -8,7 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,9 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -65,6 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.culinary.R
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.theme.CulinarySpacing
@@ -518,28 +521,23 @@ private fun TimerCookingScene(
     isRunning: Boolean,
     onReturn: () -> Unit,
 ) {
-    val cookMotion = remember { androidx.compose.animation.core.Animatable(0f) }
+    val composition by rememberLottieComposition(
+        LottieCompositionSpec.Asset("home_stir_fry.zip"),
+    )
     val finished = remainingSeconds == 0
-    LaunchedEffect(isRunning, finished) {
-        when {
-            finished -> cookMotion.animateTo(0f, animationSpec = tween(240))
-            isRunning -> {
-                while (true) {
-                    cookMotion.animateTo(1f, animationSpec = tween(720))
-                    cookMotion.animateTo(0f, animationSpec = tween(720))
-                }
-            }
-        }
-    }
-    val palette = MaterialTheme.colorScheme
+    val progress by animateLottieCompositionAsState(
+        composition = composition,
+        isPlaying = isRunning && !finished,
+        restartOnPlay = false,
+        iterations = LottieConstants.IterateForever,
+    )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(
+        Box(
             modifier = Modifier
                 .size(width = 252.dp, height = 194.dp)
                 .then(
                     if (finished) {
                         Modifier
-                            .clip(androidx.compose.ui.graphics.RectangleShape)
                             .clickable(onClick = onReturn)
                             .semantics {
                                 contentDescription = "计时已完成，点击炒锅返回"
@@ -549,105 +547,13 @@ private fun TimerCookingScene(
                         Modifier
                     },
                 ),
+            contentAlignment = Alignment.Center,
         ) {
-            val w = size.width
-            val h = size.height
-            val motion = cookMotion.value
-            val lift = kotlin.math.sin(motion * Math.PI).toFloat() * 17.dp.toPx()
-            val tilt = (motion - 0.5f) * 7f
-            val ink = palette.onSurface
-            val wine = palette.secondary
-            val metal = palette.outlineVariant
-            val vegetableGreen = androidx.compose.ui.graphics.Color(0xFF6E8B58)
-            val tomato = androidx.compose.ui.graphics.Color(0xFFB95749)
-            val pepper = androidx.compose.ui.graphics.Color(0xFFD5A34D)
-
-            // 炒锅长柄：酒红色作为品牌识别点，握柄端以金属环收边
-            drawRoundRect(
-                color = wine,
-                topLeft = Offset(w * 0.65f, h * 0.47f),
-                size = androidx.compose.ui.geometry.Size(w * 0.33f, h * 0.075f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
-            )
-            drawRoundRect(
-                color = metal,
-                topLeft = Offset(w * 0.64f, h * 0.475f),
-                size = androidx.compose.ui.geometry.Size(w * 0.045f, h * 0.065f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
-            )
-
-            // 锅底热度：只在运行时出现，低对比暖色，不做大面积火焰
-            if (isRunning) {
-                for (index in 0..2) {
-                    val flameX = w * (0.28f + index * 0.16f)
-                    val flameHeight = (5f + kotlin.math.sin(motion * Math.PI + index).toFloat() * 2f).dp.toPx()
-                    val flame = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(flameX - 5.dp.toPx(), h * 0.73f)
-                        quadraticTo(flameX, h * 0.73f - flameHeight, flameX + 5.dp.toPx(), h * 0.73f)
-                        close()
-                    }
-                    drawPath(flame, pepper.copy(alpha = 0.42f))
-                }
-            }
-
-            // 炒锅主体与锅沿
-            drawRoundRect(
-                color = ink,
-                topLeft = Offset(w * 0.12f, h * 0.39f),
-                size = androidx.compose.ui.geometry.Size(w * 0.61f, h * 0.37f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
-            )
-            drawRoundRect(
-                color = metal,
-                topLeft = Offset(w * 0.105f, h * 0.375f),
-                size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.075f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(15.dp.toPx()),
-            )
-            drawOval(
-                color = palette.surfaceVariant,
-                topLeft = Offset(w * 0.14f, h * 0.385f),
-                size = androidx.compose.ui.geometry.Size(w * 0.57f, h * 0.055f),
-            )
-
-            // 食材随翻锅动作跃起，暂停时停留在当前帧
-            val ingredientBaseY = h * 0.39f - lift
-            val ingredientPositions = listOf(
-                Triple(w * 0.34f, ingredientBaseY, vegetableGreen),
-                Triple(w * 0.47f, ingredientBaseY - lift * 0.68f, tomato),
-                Triple(w * 0.57f, ingredientBaseY - lift * 0.42f, pepper),
-                Triple(w * 0.25f, ingredientBaseY - lift * 0.52f, pepper),
-            )
-            ingredientPositions.forEachIndexed { index, item ->
-                val radius = (7 + index % 2 * 2).dp.toPx()
-                drawCircle(
-                    color = item.third,
-                    radius = radius,
-                    center = Offset(item.first, item.second),
-                )
-                if (isRunning && motion > 0.12f) {
-                    drawCircle(
-                        color = item.third.copy(alpha = 0.16f),
-                        radius = radius * 1.45f,
-                        center = Offset(item.first, item.second + 5.dp.toPx()),
-                    )
-                }
-            }
-
-            // 一支短木铲贴近锅面，翻炒时轻微摆动
-            val spatulaStart = Offset(w * 0.53f, h * 0.18f)
-            val spatulaEnd = Offset(w * 0.43f + tilt.dp.toPx(), h * 0.48f)
-            drawLine(
-                color = androidx.compose.ui.graphics.Color(0xFFB58A61),
-                start = spatulaStart,
-                end = spatulaEnd,
-                strokeWidth = 5.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-            drawRoundRect(
-                color = androidx.compose.ui.graphics.Color(0xFFB58A61),
-                topLeft = Offset(spatulaStart.x - 7.dp.toPx(), spatulaStart.y - 3.dp.toPx()),
-                size = androidx.compose.ui.geometry.Size(14.dp.toPx(), 18.dp.toPx()),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
+            LottieAnimation(
+                composition = composition,
+                progress = { progress },
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
             )
         }
         Spacer(modifier = Modifier.height(CulinarySpacing.xs))
