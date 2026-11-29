@@ -31,6 +31,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.database.CulinaryDatabase
+import com.culinary.core.designsystem.theme.CulinaryTextStyles
 import com.culinary.core.database.entity.PurchaseOrderEntity
 import com.culinary.core.database.entity.PurchaseOrderItemEntity
 import com.culinary.core.database.model.PurchaseOrderStatusDb
@@ -341,7 +342,7 @@ fun PurchaseListRoute(onBack: () -> Unit, onNew: () -> Unit, onOpen: (String) ->
             TextButton(onClick = onNew) { Text("＋ 新建", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("采购单", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("采购单", style = CulinaryTextStyles.sectionTitle, modifier = Modifier.weight(1f))
             TextButton(onClick = { search = !search; if (!search) query = "" }) { Text("⌕", style = MaterialTheme.typography.headlineMedium) }
         }
         Text("PURCHASE RECORDS", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
