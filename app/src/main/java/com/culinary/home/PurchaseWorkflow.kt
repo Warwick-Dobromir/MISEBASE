@@ -47,6 +47,8 @@ data class PurchaseArchiveChoice(
     val supplier: String,
     val unitId: String,
     val unitName: String,
+    val englishName: String = "",
+    val specification: String = "",
 )
 
 data class PurchaseDraftLine(
@@ -59,6 +61,8 @@ data class PurchaseDetailLine(
     val supplier: String,
     val quantity: Double,
     val unit: String,
+    val englishName: String = "",
+    val specification: String = "",
 )
 
 data class PurchaseWorkflowState(
@@ -99,6 +103,8 @@ class PurchaseWorkflowViewModel @Inject constructor(
                         supplier = archive.supplierName.orEmpty(),
                         unitId = unitId,
                         unitName = unit?.name ?: "单位",
+                        englishName = archive.englishName.orEmpty(),
+                        specification = archive.purchaseSpecification ?: archive.productSpecification ?: product.packageLabel.orEmpty(),
                     )
                 }
             }.onSuccess { choices ->
@@ -202,6 +208,8 @@ class PurchaseWorkflowViewModel @Inject constructor(
                         supplier = supplier,
                         quantity = item.orderedQty,
                         unit = unit?.name ?: "",
+                        englishName = archive?.englishName.orEmpty(),
+                        specification = archive?.purchaseSpecification ?: archive?.productSpecification ?: product?.packageLabel.orEmpty(),
                     )
                 }
                 order to lines
@@ -253,7 +261,8 @@ fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: Purc
         state.draftLines.forEach { line ->
             Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                 Text(line.archive.name, style = MaterialTheme.typography.titleMedium)
-                Text("规格：" + line.archive.unitName + " · 采购商：" + line.archive.supplier.ifBlank { "未设置" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (line.archive.englishName.isNotBlank()) Text(line.archive.englishName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("规格：" + line.archive.specification.ifBlank { line.archive.unitName } + " · 采购商：" + line.archive.supplier.ifBlank { "未设置" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     BasicPurchaseQuantity(line.quantity) { viewModel.changeQuantity(line.archive.archiveId, it) }
                     Text(line.archive.unitName)
