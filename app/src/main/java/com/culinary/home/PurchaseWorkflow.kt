@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +44,7 @@ import androidx.lifecycle.viewModelScope
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
 import com.culinary.core.designsystem.icon.CulinaryIcons
+import com.culinary.core.designsystem.component.CulinaryIconButton
 import com.culinary.core.database.entity.PurchaseOrderEntity
 import com.culinary.core.database.entity.PurchaseOrderItemEntity
 import com.culinary.core.database.model.PurchaseOrderStatusDb
@@ -263,12 +265,13 @@ fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: Purc
     var showArchivePicker by remember { mutableStateOf(false) }
     val archiveSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     LaunchedEffect(Unit) { viewModel.loadArchives() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ 采购单", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { viewModel.create(title, date, note, onSaved) }) { Text("保存", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
+    Column(Modifier.fillMaxSize()) {
+        PurchaseTopBar(onBack = onBack) {
+            TextButton(onClick = { viewModel.create(title, date, note, onSaved) }) {
+                Text("保存", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B))
+            }
         }
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Text("新建采购单", style = MaterialTheme.typography.headlineSmall)
         Text("PURCHASE RECORD", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp, bottom = 18.dp))
         PurchaseRule()
@@ -306,6 +309,7 @@ fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: Purc
         PurchaseInfo("采购项目", state.draftLines.size.toString() + " 项")
         PurchaseInfo("创建时间", "系统自动记录")
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
     }
     if (showArchivePicker) {
         ModalBottomSheet(
@@ -349,12 +353,13 @@ fun PurchaseListRoute(onBack: () -> Unit, onNew: () -> Unit, onOpen: (String) ->
     var query by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.loadOrders() }
     val rows = state.orders.filter { (it.notes?.substringBefore("\\n") ?: "").contains(query, true) || it.code.contains(query, true) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ 返回", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onNew) { Text("＋ 新建", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
+    Column(Modifier.fillMaxSize()) {
+        PurchaseTopBar(onBack = onBack) {
+            TextButton(onClick = onNew) {
+                Text("＋ 新建", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B))
+            }
         }
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("采购单", style = CulinaryTextStyles.sectionTitle, modifier = Modifier.weight(1f))
             PurchaseSearchIsland(
@@ -382,6 +387,7 @@ fun PurchaseListRoute(onBack: () -> Unit, onNew: () -> Unit, onOpen: (String) ->
                 PurchaseRule()
             }
         }
+        }
     }
 }
 
@@ -392,12 +398,15 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
     val order = state.selectedOrder?.takeIf { it.id == id }
     val note = order?.notes?.substringAfter("\\n", "")?.ifBlank { "无" } ?: "无"
     val suppliers = state.detailLines.map { it.supplier }.filter { it.isNotBlank() }.distinct().size
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ 采购单", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Spacer(Modifier.weight(1f))
-            if (order?.status == PurchaseOrderStatusDb.DRAFT) TextButton(onClick = viewModel::markOrdered) { Text("确认下单", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
+    Column(Modifier.fillMaxSize()) {
+        PurchaseTopBar(onBack = onBack) {
+            if (order?.status == PurchaseOrderStatusDb.DRAFT) {
+                TextButton(onClick = viewModel::markOrdered) {
+                    Text("确认下单", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B))
+                }
+            }
         }
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Text(order?.notes?.substringBefore("\\n")?.ifBlank { order.code } ?: "采购单详情", style = MaterialTheme.typography.headlineSmall)
         Text("PURCHASE RECORD", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp, bottom = 12.dp))
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -442,7 +451,29 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
             }
         }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
     }
+}
+
+@Composable
+private fun PurchaseTopBar(
+    onBack: () -> Unit,
+    action: @Composable () -> Unit,
+) {
+    TopAppBar(
+        title = {},
+        navigationIcon = {
+            CulinaryIconButton(
+                icon = CulinaryIcons.Back,
+                contentDescription = "返回",
+                onClick = onBack,
+            )
+        },
+        actions = { action() },
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+        ),
+    )
 }
 
 @Composable
@@ -455,7 +486,7 @@ private fun PurchaseSearchIsland(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier.width(if (expanded) 292.dp else 48.dp)
+        modifier = modifier.width(if (expanded) 220.dp else 48.dp)
             .height(48.dp).animateContentSize(),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
