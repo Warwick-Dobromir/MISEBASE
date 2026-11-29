@@ -165,7 +165,10 @@ fun CulinaryNavHost(
             currentRoute == IngredientsRoutes.DETAIL ||
             currentRoute == IngredientsRoutes.EDIT ||
             currentRoute == RecipesRoutes.DETAIL ||
-            currentRoute == InventoryRoutes.ARCHIVE
+            currentRoute == InventoryRoutes.ARCHIVE ||
+            currentRoute == "home/purchases/new" ||
+            currentRoute == "home/purchases" ||
+            currentRoute?.startsWith("home/purchases/") == true
     val showBottomBar = topLevel != null
     val archiveSorting = remember { mutableStateOf(false) }
     val archiveBackLabel = remember { mutableStateOf("厨房") }
