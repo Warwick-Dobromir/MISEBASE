@@ -7,6 +7,8 @@ import com.culinary.core.domain.model.IngredientId
 import com.culinary.core.domain.model.Quantity
 import com.culinary.core.domain.model.Unit
 import com.culinary.core.domain.repository.UnitRepository
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 /**
  * Converts an archive operation's entered quantity into the archive stock unit.
@@ -66,7 +68,7 @@ class ArchiveQuantityConverter(
             }
 
         if (selectedPackage != null) {
-            val convertedAmount = quantity.amount * selectedPackage.conversionRatio
+            val convertedAmount = decimal(quantity.amount).multiply(decimal(selectedPackage.conversionRatio)).toDouble()
             if (!convertedAmount.isFinite() || convertedAmount <= 0.0) {
                 return Outcome.failure(
                     CulinaryError.Validation(
@@ -108,7 +110,7 @@ class ArchiveQuantityConverter(
                 selectedContent.product.contentQty *
                     selectedContent.product.stockToContentFactor /
                     selectedContent.conversionRatio
-            val convertedAmount = quantity.amount / contentPerArchiveUnit
+            val convertedAmount = decimal(quantity.amount).divide(decimal(contentPerArchiveUnit), 12, RoundingMode.HALF_UP).stripTrailingZeros().toDouble()
             if (!convertedAmount.isFinite() || convertedAmount <= 0.0) {
                 return Outcome.failure(
                     CulinaryError.Validation(
@@ -124,7 +126,7 @@ class ArchiveQuantityConverter(
         // Resolve both units against the unit catalog; never infer an unknown unit.
         val parsed = parseArchiveConversion(archiveUnitConversion, quantity.unit, target)
         if (parsed != null) {
-            val convertedAmount = quantity.amount / parsed
+            val convertedAmount = decimal(quantity.amount).divide(decimal(parsed), 12, RoundingMode.HALF_UP).stripTrailingZeros().toDouble()
             if (!convertedAmount.isFinite() || convertedAmount <= 0.0) {
                 return Outcome.failure(
                     CulinaryError.Validation(field = "unitConversion", rule = "档案单位换算结果无效"),
@@ -139,6 +141,8 @@ class ArchiveQuantityConverter(
         val conversions = ingredientId?.let { unitRepository.conversionsFor(it) }.orEmpty()
         return unitConverter.convert(quantity, target, conversions, ingredientId)
     }
+
+    private fun decimal(value: Double): BigDecimal = BigDecimal.valueOf(value)
 
     private suspend fun parseArchiveConversion(
         expression: String?,
