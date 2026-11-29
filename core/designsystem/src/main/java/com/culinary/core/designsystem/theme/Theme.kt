@@ -11,9 +11,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * 亮色方案：白纸 + 炭墨 + 香槟金。
+ * 亮色方案：白纸 + 炭墨 + 勃艮第酒红。
  *
- * - `primary` 是近黑主操作色（Swiss 海报式 CTA），`secondary` 才是品牌金；
+ * - `primary` 是近黑主操作色（Swiss 海报式 CTA），`secondary` 才是品牌酒红；
  * - `primaryContainer` 仅做浅金选中底，文字用 [CulinaryPalette.Ink900]；
  * - 所有 surface 容器为中性灰阶，不使用暖米色。
  */
@@ -58,7 +58,7 @@ private val LightColorScheme =
     )
 
 /**
- * 暗色方案：中性黑灰 + 提亮香槟金。
+ * 暗色方案：中性黑灰 + 提亮酒红。
  *
  * 保留可用性，不是简单反色：语义色在暗底重新取值，容器用灰阶而非暖棕。
  */
