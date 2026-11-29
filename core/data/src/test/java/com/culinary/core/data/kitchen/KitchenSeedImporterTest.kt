@@ -155,6 +155,20 @@ class KitchenSeedImporterTest {
         }
 
     @Test
+    fun `ensureImported restores missing today plan rows even when seed version exists`() =
+        runBlocking {
+            importer.ensureImported()
+            database.productionPlanDao().deleteSeed("kitchen-plan-v1")
+            database.workPlanDao().deleteSeed("kitchen-plan-v1")
+
+            val result = importer.ensureImported()
+
+            assertThat(result).isInstanceOf(Outcome.Success::class.java)
+            assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(2)
+            assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(3)
+        }
+
+    @Test
     fun `clear disables automatic refill and reimport restores seed`() =
         runBlocking {
             importer.ensureImported()
