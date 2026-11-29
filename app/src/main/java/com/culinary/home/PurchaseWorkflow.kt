@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -226,124 +229,101 @@ class PurchaseWorkflowViewModel @Inject constructor(
     }
 }
 
+
 @Composable
-fun PurchaseCreateRoute(
-    onBack: () -> Unit,
-    onSaved: () -> Unit,
-    viewModel: PurchaseWorkflowViewModel = hiltViewModel(),
-) {
+fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: PurchaseWorkflowViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
     var title by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.loadArchives() }
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("返回") }
+            TextButton(onClick = onBack) { Text("‹ 采购单") }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { viewModel.create(title, date, note, onSaved) }) { Text("保存采购单") }
+            TextButton(onClick = { viewModel.create(title, date, note, onSaved) }) { Text("保存", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
         }
-        Text("新建采购单", style = MaterialTheme.typography.titleLarge)
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
-            label = { Text("采购单标题") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        OutlinedTextField(
-            value = date,
-            onValueChange = { date = it },
-            label = { Text("计划采购日期（YYYY-MM-DD，可选）") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text("备注（可选）") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text("从库存档案添加商品", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(Modifier.weight(1f)) {
-            items(state.archives, key = { it.archiveId }) { archive ->
-                Column(
-                    Modifier.fillMaxWidth()
-                        .clickable { viewModel.addLine(archive.archiveId) }
-                        .padding(vertical = 9.dp),
-                ) {
-                    Text(archive.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "供应商：${archive.supplier.ifBlank { "未设置" }} · 采购单位：${archive.unitName}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        "＋ 添加",
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+        Text("新建采购单", style = MaterialTheme.typography.headlineSmall)
+        Text("PURCHASE RECORD", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp, bottom = 18.dp))
+        PurchaseRule()
+        PurchaseHeading("基本信息")
+        PurchaseField("采购单名称", title) { title = it }
+        PurchaseRule()
+        PurchaseHeading("采购项目")
+        Text("共 " + state.draftLines.size + " 项", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        state.draftLines.forEach { line ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                Text(line.archive.name, style = MaterialTheme.typography.titleMedium)
+                Text("规格：" + line.archive.unitName + " · 采购商：" + line.archive.supplier.ifBlank { "未设置" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    BasicPurchaseQuantity(line.quantity) { viewModel.changeQuantity(line.archive.archiveId, it) }
+                    Text(line.archive.unitName)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { viewModel.removeLine(line.archive.archiveId) }) { Text("移除") }
                 }
             }
+            PurchaseRule()
         }
-        Text("本单商品", style = MaterialTheme.typography.titleMedium)
-        state.draftLines.forEach { line ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(line.archive.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    value = line.quantity,
-                    onValueChange = { viewModel.changeQuantity(line.archive.archiveId, it) },
-                    label = { Text(line.archive.unitName) },
-                    modifier = Modifier.weight(0.55f),
-                    singleLine = true,
-                )
-                TextButton(onClick = { viewModel.removeLine(line.archive.archiveId) }) { Text("移除") }
+        Text("＋ 从库存档案添加食材", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B), modifier = Modifier.padding(vertical = 12.dp))
+        LazyColumn(Modifier.weight(1f, fill = false)) {
+            items(state.archives, key = { it.archiveId }) { archive ->
+                Row(Modifier.fillMaxWidth().clickable { viewModel.addLine(archive.archiveId) }.padding(vertical = 10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(archive.name, style = MaterialTheme.typography.bodyLarge)
+                        Text("采购商：" + archive.supplier + " · " + archive.unitName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("＋", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B))
+                }
+                PurchaseRule()
             }
         }
+        PurchaseRule()
+        PurchaseHeading("采购信息")
+        PurchaseInfo("涉及采购商", state.draftLines.map { it.archive.supplier }.filter { it.isNotBlank() }.distinct().size.toString() + " 家")
+        PurchaseEditInfo("预计采购日期", date.ifBlank { "选择日期" }) { date = it }
+        PurchaseEditInfo("备注", note.ifBlank { "添加备注" }) { note = it }
+        PurchaseRule()
+        PurchaseInfo("采购项目", state.draftLines.size.toString() + " 项")
+        PurchaseInfo("创建时间", "系统自动记录")
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        TextButton(onClick = { viewModel.create(title, date, note, onSaved) }, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)) {
+            Text("创建采购单", style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
 @Composable
-fun PurchaseListRoute(
-    onBack: () -> Unit,
-    onNew: () -> Unit,
-    onOpen: (String) -> Unit,
-    viewModel: PurchaseWorkflowViewModel = hiltViewModel(),
-) {
+fun PurchaseListRoute(onBack: () -> Unit, onNew: () -> Unit, onOpen: (String) -> Unit, viewModel: PurchaseWorkflowViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
+    var search by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.loadOrders() }
+    val rows = state.orders.filter { (it.notes?.substringBefore("\\n") ?: "").contains(query, true) || it.code.contains(query, true) }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("返回") }
+            TextButton(onClick = onBack) { Text("‹ 返回") }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onNew) { Text("＋ 新建") }
+            TextButton(onClick = onNew) { Text("＋ 新建", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
         }
-        Text("完整采购单", style = MaterialTheme.typography.titleLarge)
-        LazyColumn {
-            items(state.orders, key = { it.id }) { order ->
-                Column(Modifier.fillMaxWidth().clickable { onOpen(order.id) }.padding(vertical = 13.dp)) {
-                    Text(
-                        order.notes?.substringBefore("\n")?.ifBlank { order.code } ?: order.code,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        "创建时间：${java.text.SimpleDateFormat(
-                            "yyyy.MM.dd HH:mm",
-                            java.util.Locale.getDefault(),
-                        ).format(java.util.Date(order.createdAt))}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        purchaseStatusLabel(order.status),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("采购单", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = { search = !search; if (!search) query = "" }) { Text("⌕", style = MaterialTheme.typography.headlineMedium) }
+        }
+        Text("PURCHASE RECORDS", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
+        if (search) PurchaseField("搜索采购单名称或单号", query) { query = it }
+        PurchaseRule()
+        LazyColumn(Modifier.weight(1f)) {
+            items(rows, key = { it.id }) { order ->
+                Column(Modifier.fillMaxWidth().clickable { onOpen(order.id) }.padding(vertical = 17.dp)) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(order.notes?.substringBefore("\\n")?.ifBlank { order.code } ?: order.code, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("创建日期： " + purchaseDate(order.createdAt), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 7.dp))
+                    Text("创建时间： " + purchaseTime(order.createdAt), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
+                    Text(purchaseStatusLabel(order.status), color = androidx.compose.ui.graphics.Color(0xFF8A6A2B), modifier = Modifier.padding(top = 5.dp))
                 }
+                PurchaseRule()
             }
         }
     }
@@ -353,50 +333,96 @@ fun PurchaseListRoute(
 fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkflowViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
     LaunchedEffect(id) { viewModel.loadDetail(id) }
-    val order = state.selectedOrder
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        TextButton(onClick = onBack) { Text("返回采购单") }
-        Text(
-            order?.let { purchase ->
-                purchase.notes?.substringBefore("\n")?.ifBlank { purchase.code } ?: purchase.code
-            } ?: "采购单详情",
-            style = MaterialTheme.typography.titleLarge,
-        )
-        order?.let {
-            Text("单号：${it.code}", style = MaterialTheme.typography.labelSmall)
-            Text(
-                "创建时间：${java.text.SimpleDateFormat(
-                    "yyyy.MM.dd HH:mm",
-                    java.util.Locale.getDefault(),
-                ).format(java.util.Date(it.createdAt))}",
-                style = MaterialTheme.typography.labelSmall,
-            )
-            Text("计划采购日期：${it.expectedDate ?: "未指定"}", style = MaterialTheme.typography.labelSmall)
-            Text(
-                "状态：${purchaseStatusLabel(it.status)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.secondary,
-            )
+    val order = state.selectedOrder?.takeIf { it.id == id }
+    val note = order?.notes?.substringAfter("\\n", "")?.ifBlank { "无" } ?: "无"
+    val suppliers = state.detailLines.map { it.supplier }.filter { it.isNotBlank() }.distinct().size
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            TextButton(onClick = onBack) { Text("‹ 采购单") }
+            Spacer(Modifier.weight(1f))
+            if (order?.status == PurchaseOrderStatusDb.DRAFT) TextButton(onClick = viewModel::markOrdered) { Text("编辑", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
         }
-        state.detailLines.forEach { line ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Text(line.name, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "数量：${line.quantity} ${line.unit} · 供应商：${line.supplier.ifBlank { "未设置" }}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        Text(order?.notes?.substringBefore("\\n")?.ifBlank { order.code } ?: "采购单详情", style = MaterialTheme.typography.headlineSmall)
+        Text("PURCHASE RECORD", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp, bottom = 12.dp))
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("创建日期： " + (order?.let { purchaseDate(it.createdAt) } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("创建时间： " + (order?.let { purchaseTime(it.createdAt) } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Text(order?.let { purchaseStatusLabel(it.status) } ?: "", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B))
         }
-        if (order?.status == PurchaseOrderStatusDb.DRAFT) {
-            TextButton(onClick = viewModel::markOrdered) { Text("确认已下单") }
+        PurchaseRule(Modifier.padding(top = 16.dp))
+        PurchaseHeading("采购项目")
+        Text("共 " + state.detailLines.size + " 项", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(Modifier.weight(1f)) {
+            items(state.detailLines) { line ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(line.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(line.quantity.toString() + " " + line.unit, style = MaterialTheme.typography.titleMedium)
+                    }
+                    Row {
+                        Text("采购商： " + line.supplier.ifBlank { "未设置" }, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text("待采购", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                PurchaseRule()
+            }
+            item {
+                PurchaseHeading("采购信息")
+                PurchaseInfo("涉及采购商", suppliers.toString() + " 家")
+                PurchaseInfo("预计采购日期", order?.expectedDate ?: "未指定")
+                PurchaseInfo("备注", note)
+                PurchaseRule()
+                PurchaseHeading("关联信息")
+                PurchaseInfo("创建方式", if (order?.sourcePlanId == null) "手动创建" else "今日计划自动生成")
+                PurchaseInfo("关联今日计划", order?.sourcePlanId ?: "无")
+                PurchaseRule()
+                PurchaseHeading("采购记录操作")
+                if (order?.status == PurchaseOrderStatusDb.DRAFT) TextButton(onClick = viewModel::markOrdered) { Text("确认已下单", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
+                else PurchaseInfo("当前状态", order?.let { purchaseStatusLabel(it.status) } ?: "")
+            }
         }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
+
+@Composable
+private fun PurchaseRule(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Box(modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
+}
+@Composable
+private fun PurchaseHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 10.dp))
+}
+@Composable
+private fun PurchaseField(label: String, value: String, change: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        BasicTextField(value = value, onValueChange = change, singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp))
+        PurchaseRule()
+    }
+}
+@Composable
+private fun BasicPurchaseQuantity(value: String, change: (String) -> Unit) {
+    BasicTextField(value = value, onValueChange = change, singleLine = true, modifier = Modifier.width(54.dp))
+}
+@Composable
+private fun PurchaseInfo(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value)
+    }
+}
+@Composable
+private fun PurchaseEditInfo(label: String, value: String, change: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        BasicTextField(value = value, onValueChange = change, singleLine = true)
+    }
+}
+private fun purchaseDate(time: Long) = java.text.SimpleDateFormat("yyyy.MM.dd", java.util.Locale.getDefault()).format(java.util.Date(time))
+private fun purchaseTime(time: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(time))
 
 
 private fun purchaseStatusLabel(status: PurchaseOrderStatusDb): String =
