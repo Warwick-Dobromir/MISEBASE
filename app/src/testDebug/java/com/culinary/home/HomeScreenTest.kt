@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** 首页视觉与交互：四条计划、动态计数/进度、三条采购记录及全部入口回调。 */
+/** 首页视觉与交互：四条计划、动态计数/进度、采购记录展示及全部入口回调。 */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h1200dp")
 class HomeScreenTest {
@@ -131,7 +131,6 @@ class HomeScreenSmallHeightTest {
 
         compose.onNodeWithText("肉类及高汤原料").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("查看完整采购单").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("以上为本地演示数据，未写入正式数据库。").performScrollTo().assertIsDisplayed()
     }
 }
 
@@ -145,7 +144,17 @@ private fun HomeUnderTest(
     onOpenAllPurchases: () -> Unit = {},
     onOpenPurchase: (String) -> Unit = {},
 ) {
-    var state by remember { mutableStateOf(HomeUiState()) }
+    var state by remember {
+        mutableStateOf(
+            HomeUiState(
+                purchases = listOf(
+                    HomePurchaseRecord("vegetables", "今日蔬菜采购", "待采购", "2026.11.08", "08:30"),
+                    HomePurchaseRecord("dairy", "乳制品补充", "待采购", "2026.11.07", "16:20"),
+                    HomePurchaseRecord("meat", "肉类及高汤原料", "待采购", "2026.11.07", "10:15"),
+                ),
+            ),
+        )
+    }
     CulinaryTheme {
         HomeScreen(
             state = state,
