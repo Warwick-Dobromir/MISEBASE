@@ -4,6 +4,7 @@ import android.app.Application
 import com.culinary.crash.CrashLogWriter
 import com.culinary.settings.ExpiryAlertStore
 import com.culinary.settings.ExpiryReminderScheduler
+import com.culinary.plans.PlanReminderScheduler
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
 import javax.inject.Inject
@@ -23,6 +24,7 @@ class CulinaryApplication : Application() {
         super.onCreate()
         ExpiryAlertStore.initialize(this)
         ExpiryReminderScheduler.ensureScheduled(this)
+        PlanReminderScheduler.restoreAll(this)
         Timber.plant(Timber.DebugTree())
         Thread.setDefaultUncaughtExceptionHandler(
             crashLogWriter.install(Thread.getDefaultUncaughtExceptionHandler()),
