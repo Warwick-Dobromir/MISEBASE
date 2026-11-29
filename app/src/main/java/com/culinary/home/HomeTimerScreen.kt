@@ -1,6 +1,5 @@
 package com.culinary.home
 
-
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -57,10 +57,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -81,6 +78,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+
+
+
 
 
 const val HOME_TIMER_ROUTE = "home/timer"
@@ -598,7 +598,7 @@ private fun TimerAdjustButton(
 ) {
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             .semantics {
@@ -629,6 +629,7 @@ private fun TimerTextAction(
         fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
         modifier = Modifier
             .clip(CircleShape)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.xs),
     )

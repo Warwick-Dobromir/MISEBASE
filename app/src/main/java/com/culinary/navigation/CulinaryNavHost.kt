@@ -106,9 +106,9 @@ import com.culinary.home.HOME_PURCHASE_ID_ARG
 import com.culinary.home.HomePlaceholderRoute
 import com.culinary.home.HomePlaceholderSection
 import com.culinary.home.HomePurchasePlaceholderRoute
+import com.culinary.home.HOME_TIMER_ROUTE
 import com.culinary.home.HomeRoute
 import com.culinary.home.HomeTimerRoute
-import com.culinary.home.HOME_TIMER_ROUTE
 import com.culinary.home.PurchaseCreateRoute
 import com.culinary.home.PurchaseListRoute
 import com.culinary.home.PurchaseDetailRoute
