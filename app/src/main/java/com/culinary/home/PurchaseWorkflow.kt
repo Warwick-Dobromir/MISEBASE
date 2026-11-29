@@ -63,6 +63,7 @@ data class PurchaseDetailLine(
     val unit: String,
     val englishName: String = "",
     val specification: String = "",
+    val itemStatus: PurchaseOrderItemStatusDb = PurchaseOrderItemStatusDb.OPEN,
 )
 
 data class PurchaseWorkflowState(
@@ -210,6 +211,7 @@ class PurchaseWorkflowViewModel @Inject constructor(
                         unit = unit?.name ?: "",
                         englishName = archive?.englishName.orEmpty(),
                         specification = archive?.purchaseSpecification ?: archive?.productSpecification ?: product?.packageLabel.orEmpty(),
+                        itemStatus = item.status,
                     )
                 }
                 order to lines
@@ -348,7 +350,7 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
         Row(Modifier.fillMaxWidth()) {
             TextButton(onClick = onBack) { Text("‹ 采购单") }
             Spacer(Modifier.weight(1f))
-            if (order?.status == PurchaseOrderStatusDb.DRAFT) TextButton(onClick = viewModel::markOrdered) { Text("编辑", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
+            if (order?.status == PurchaseOrderStatusDb.DRAFT) TextButton(onClick = viewModel::markOrdered) { Text("确认下单", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
         }
         Text(order?.notes?.substringBefore("\\n")?.ifBlank { order.code } ?: "采购单详情", style = MaterialTheme.typography.headlineSmall)
         Text("PURCHASE RECORD", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp, bottom = 12.dp))
@@ -375,7 +377,7 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
                     }
                     Row {
                         Text("采购商： " + line.supplier.ifBlank { "未设置" }, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                        Text("待采购", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(purchaseItemStatus(line.itemStatus), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 PurchaseRule()
@@ -435,6 +437,12 @@ private fun PurchaseEditInfo(label: String, value: String, change: (String) -> U
 }
 private fun purchaseDate(time: Long) = java.text.SimpleDateFormat("yyyy.MM.dd", java.util.Locale.getDefault()).format(java.util.Date(time))
 private fun purchaseTime(time: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(time))
+private fun purchaseItemStatus(status: PurchaseOrderItemStatusDb) = when (status) {
+    PurchaseOrderItemStatusDb.OPEN -> "待采购"
+    PurchaseOrderItemStatusDb.PARTIALLY_RECEIVED -> "部分到货"
+    PurchaseOrderItemStatusDb.RECEIVED -> "已到货"
+    PurchaseOrderItemStatusDb.CANCELLED -> "已取消"
+}
 
 
 private fun purchaseStatusLabel(status: PurchaseOrderStatusDb): String =
