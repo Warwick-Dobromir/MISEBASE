@@ -62,7 +62,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
@@ -725,7 +724,7 @@ private fun TimerPresetEditorDialog(
                     }
                     Spacer(modifier = Modifier.width(CulinarySpacing.sm))
                     TimerTextAction(
-                        text = stringResource(R.string.action_cancel),
+                        text = stringResource(R.string.settings_cancel),
                         onClick = onDismiss,
                     )
                     TimerTextAction(
