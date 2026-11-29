@@ -366,7 +366,11 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
             items(state.detailLines) { line ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(line.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(line.name, style = MaterialTheme.typography.titleMedium)
+                            if (line.englishName.isNotBlank()) Text(line.englishName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (line.specification.isNotBlank()) Text(line.specification, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text(line.quantity.toString() + " " + line.unit, style = MaterialTheme.typography.titleMedium)
                     }
                     Row {
