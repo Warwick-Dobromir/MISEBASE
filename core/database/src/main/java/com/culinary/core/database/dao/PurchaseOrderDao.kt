@@ -32,4 +32,7 @@ interface PurchaseOrderDao {
 
     @Query("DELETE FROM purchase_order WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM purchase_order WHERE code LIKE 'TST-PO-%'")
+    suspend fun deleteTestSeedOrders()
 }
