@@ -64,6 +64,7 @@ class ArchiveUnitConversionTest {
         assertThat(second.value.amount).isWithin(1e-12).of(1.2)
         assertThat(2.0 - first.value.amount - second.value.amount).isWithin(1e-12).of(0.6)
     }
+}
 
 private class TestUnitRepository(
     private val units: List<Unit>,
