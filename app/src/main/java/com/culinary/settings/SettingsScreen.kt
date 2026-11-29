@@ -545,10 +545,10 @@ private fun SeedSection(
                 modifier = Modifier.padding(top = CulinarySpacing.xs),
             )
 
-        SeedActionState.Failed ->
+        is SeedActionState.Failed ->
             ResultPanel(
                 title = stringResource(R.string.settings_section_seed),
-                message = stringResource(R.string.settings_seed_failed),
+                message = stringResource(R.string.settings_seed_failed) + "（" + action.code + "）",
                 tone = StatusTone.Danger,
                 modifier = Modifier.padding(top = CulinarySpacing.xs),
             )
