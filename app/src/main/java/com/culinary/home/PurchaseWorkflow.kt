@@ -91,7 +91,10 @@ class PurchaseWorkflowViewModel @Inject constructor(
                     PurchaseArchiveChoice(
                         archiveId = archive.id,
                         productId = product.id,
-                        name = listOf(archive.name, archive.brand, archive.productSpecification).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
+                        name = listOf(archive.name, archive.brand, archive.productSpecification)
+                            .filterNotNull()
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · "),
                         supplier = archive.supplierName.orEmpty(),
                         unitId = unitId,
                         unitName = unit?.name ?: "单位",
@@ -109,19 +112,28 @@ class PurchaseWorkflowViewModel @Inject constructor(
         val choice = _state.value.archives.firstOrNull { it.archiveId == archiveId } ?: return
         val lines = _state.value.draftLines.toMutableList()
         val index = lines.indexOfFirst { it.archive.archiveId == archiveId }
-        if (index >= 0) lines[index] = lines[index].copy(quantity = (lines[index].quantity.toDoubleOrNull()?.plus(1.0) ?: 1.0).toString())
+        if (index >= 0) {
+            val quantity = lines[index].quantity.toDoubleOrNull()?.plus(1.0) ?: 1.0
+            lines[index] = lines[index].copy(quantity = quantity.toString())
+        }
         else lines += PurchaseDraftLine(choice)
         _state.value = _state.value.copy(draftLines = lines)
     }
 
     fun changeQuantity(archiveId: String, value: String) {
         _state.value = _state.value.copy(draftLines = _state.value.draftLines.map {
-            if (it.archive.archiveId == archiveId) it.copy(quantity = value.filter { ch -> ch.isDigit() || ch == '.' }) else it
+            if (it.archive.archiveId == archiveId) {
+                it.copy(quantity = value.filter { ch -> ch.isDigit() || ch == '.' })
+            } else {
+                it
+            }
         })
     }
 
     fun removeLine(archiveId: String) {
-        _state.value = _state.value.copy(draftLines = _state.value.draftLines.filterNot { it.archive.archiveId == archiveId })
+        _state.value = _state.value.copy(
+            draftLines = _state.value.draftLines.filterNot { it.archive.archiveId == archiveId },
+        )
     }
 
     fun create(title: String, expectedDate: String, note: String, onSaved: () -> Unit) {
@@ -200,36 +212,79 @@ class PurchaseWorkflowViewModel @Inject constructor(
         val order = _state.value.selectedOrder ?: return
         viewModelScope.launch {
             val now = System.currentTimeMillis()
-            database.purchaseOrderDao().update(order.copy(status = PurchaseOrderStatusDb.ORDERED, orderedAt = now, updatedAt = now, revision = order.revision + 1))
+            database.purchaseOrderDao().update(
+                order.copy(
+                    status = PurchaseOrderStatusDb.ORDERED,
+                    orderedAt = now,
+                    updatedAt = now,
+                    revision = order.revision + 1,
+                ),
+            )
             loadDetail(order.id)
         }
     }
 }
 
 @Composable
-fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: PurchaseWorkflowViewModel = hiltViewModel()) {
+fun PurchaseCreateRoute(
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    viewModel: PurchaseWorkflowViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsState()
     var title by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.loadArchives() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Row(Modifier.fillMaxWidth()) {
             TextButton(onClick = onBack) { Text("返回") }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { viewModel.create(title, date, note, onSaved) }) { Text("保存采购单") }
         }
         Text("新建采购单", style = MaterialTheme.typography.titleLarge)
-        OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("采购单标题") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("计划采购日期（YYYY-MM-DD，可选）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("备注（可选）") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = { Text("采购单标题") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        OutlinedTextField(
+            value = date,
+            onValueChange = { date = it },
+            label = { Text("计划采购日期（YYYY-MM-DD，可选）") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text("备注（可选）" },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text("从库存档案添加商品", style = MaterialTheme.typography.titleMedium)
         LazyColumn(Modifier.weight(1f)) {
             items(state.archives, key = { it.archiveId }) { archive ->
-                Column(Modifier.fillMaxWidth().clickable { viewModel.addLine(archive.archiveId) }.padding(vertical = 9.dp)) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clickable { viewModel.addLine(archive.archiveId) }
+                        .padding(vertical = 9.dp),
+                ) {
                     Text(archive.name, style = MaterialTheme.typography.bodyLarge)
-                    Text("供应商：${archive.supplier.ifBlank { "未设置" }} · 采购单位：${archive.unitName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("＋ 添加", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "供应商：${archive.supplier.ifBlank { "未设置" }} · 采购单位：${archive.unitName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "＋ 添加",
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
         }
@@ -237,7 +292,13 @@ fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: Purc
         state.draftLines.forEach { line ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(line.archive.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = line.quantity, onValueChange = { viewModel.changeQuantity(line.archive.archiveId, it) }, label = { Text(line.archive.unitName) }, modifier = Modifier.weight(0.55f), singleLine = true)
+                OutlinedTextField(
+                    value = line.quantity,
+                    onValueChange = { viewModel.changeQuantity(line.archive.archiveId, it) },
+                    label = { Text(line.archive.unitName) },
+                    modifier = Modifier.weight(0.55f),
+                    singleLine = true,
+                )
                 TextButton(onClick = { viewModel.removeLine(line.archive.archiveId) }) { Text("移除") }
             }
         }
@@ -246,7 +307,12 @@ fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: Purc
 }
 
 @Composable
-fun PurchaseListRoute(onBack: () -> Unit, onNew: () -> Unit, onOpen: (String) -> Unit, viewModel: PurchaseWorkflowViewModel = hiltViewModel()) {
+fun PurchaseListRoute(
+    onBack: () -> Unit,
+    onNew: () -> Unit,
+    onOpen: (String) -> Unit,
+    viewModel: PurchaseWorkflowViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsState()
     LaunchedEffect(Unit) { viewModel.loadOrders() }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
@@ -259,9 +325,20 @@ fun PurchaseListRoute(onBack: () -> Unit, onNew: () -> Unit, onOpen: (String) ->
         LazyColumn {
             items(state.orders, key = { it.id }) { order ->
                 Column(Modifier.fillMaxWidth().clickable { onOpen(order.id) }.padding(vertical = 13.dp)) {
-                    Text(order.notes?.substringBefore("\n")?.ifBlank { order.code } ?: order.code, style = MaterialTheme.typography.titleMedium)
-                    Text("创建时间：${java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(order.createdAt))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(purchaseStatusLabel(order.status), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        order.notes?.substringBefore("\n")?.ifBlank { order.code } ?: order.code,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        "创建时间：${java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(order.createdAt))}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        purchaseStatusLabel(order.status),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
                 }
             }
         }
@@ -275,17 +352,31 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
     val order = state.selectedOrder
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(onClick = onBack) { Text("返回采购单") }
-        Text(order?.notes?.substringBefore("\n")?.ifBlank { order.code } ?: order?.code ?: "采购单详情", style = MaterialTheme.typography.titleLarge)
+        Text(
+            order?.notes?.substringBefore("\n")?.ifBlank { order.code } ?: order?.code ?: "采购单详情",
+            style = MaterialTheme.typography.titleLarge,
+        )
         order?.let {
             Text("单号：${it.code}", style = MaterialTheme.typography.labelSmall)
-            Text("创建时间：${java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.createdAt))}", style = MaterialTheme.typography.labelSmall)
+            Text(
+                "创建时间：${java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.createdAt))}",
+                style = MaterialTheme.typography.labelSmall,
+            )
             Text("计划采购日期：${it.expectedDate ?: "未指定"}", style = MaterialTheme.typography.labelSmall)
-            Text("状态：${purchaseStatusLabel(it.status)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+            Text(
+                "状态：${purchaseStatusLabel(it.status)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary,
+            )
         }
         state.detailLines.forEach { line ->
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 Text(line.name, style = MaterialTheme.typography.bodyLarge)
-                Text("数量：${line.quantity} ${line.unit} · 供应商：${line.supplier.ifBlank { "未设置" }}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "数量：${line.quantity} ${line.unit} · 供应商：${line.supplier.ifBlank { "未设置" }}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         if (order?.status == PurchaseOrderStatusDb.DRAFT) {
