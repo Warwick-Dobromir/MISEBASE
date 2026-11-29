@@ -16,7 +16,7 @@ import kotlin.math.pow
  */
 class DesignSystemTokensTest {
     @Test
-    fun `light scheme is paper white with charcoal ink and champagne accent`() {
+    fun `light scheme is paper white with charcoal ink and burgundy accent`() {
         val scheme = CulinaryColorSchemes.light
 
         assertThat(scheme.background).isEqualTo(Color(0xFFFFFFFF))
@@ -25,31 +25,31 @@ class DesignSystemTokensTest {
         assertThat(scheme.onSurface).isEqualTo(Color(0xFF1F1F1F))
         assertThat(scheme.onSurfaceVariant).isEqualTo(Color(0xFF5C5C5C))
         assertThat(scheme.primary).isEqualTo(Color(0xFF1F1F1F))
-        assertThat(scheme.secondary).isEqualTo(Color(0xFF8A6A2B))
-        assertThat(scheme.secondaryContainer).isEqualTo(Color(0xFFF2EBDF))
+        assertThat(scheme.secondary).isEqualTo(Color(0xFF572638))
+        assertThat(scheme.secondaryContainer).isEqualTo(Color(0xFFF3E9EC))
         assertThat(scheme.outlineVariant).isEqualTo(Color(0xFFEDEDED))
     }
 
     @Test
-    fun `accent gold is a fill colour and never carries small text`() {
+    fun `brand tint is a fill colour and never carries small text`() {
         val accent = CulinaryPalette.Brass400
         val white = CulinaryPalette.Paper0
 
-        // 品牌金只做填充/下划线：白底对比不足 4.5:1，必须由 Brass600/700 承载文字。
+        // 品牌浅酒红只做填充/下划线：白底对比不足 4.5:1，必须由 Brass600/700 承载文字。
         assertThat(contrast(accent, white)).isLessThan(4.5)
         assertThat(contrast(CulinaryPalette.Brass600, white)).isAtLeast(4.5)
         assertThat(contrast(CulinaryPalette.Brass700, CulinaryPalette.Brass100)).isAtLeast(4.5)
     }
 
     @Test
-    fun `dark scheme keeps neutral black surfaces and lifted champagne`() {
+    fun `dark scheme keeps neutral black surfaces and lifted burgundy`() {
         val scheme = CulinaryColorSchemes.dark
 
         assertThat(scheme.background).isEqualTo(Color(0xFF121212))
         assertThat(scheme.background).isNotEqualTo(Color(0xFF000000))
         assertThat(scheme.surface).isEqualTo(Color(0xFF171717))
         assertThat(scheme.primary).isEqualTo(Color(0xFFF2F2F2))
-        assertThat(scheme.secondary).isEqualTo(Color(0xFFDCC29A))
+        assertThat(scheme.secondary).isEqualTo(Color(0xFFD7AEBB))
         assertThat(scheme.onSurface).isEqualTo(Color(0xFFF2F2F2))
     }
 
