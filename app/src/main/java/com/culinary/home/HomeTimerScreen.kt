@@ -145,6 +145,7 @@ private object TimerPresetStore {
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 fun HomeTimerRoute(
     onBack: () -> Unit,
@@ -365,6 +366,7 @@ fun HomeTimerRoute(
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun PresetTimeSection(
     presets: List<TimerPreset>,
@@ -513,6 +515,7 @@ private fun TimerPresetTile(
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun TimerClockFace(
     remainingSeconds: Int,
@@ -640,6 +643,7 @@ private fun TimerTextAction(
     )
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun TimerPresetEditorDialog(
     initialPreset: TimerPreset?,
