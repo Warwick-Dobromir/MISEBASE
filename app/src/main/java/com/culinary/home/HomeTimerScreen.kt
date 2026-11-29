@@ -520,15 +520,18 @@ private fun TimerCookingScene(
     onReturn: () -> Unit,
 ) {
     val lidMotion = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(isRunning) {
-        if (isRunning) {
-            while (true) {
-                lidMotion.animateTo(1f, animationSpec = tween(820))
-                lidMotion.animateTo(0f, animationSpec = tween(820))
+    val finished = remainingSeconds == 0
+    LaunchedEffect(isRunning, finished) {
+        when {
+            finished -> lidMotion.animateTo(0f, animationSpec = tween(260))
+            isRunning -> {
+                while (true) {
+                    lidMotion.animateTo(1f, animationSpec = tween(820))
+                    lidMotion.animateTo(0f, animationSpec = tween(820))
+                }
             }
         }
     }
-    val finished = remainingSeconds == 0
     val palette = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
