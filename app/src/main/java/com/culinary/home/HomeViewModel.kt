@@ -3,22 +3,21 @@ package com.culinary.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.database.CulinaryDatabase
-import kotlinx.coroutines.launch
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 /**
  * 首页状态持有者（HOME-001）。
  *
- * 当前阶段首页只使用本地演示数据：计划勾选是内存状态，采购单为只读列表。
- * 这里不读取也不写入 Room，避免模拟数据污染正式数据库。
+ * 今日计划由计划模块提供，采购记录由 Room 中的正式采购单提供。
  */
 @HiltViewModel
 class HomeViewModel
@@ -27,7 +26,9 @@ class HomeViewModel
         private val _uiState = MutableStateFlow(HomeUiState())
         val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-        init { refreshPurchases() }
+        init {
+            refreshPurchases()
+        }
 
         fun refreshPurchases() {
             viewModelScope.launch {
