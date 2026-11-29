@@ -3,7 +3,6 @@ package com.culinary.home
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -520,8 +519,8 @@ private fun TimerCookingScene(
     onReturn: () -> Unit,
 ) {
     val lidMotion = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(isRunning, remainingSeconds) {
-        if (isRunning && remainingSeconds > 0) {
+    LaunchedEffect(isRunning) {
+        if (isRunning) {
             while (true) {
                 lidMotion.animateTo(1f, animationSpec = tween(820))
                 lidMotion.animateTo(0f, animationSpec = tween(820))
@@ -529,6 +528,7 @@ private fun TimerCookingScene(
         }
     }
     val finished = remainingSeconds == 0
+    val palette = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
             modifier = Modifier
@@ -552,10 +552,10 @@ private fun TimerCookingScene(
             val centerX = w * 0.5f
             val motion = lidMotion.value
             val lift = motion * 5.dp.toPx()
-            val ink = MaterialTheme.colorScheme.onSurface
-            val wine = MaterialTheme.colorScheme.secondary
-            val metal = MaterialTheme.colorScheme.outlineVariant
-            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            val ink = palette.onSurface
+            val wine = palette.secondary
+            val metal = palette.outlineVariant
+            val muted = palette.onSurfaceVariant
             val steamAlpha = if (isRunning) 0.22f + motion * 0.24f else 0f
 
             if (isRunning) {
@@ -611,7 +611,7 @@ private fun TimerCookingScene(
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
             )
             drawOval(
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = palette.surfaceVariant,
                 topLeft = Offset(w * 0.22f, h * 0.405f),
                 size = androidx.compose.ui.geometry.Size(w * 0.56f, h * 0.045f),
             )
