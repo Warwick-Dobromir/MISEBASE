@@ -1,0 +1,787 @@
+package com.culinary.home
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import com.culinary.R
+import com.culinary.core.designsystem.component.CulinaryRule
+import com.culinary.core.designsystem.theme.CulinarySpacing
+import com.culinary.kitchen.archive.ArchiveBackFloatButton
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+private const val INITIAL_TIMER_SECONDS = 5 * 60
+private const val MAX_TIMER_SECONDS = 99 * 60 + 59
+private const val PRESET_PAGE_SIZE = 6
+private const val TIMER_PREFERENCES = "home_timer_presets"
+private const val TIMER_PRESETS_KEY = "presets"
+
+internal data class TimerPreset(
+    val id: String,
+    val name: String,
+    val seconds: Int,
+)
+
+internal fun formatTimerDuration(seconds: Int): String {
+    val safeSeconds = seconds.coerceAtLeast(0)
+    return "%02d:%02d".format(Locale.ROOT, safeSeconds / 60, safeSeconds % 60)
+}
+
+internal fun timerPresetSlotCount(presetCount: Int): Int =
+    ((presetCount.coerceAtLeast(0) / PRESET_PAGE_SIZE) + 1) * PRESET_PAGE_SIZE
+
+private object TimerPresetStore {
+    fun load(context: Context): List<TimerPreset> {
+        val raw = context.getSharedPreferences(TIMER_PREFERENCES, Context.MODE_PRIVATE)
+            .getString(TIMER_PRESETS_KEY, "[]") ?: "[]"
+        return runCatching {
+            val json = JSONArray(raw)
+            buildList {
+                for (index in 0 until json.length()) {
+                    val item = json.optJSONObject(index) ?: continue
+                    val id = item.optString("id").takeIf(String::isNotBlank) ?: continue
+                    val name = item.optString("name").trim().takeIf(String::isNotBlank) ?: continue
+                    val seconds = item.optInt("seconds", 0)
+                    if (seconds in 1..MAX_TIMER_SECONDS) add(TimerPreset(id, name, seconds))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun save(context: Context, presets: List<TimerPreset>) {
+        val json = JSONArray()
+        presets.forEach { preset ->
+            json.put(
+                JSONObject()
+                    .put("id", preset.id)
+                    .put("name", preset.name)
+                    .put("seconds", preset.seconds),
+            )
+        }
+        context.getSharedPreferences(TIMER_PREFERENCES, Context.MODE_PRIVATE)
+            .edit()
+            .putString(TIMER_PRESETS_KEY, json.toString())
+            .apply()
+    }
+}
+
+@Composable
+fun HomeTimerRoute(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val presetListState = rememberLazyListState()
+    var presets by remember(context) { mutableStateOf(TimerPresetStore.load(context)) }
+    var editingPreset by remember { mutableStateOf<TimerPreset?>(null) }
+    var showPresetEditor by remember { mutableStateOf(false) }
+
+    var selectedSeconds by remember { mutableStateOf(INITIAL_TIMER_SECONDS) }
+    var remainingSeconds by remember { mutableStateOf(INITIAL_TIMER_SECONDS) }
+    var hasStarted by remember { mutableStateOf(false) }
+    var isRunning by remember { mutableStateOf(false) }
+    var endAtElapsedRealtime by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(presets) { TimerPresetStore.save(context, presets) }
+    LaunchedEffect(isRunning, endAtElapsedRealtime) {
+        while (isRunning) {
+            val remainingMillis = (endAtElapsedRealtime - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            remainingSeconds = ((remainingMillis + 999L) / 1000L).toInt()
+            if (remainingMillis <= 0L) {
+                remainingSeconds = 0
+                isRunning = false
+                break
+            }
+            delay(100L)
+        }
+    }
+
+    fun selectPreset(preset: TimerPreset) {
+        selectedSeconds = preset.seconds
+        remainingSeconds = preset.seconds
+        hasStarted = false
+        isRunning = false
+        endAtElapsedRealtime = 0L
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun savePreset(preset: TimerPreset) {
+        presets = if (presets.any { it.id == preset.id }) {
+            presets.map { if (it.id == preset.id) preset else it }
+        } else {
+            presets + preset
+        }
+        showPresetEditor = false
+        editingPreset = null
+        scope.launch {
+            val lastColumn = (presets.size - 1).coerceAtLeast(0) / 2
+            presetListState.animateScrollToItem(lastColumn)
+        }
+    }
+
+    fun openNewPreset() {
+        editingPreset = null
+        showPresetEditor = true
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Spacer(modifier = Modifier.height(48.dp + CulinarySpacing.xs))
+            Text(
+                text = stringResource(R.string.home_timer_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedContent(
+                    targetState = hasStarted,
+                    transitionSpec = {
+                        (fadeIn(tween(480)) + scaleIn(initialScale = 0.94f, animationSpec = tween(480)))
+                            .togetherWith(fadeOut(tween(320)))
+                    },
+                    label = "timer-setting-to-clock",
+                ) { clockMode ->
+                    if (clockMode) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
+                        ) {
+                            TimerClockFace(
+                                remainingSeconds = remainingSeconds,
+                                totalSeconds = selectedSeconds,
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xl),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TimerTextAction(
+                                    text = if (isRunning) stringResource(R.string.home_timer_pause) else {
+                                        if (remainingSeconds == 0) stringResource(R.string.home_timer_reset)
+                                        else stringResource(R.string.home_timer_resume)
+                                    },
+                                    onClick = {
+                                        if (isRunning) {
+                                            val millis = (endAtElapsedRealtime - SystemClock.elapsedRealtime())
+                                                .coerceAtLeast(0L)
+                                            remainingSeconds = ((millis + 999L) / 1000L).toInt()
+                                            isRunning = false
+                                        } else if (remainingSeconds > 0) {
+                                            endAtElapsedRealtime = SystemClock.elapsedRealtime() +
+                                                remainingSeconds * 1000L
+                                            isRunning = true
+                                        }
+                                    },
+                                    emphasized = true,
+                                )
+                                TimerTextAction(
+                                    text = stringResource(R.string.home_timer_reset),
+                                    onClick = {
+                                        isRunning = false
+                                        hasStarted = false
+                                        remainingSeconds = selectedSeconds
+                                        endAtElapsedRealtime = 0L
+                                    },
+                                )
+                            }
+                        }
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(CulinarySpacing.lg),
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TimerAdjustButton(
+                                    symbol = "−",
+                                    contentDescription = "减少一分钟",
+                                    onClick = {
+                                        selectedSeconds = (selectedSeconds - 60).coerceAtLeast(1)
+                                        remainingSeconds = selectedSeconds
+                                    },
+                                )
+                                Text(
+                                    text = formatTimerDuration(selectedSeconds),
+                                    style = MaterialTheme.typography.displayMedium.copy(
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 48.sp,
+                                        letterSpacing = 0.sp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                TimerAdjustButton(
+                                    symbol = "+",
+                                    contentDescription = "增加一分钟",
+                                    onClick = {
+                                        selectedSeconds = (selectedSeconds + 60).coerceAtMost(MAX_TIMER_SECONDS)
+                                        remainingSeconds = selectedSeconds
+                                    },
+                                )
+                            }
+                            TimerTextAction(
+                                text = stringResource(R.string.home_timer_start),
+                                onClick = {
+                                    remainingSeconds = selectedSeconds
+                                    endAtElapsedRealtime = SystemClock.elapsedRealtime() +
+                                        selectedSeconds * 1000L
+                                    hasStarted = true
+                                    isRunning = true
+                                },
+                                emphasized = true,
+                            )
+                        }
+                    }
+                }
+            }
+            PresetTimeSection(
+                presets = presets,
+                listState = presetListState,
+                onAdd = ::openNewPreset,
+                onSelect = ::selectPreset,
+                onEdit = { preset ->
+                    editingPreset = preset
+                    showPresetEditor = true
+                },
+            )
+        }
+
+        ArchiveBackFloatButton(
+            label = stringResource(R.string.home_timer_back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = CulinarySpacing.xs, start = CulinarySpacing.pageHorizontal),
+        )
+    }
+
+    if (showPresetEditor) {
+        TimerPresetEditorDialog(
+            initialPreset = editingPreset,
+            onDismiss = {
+                showPresetEditor = false
+                editingPreset = null
+            },
+            onSave = ::savePreset,
+            onDelete = { preset ->
+                presets = presets.filterNot { it.id == preset.id }
+                showPresetEditor = false
+                editingPreset = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun PresetTimeSection(
+    presets: List<TimerPreset>,
+    listState: LazyListState,
+    onAdd: () -> Unit,
+    onSelect: (TimerPreset) -> Unit,
+    onEdit: (TimerPreset) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        CulinaryRule()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.home_timer_presets),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            TimerTextAction(
+                text = "＋ " + stringResource(R.string.home_timer_add_preset),
+                onClick = onAdd,
+            )
+        }
+        val slotCount = timerPresetSlotCount(presets.size)
+        val slots: List<TimerPreset?> = List(slotCount) { index -> presets.getOrNull(index) }
+        val columns = slots.chunked(2)
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(164.dp)
+                .padding(horizontal = CulinarySpacing.pageHorizontal),
+        ) {
+            val columnWidth = (maxWidth - 24.dp) / 3
+            LazyRow(
+                state = listState,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(columns) { column ->
+                    Column(
+                        modifier = Modifier.width(columnWidth),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        column.forEach { preset ->
+                            TimerPresetTile(
+                                preset = preset,
+                                modifier = Modifier.fillMaxWidth(),
+                                onAdd = onAdd,
+                                onSelect = { preset?.let(onSelect) },
+                                onEdit = { preset?.let(onEdit) },
+                            )
+                        }
+                    }
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = listState.firstVisibleItemIndex > 0 ||
+                    listState.firstVisibleItemScrollOffset > 0,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 2.dp, bottom = 1.dp),
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(120)),
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            // 从右侧回到列表最左端。
+                            // 由调用方的列表状态驱动，不影响预设项本身。
+                        },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    shadowElevation = 1.dp,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "‹‹",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TimerPresetTile(
+    preset: TimerPreset?,
+    modifier: Modifier = Modifier,
+    onAdd: () -> Unit,
+    onSelect: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .height(78.dp)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = { if (preset == null) onAdd() else onSelect() },
+                onLongClick = { if (preset != null) onEdit() },
+            )
+            .padding(horizontal = 5.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (preset == null) {
+            Text(
+                text = "＋ " + stringResource(R.string.home_timer_new_placeholder),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.home_timer_placeholder_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline,
+            )
+        } else {
+            Text(
+                text = preset.name,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = formatTimerDuration(preset.seconds),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        CulinaryRule()
+    }
+}
+
+@Composable
+private fun TimerClockFace(
+    remainingSeconds: Int,
+    totalSeconds: Int,
+) {
+    val progress = if (totalSeconds <= 0) 0f else {
+        (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
+    }
+    Box(
+        modifier = Modifier.size(248.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension * 0.43f
+            drawCircle(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                radius = radius,
+                center = center,
+                style = Stroke(width = 2.dp.toPx()),
+            )
+            drawArc(
+                color = MaterialTheme.colorScheme.primary,
+                startAngle = -90f,
+                sweepAngle = 360f * progress,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
+                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+            )
+            for (tick in 0 until 60) {
+                val angle = (tick * 6.0 - 90.0) * PI / 180.0
+                val outer = radius - 9.dp.toPx()
+                val inner = radius - if (tick % 5 == 0) 19.dp.toPx() else 14.dp.toPx()
+                drawLine(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                        alpha = if (tick % 5 == 0) 0.72f else 0.32f,
+                    ),
+                    start = Offset(
+                        center.x + cos(angle).toFloat() * inner,
+                        center.y + sin(angle).toFloat() * inner,
+                    ),
+                    end = Offset(
+                        center.x + cos(angle).toFloat() * outer,
+                        center.y + sin(angle).toFloat() * outer,
+                    ),
+                    strokeWidth = if (tick % 5 == 0) 1.6.dp.toPx() else 1.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            val handAngle = (-90f + (1f - progress) * 360f) * PI / 180.0
+            drawLine(
+                color = MaterialTheme.colorScheme.primary,
+                start = center,
+                end = Offset(
+                    center.x + cos(handAngle).toFloat() * radius * 0.55f,
+                    center.y + sin(handAngle).toFloat() * radius * 0.55f,
+                ),
+                strokeWidth = 2.5.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawCircle(
+                color = MaterialTheme.colorScheme.primary,
+                radius = 4.dp.toPx(),
+                center = center,
+            )
+        }
+        Text(
+            text = formatTimerDuration(remainingSeconds),
+            style = MaterialTheme.typography.displayMedium.copy(
+                fontWeight = FontWeight.Normal,
+                fontSize = 42.sp,
+                letterSpacing = 0.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun TimerAdjustButton(
+    symbol: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = symbol,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun TimerTextAction(
+    text: String,
+    onClick: () -> Unit,
+    emphasized: Boolean = false,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.xs),
+    )
+}
+
+@Composable
+private fun TimerPresetEditorDialog(
+    initialPreset: TimerPreset?,
+    onDismiss: () -> Unit,
+    onSave: (TimerPreset) -> Unit,
+    onDelete: (TimerPreset) -> Unit,
+) {
+    var name by remember(initialPreset?.id) { mutableStateOf(initialPreset?.name.orEmpty()) }
+    var minutes by remember(initialPreset?.id) {
+        mutableStateOf(initialPreset?.seconds?.div(60)?.toString() ?: "5")
+    }
+    var seconds by remember(initialPreset?.id) {
+        mutableStateOf(initialPreset?.seconds?.rem(60)?.toString() ?: "0")
+    }
+    val minuteValue = minutes.toIntOrNull()
+    val secondValue = seconds.toIntOrNull()
+    val total = if (minuteValue != null && secondValue != null && secondValue in 0..59) {
+        minuteValue * 60 + secondValue
+    } else {
+        0
+    }
+    val valid = name.isNotBlank() && minuteValue != null && minuteValue >= 0 &&
+        secondValue != null && secondValue in 0..59 && total in 1..MAX_TIMER_SECONDS
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).widthIn(max = 380.dp),
+            color = MaterialTheme.colorScheme.background,
+            shape = androidx.compose.ui.graphics.RectangleShape,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            tonalElevation = 0.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
+            ) {
+                Text(
+                    text = if (initialPreset == null) {
+                        stringResource(R.string.home_timer_add_title)
+                    } else {
+                        stringResource(R.string.home_timer_edit_title)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                TimerEditorField(
+                    label = stringResource(R.string.home_timer_name),
+                    value = name,
+                    onValueChange = { name = it },
+                    hint = stringResource(R.string.home_timer_name_hint),
+                    keyboardType = KeyboardType.Text,
+                )
+                Text(
+                    text = stringResource(R.string.home_timer_duration),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TimerEditorField(
+                        label = stringResource(R.string.home_timer_minutes),
+                        value = minutes,
+                        onValueChange = { minutes = it.filter(Char::isDigit).take(2) },
+                        hint = "05",
+                        keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TimerEditorField(
+                        label = stringResource(R.string.home_timer_seconds),
+                        value = seconds,
+                        onValueChange = { seconds = it.filter(Char::isDigit).take(2) },
+                        hint = "00",
+                        keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (initialPreset != null) {
+                        TimerTextAction(
+                            text = stringResource(R.string.home_timer_delete),
+                            onClick = { onDelete(initialPreset) },
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(CulinarySpacing.sm))
+                    TimerTextAction(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = onDismiss,
+                    )
+                    TimerTextAction(
+                        text = stringResource(R.string.home_timer_save),
+                        onClick = {
+                            if (valid) {
+                                onSave(
+                                    TimerPreset(
+                                        id = initialPreset?.id ?: UUID.randomUUID().toString(),
+                                        name = name.trim(),
+                                        seconds = total,
+                                    ),
+                                )
+                            }
+                        },
+                        emphasized = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerEditorField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    keyboardType: KeyboardType,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 5.dp, bottom = 4.dp),
+        ) {
+            if (value.isEmpty()) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        CulinaryRule()
+    }
+}

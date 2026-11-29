@@ -107,6 +107,8 @@ import com.culinary.home.HomePlaceholderRoute
 import com.culinary.home.HomePlaceholderSection
 import com.culinary.home.HomePurchasePlaceholderRoute
 import com.culinary.home.HomeRoute
+import com.culinary.home.HomeTimerRoute
+import com.culinary.home.HOME_TIMER_ROUTE
 import com.culinary.home.PurchaseCreateRoute
 import com.culinary.home.PurchaseListRoute
 import com.culinary.home.PurchaseDetailRoute
@@ -153,6 +155,7 @@ fun CulinaryNavHost(
     val currentRoute = backStackEntry?.destination?.route
     val topLevel = CulinaryDestination.forRoute(currentRoute)
     val isHome = currentRoute == HOME_ROUTE
+    val isHomeTimer = currentRoute == HOME_TIMER_ROUTE
     val isKitchen = currentRoute == LIBRARY_ROUTE
     val isKitchenArchive = currentRoute == LIBRARY_TAB_ROUTE
     val isInventoryCategory = currentRoute == InventoryRoutes.CATEGORY
@@ -208,7 +211,7 @@ fun CulinaryNavHost(
         modifier = modifier.fillMaxSize(),
         topBar = {
             // 首页、厨房首页、六库目录与酱汁编辑器都自带品牌/操作顶栏。
-            if ((!showBottomBar || isKitchenArchive) && !isHome && !isKitchen && !isKitchenArchive && !isInventoryCategory && !isInventoryArchiveEditor && !isSauceEditor && !isRecipeEditor && !isCooking && !ownsTopBar) {
+            if ((!showBottomBar || isKitchenArchive) && !isHome && !isKitchen && !isKitchenArchive && !isInventoryCategory && !isInventoryArchiveEditor && !isSauceEditor && !isRecipeEditor && !isCooking && !isHomeTimer && !ownsTopBar) {
                 Column {
                     AppTopBar(
                         topLevel = topLevel,
@@ -354,6 +357,7 @@ private fun AppNavGraph(
         },
     ) {
         homeGraph(navController)
+        homeTimerGraph(navController)
         planGraph(navController)
         homePlaceholderGraph(navController)
         kitchenReferenceGraph(navController)
@@ -371,7 +375,7 @@ private fun AppNavGraph(
 private fun NavGraphBuilder.homeGraph(navController: NavHostController) {
     composable(HOME_ROUTE) {
         HomeRoute(
-            onOpenTimer = { navController.navigate(homePlaceholderRoute(HomePlaceholderSection.TIMER)) },
+            onOpenTimer = { navController.navigate(HOME_TIMER_ROUTE) },
             onOpenSettings = { navController.navigateToTopLevel(SETTINGS_ROUTE) },
             onOpenInventory = { navController.navigateToTopLevel(INVENTORY_ROUTE) },
             onOpenAllPlans = { navController.navigate(ALL_PLANS_ROUTE) },
@@ -381,6 +385,12 @@ private fun NavGraphBuilder.homeGraph(navController: NavHostController) {
             onOpenAllPurchases = { navController.navigate("home/purchases") },
             onOpenPurchase = { purchaseId -> navController.navigate(homePurchaseDetailRoute(purchaseId)) },
         )
+    }
+}
+
+private fun NavGraphBuilder.homeTimerGraph(navController: NavHostController) {
+    composable(HOME_TIMER_ROUTE) {
+        HomeTimerRoute(onBack = { navController.popBackStack() })
     }
 }
 

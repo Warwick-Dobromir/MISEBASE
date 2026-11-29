@@ -616,7 +616,7 @@ internal fun ArchiveLibraryScreen(
 }
 
 @Composable
-private fun ArchiveBackFloatButton(
+internal fun ArchiveBackFloatButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

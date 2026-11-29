@@ -90,6 +90,25 @@
     <string name="home_purchase_dairy">乳制品补充</string>
     <string name="home_purchase_meat">肉类及高汤原料</string>
 
+    <string name="home_timer_title">计时器</string>
+    <string name="home_timer_back">首页</string>
+    <string name="home_timer_presets">预设时间</string>
+    <string name="home_timer_add_preset">添加</string>
+    <string name="home_timer_new_placeholder">新建</string>
+    <string name="home_timer_placeholder_hint">添加预设时间</string>
+    <string name="home_timer_start">开始</string>
+    <string name="home_timer_pause">暂停</string>
+    <string name="home_timer_resume">继续</string>
+    <string name="home_timer_reset">重置</string>
+    <string name="home_timer_add_title">新建预设时间</string>
+    <string name="home_timer_edit_title">编辑预设时间</string>
+    <string name="home_timer_name">名称</string>
+    <string name="home_timer_name_hint">例如：煮蛋</string>
+    <string name="home_timer_duration">计时时长</string>
+    <string name="home_timer_minutes">分钟</string>
+    <string name="home_timer_seconds">秒</string>
+    <string name="home_timer_delete">删除</string>
+    <string name="home_timer_save">保存</string>
     <string name="home_placeholder_timer_title">计时器</string>
     <string name="home_placeholder_timer_body">计时器页面尚未在本次首页任务中开发，当前为明确占位。</string>
     <string name="home_placeholder_plans_title">全部今日计划</string>
