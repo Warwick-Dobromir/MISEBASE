@@ -1,44 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MISEBASE 自适应图标前景层：由 scripts/generate-app-icon.py 生成，请勿手改。 -->
+<!-- AVELOR adaptive icon foreground; inverse of the approved burgundy mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- A monogram -->
     <path
-        android:fillColor="#8A6A2B"
-        android:pathData="M 27.5,52 a 10.5,11.5 0 1,0 21,0 a 10.5,11.5 0 1,0 -21,0 Z" />
+        android:fillColor="#F7F2EA"
+        android:pathData="M54,10 L12,94 H96 Z" />
     <path
-        android:fillColor="#8A6A2B"
-        android:pathData="M 59.5,52 a 10.5,11.5 0 1,0 21,0 a 10.5,11.5 0 1,0 -21,0 Z" />
+        android:fillColor="#572638"
+        android:pathData="M54,29 L29,80 H79 Z" />
+    <!-- Sweeping culinary arc -->
     <path
-        android:fillColor="#8A6A2B"
-        android:pathData="M 35.5,47.5 a 18.5,18 0 1,0 37,0 a 18.5,18 0 1,0 -37,0 Z" />
+        android:fillColor="#572638"
+        android:pathData="M5,79 C23,79 35,60 52,55 C70,49 89,53 103,59 C85,48 66,43 49,48 C28,54 19,76 5,79 Z" />
+    <!-- Steam -->
     <path
-        android:fillColor="#8A6A2B"
-        android:pathData="M 37,52 H 71 V 64 H 37 Z" />
+        android:fillColor="#572638"
+        android:pathData="M48,62 C41,54 48,48 53,43 C58,38 56,33 54,30 C64,37 62,44 56,50 C51,55 48,58 48,62 Z" />
+    <!-- Pot -->
     <path
-        android:fillColor="#5C4517"
-        android:pathData="M 37.1,63.4 H 70.9 A 2.6,2.6 0 0 1 73.5,66 V 68.2 A 2.6,2.6 0 0 1 70.9,70.8 H 37.1 A 2.6,2.6 0 0 1 34.5,68.2 V 66 A 2.6,2.6 0 0 1 37.1,63.4 Z" />
+        android:fillColor="#F7F2EA"
+        android:pathData="M35,73 H73 V85 C73,89 70,92 66,92 H42 C38,92 35,89 35,85 Z" />
     <path
-        android:strokeColor="#FBF7F0"
-        android:strokeWidth="4.6"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="@android:color/transparent"
-        android:pathData="M 43.6,61.4 L 43.6,44.6 L 54,56.8 L 64.4,44.6 L 64.4,61.4" />
+        android:fillColor="#F7F2EA"
+        android:pathData="M31,71 H77 C80,71 82,73 82,75 C82,77 80,79 77,79 H31 C28,79 26,77 26,75 C26,73 28,71 31,71 Z" />
     <path
-        android:strokeColor="#8A6A2B"
-        android:strokeWidth="2.3"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="@android:color/transparent"
-        android:pathData="M 41,77.4 L 67,77.4" />
-    <path
-        android:strokeColor="#8A6A2B"
-        android:strokeWidth="2.3"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="@android:color/transparent"
-        android:pathData="M 47,83.6 L 61,83.6" />
+        android:fillColor="#572638"
+        android:pathData="M40,77 H68 V80 H40 Z" />
 </vector>
