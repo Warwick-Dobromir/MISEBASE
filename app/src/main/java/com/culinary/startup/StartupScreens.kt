@@ -33,7 +33,9 @@ import com.culinary.core.designsystem.component.CulinaryButton
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * AVELOR 品牌启动序列。
@@ -53,24 +55,37 @@ fun StartupLoadingScreen(
     val secondMessageReveal = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        wordmarkReveal.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 1_450, easing = FastOutSlowInEasing),
-        )
-        delay(350)
-        firstMessageReveal.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
-        )
+        coroutineScope {
+            // 字标双向展开与中文由上至下显现从同一时刻启动。
+            launch {
+                wordmarkReveal.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1_450, easing = FastOutSlowInEasing),
+                )
+            }
+            launch {
+                firstMessageReveal.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1_450, easing = FastOutSlowInEasing),
+                )
+            }
+        }
         delay(900)
-        firstMessageAlpha.animateTo(
-            targetValue = 0f,
-            animationSpec = tween(durationMillis = 260),
-        )
-        secondMessageReveal.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
-        )
+        coroutineScope {
+            // 两句中文交叉淡变，避免先清空再出现造成断档。
+            launch {
+                firstMessageAlpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 420),
+                )
+            }
+            launch {
+                secondMessageReveal.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+                )
+            }
+        }
         delay(1_050)
         onAnimationFinished()
     }
@@ -102,7 +117,7 @@ fun StartupLoadingScreen(
             textAlign = TextAlign.Center,
             maxLines = 1,
         )
-        Spacer(modifier = Modifier.height(42.dp))
+        Spacer(modifier = Modifier.height(22.dp))
         Box(
             modifier = Modifier.fillMaxWidth().height(34.dp),
             contentAlignment = Alignment.Center,
