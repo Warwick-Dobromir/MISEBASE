@@ -86,7 +86,7 @@ class SettingsViewModel
                             if (result is Outcome.Success) {
                                 SeedActionState.Done(imported = result.value.imported)
                             } else {
-                                SeedActionState.Failed
+                                SeedActionState.Failed(result.error.code.value)
                             },
                     )
                 }
