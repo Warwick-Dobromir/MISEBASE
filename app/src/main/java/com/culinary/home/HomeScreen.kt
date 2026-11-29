@@ -512,17 +512,6 @@ private fun PurchaseRecordsSection(
                 color = MaterialTheme.colorScheme.secondary,
             )
         }
-        Text(
-            text = stringResource(R.string.home_purchase_demo_note),
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier =
-                Modifier.padding(
-                    start = CulinarySpacing.pageHorizontal,
-                    end = CulinarySpacing.pageHorizontal,
-                    top = CulinarySpacing.xxs,
-                ),
-        )
     }
 }
 
@@ -545,7 +534,7 @@ private fun PurchaseRecordRow(
                 ),
     ) {
         Text(
-            text = stringResource(purchase.nameRes),
+            text = purchase.name,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
@@ -568,7 +557,7 @@ private fun PurchaseRecordRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.home_purchase_status),
+                text = purchase.status,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.secondary,
             )
