@@ -223,7 +223,7 @@
     <string name="settings_backup_hint">保存位置由系统文件选择器决定；应用不保留你的选择。</string>
 
     <string name="settings_section_restore">数据恢复</string>
-    <string name="settings_restore_body">从 MISEBASE 备份 ZIP 恢复。恢复会覆盖当前所有数据，完成后应用会重启。</string>
+    <string name="settings_restore_body">从兼容的备份 ZIP 恢复。恢复会覆盖当前所有数据，完成后应用会重启。</string>
     <string name="settings_restore_action">从备份恢复</string>
     <string name="settings_restore_running">正在校验并恢复…</string>
     <string name="settings_restore_success_inline">已恢复备份 %1$s（schema v%2$d）。</string>
@@ -236,7 +236,7 @@
     <string name="settings_cancel">取消</string>
 
     <string name="settings_section_seed">厨房测试种子</string>
-    <string name="settings_seed_body">导入 MISEBASE 厨房页面 v1 测试档案，用于验证六类列表、详情、搜索、筛选和关联。</string>
+    <string name="settings_seed_body">导入厨房页面 v1 测试档案，用于验证六类列表、详情、搜索、筛选和关联。</string>
     <string name="settings_seed_counts">已导入 %1$s：食材 %2$d · 酱汁 %3$d · 菜谱 %4$d · 技术/标准 %5$d</string>
     <string name="settings_seed_none">尚未导入测试种子。</string>
     <string name="settings_seed_cleared">测试种子已清理，重启后不会自动回填。</string>
