@@ -252,7 +252,7 @@ class KitchenSeedImporter
                 }
 
                 is Outcome.Failure -> {
-                    logger.warn("kitchen_seed_import_failed", result.error, mapOf("version" to seed.version, "error" to result.error.toString()))
+                    logger.warn("kitchen_seed_import_failed", null, mapOf("version" to seed.version, "error" to result.error.toString()))
                     result
                 }
             }
