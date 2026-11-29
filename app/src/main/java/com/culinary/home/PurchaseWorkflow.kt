@@ -43,6 +43,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
+import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.component.CulinaryIconButton
 import com.culinary.core.database.entity.PurchaseOrderEntity
@@ -455,6 +456,7 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PurchaseTopBar(
     onBack: () -> Unit,
@@ -486,7 +488,7 @@ private fun PurchaseSearchIsland(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier.width(if (expanded) 220.dp else 48.dp)
+        modifier = modifier.width(if (expanded) 292.dp else 48.dp)
             .height(48.dp).animateContentSize(),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
@@ -495,14 +497,14 @@ private fun PurchaseSearchIsland(
     ) {
         Row(
             modifier = Modifier.fillMaxSize()
-                .padding(horizontal = if (expanded) 8.dp else 0.dp),
+                .padding(horizontal = if (expanded) CulinarySpacing.sm else 0.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = CulinaryIcons.Search,
                 contentDescription = if (expanded) null else "搜索采购单",
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = if (expanded) Modifier.width(20.dp) else Modifier.fillMaxSize()
+                modifier = if (expanded) Modifier.size(20.dp) else Modifier.fillMaxSize()
                     .clickable(onClick = onExpand).padding(14.dp),
             )
             if (expanded) {
@@ -514,7 +516,7 @@ private fun PurchaseSearchIsland(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     modifier = Modifier.weight(1f),
                     decorationBox = { innerTextField ->
-                        androidx.compose.foundation.layout.Box(modifier = Modifier.padding(start = 4.dp)) {
+                        androidx.compose.foundation.layout.Box(modifier = Modifier.padding(start = CulinarySpacing.xs)) {
                             if (query.isEmpty()) Text(
                                 text = "搜索采购单名称或单号",
                                 style = MaterialTheme.typography.bodyMedium,
