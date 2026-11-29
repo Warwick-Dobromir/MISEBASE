@@ -8,6 +8,18 @@ import com.culinary.core.database.dao.AppMetadataDao
 import com.culinary.core.database.dao.IngredientDao
 import com.culinary.core.database.dao.KitchenReferenceDao
 import com.culinary.core.database.dao.KitchenRelationDao
+import com.culinary.core.database.dao.ProductDao
+import com.culinary.core.database.dao.PurchaseOrderDao
+import com.culinary.core.database.dao.PurchaseOrderItemDao
+import com.culinary.core.database.dao.SupplierDao
+import com.culinary.core.database.dao.UnitDao
+import com.culinary.core.database.entity.ProductEntity
+import com.culinary.core.database.entity.PurchaseOrderEntity
+import com.culinary.core.database.entity.PurchaseOrderItemEntity
+import com.culinary.core.database.entity.SupplierEntity
+import com.culinary.core.database.model.EntityStatusDb
+import com.culinary.core.database.model.PurchaseOrderItemStatusDb
+import com.culinary.core.database.model.PurchaseOrderStatusDb
 import com.culinary.core.database.dao.ProductionPlanDao
 import com.culinary.core.database.dao.WorkPlanDao
 import com.culinary.core.database.dao.RecipeDao
@@ -80,6 +92,11 @@ class KitchenSeedImporter
         private val referenceDao: KitchenReferenceDao,
         private val productionPlanDao: ProductionPlanDao,
         private val workPlanDao: WorkPlanDao,
+        private val productDao: ProductDao,
+        private val purchaseOrderDao: PurchaseOrderDao,
+        private val purchaseOrderItemDao: PurchaseOrderItemDao,
+        private val supplierDao: SupplierDao,
+        private val unitDao: UnitDao,
         private val clock: Clock,
         private val logger: AppLogger,
     ) {
@@ -245,7 +262,9 @@ class KitchenSeedImporter
             ingredientDao.deleteAllSeed()
             productionPlanDao.deleteSeed(PLAN_SEED_VERSION)
             workPlanDao.deleteSeed(PLAN_SEED_VERSION)
+            clearPurchaseTestSeeds()
             metadataDao.delete(PLAN_VERSION_KEY)
+            metadataDao.delete(PURCHASE_SEED_VERSION_KEY)
         }
 
         private suspend fun ensurePlanSeeded(): Outcome<kotlin.Unit> {
@@ -292,6 +311,130 @@ class KitchenSeedImporter
         }
 
         @Suppress("LongMethod") // 一次性构造 68 条种子及 260 条关系的纯映射，拆开反而隐藏顺序
+        private suspend fun clearPurchaseTestSeeds() {
+            purchaseOrderDao.deleteTestSeedOrders()
+            repeat(PURCHASE_TEST_PRODUCT_COUNT) { productDao.deleteById(purchaseSeedId("product:$it")) }
+            repeat(PURCHASE_TEST_SUPPLIER_COUNT) { supplierDao.deleteById(purchaseSeedId("supplier:$it")) }
+        }
+
+        private suspend fun insertPurchaseTestSeeds(now: Long) {
+            if (metadataDao.find(PURCHASE_SEED_VERSION_KEY)?.value == PURCHASE_SEED_VERSION) return
+            clearPurchaseTestSeeds()
+            val ingredients = ingredientDao.allActive()
+            val fallbackUnit = unitDao.findByCode("g") ?: unitDao.all().firstOrNull()
+                ?: throw SeedAbort(CulinaryError.Validation(field = "purchaseSeed.unit", rule = "no unit available"))
+            if (ingredients.isEmpty()) {
+                throw SeedAbort(CulinaryError.Validation(field = "purchaseSeed.ingredient", rule = "no seeded ingredient available"))
+            }
+            val supplierNames = listOf("青岛优选食材供应", "海岸线食品商行", "中央厨房配料中心")
+            supplierNames.forEachIndexed { index, name ->
+                supplierDao.insert(
+                    SupplierEntity(
+                        id = purchaseSeedId("supplier:$index"),
+                        name = name,
+                        normalizedName = "purchase-test-supplier-$index",
+                        notes = "MISEBASE 采购测试种子",
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                )
+            }
+            val products = (0 until PURCHASE_TEST_PRODUCT_COUNT).map { index ->
+                val ingredient = ingredients[index % ingredients.size]
+                val unitId = ingredient.defaultUnitId ?: fallbackUnit.id
+                ProductEntity(
+                    id = purchaseSeedId("product:$index"),
+                    ingredientId = ingredient.id,
+                    supplierId = purchaseSeedId("supplier:${index % PURCHASE_TEST_SUPPLIER_COUNT}"),
+                    name = "${ingredient.name}（测试采购规格）",
+                    normalizedName = "${ingredient.normalizedName}-purchase-test-$index",
+                    brand = listOf("Anchor", "Président", "Chef Select", "本地精选")[index % 4],
+                    sku = "TST-SKU-${(index + 1).toString().padStart(3, '0')}",
+                    packageLabel = listOf("1 kg/袋", "500 g/盒", "2 kg/箱", "1 L/瓶")[index % 4],
+                    contentQty = 1.0,
+                    contentUnitId = unitId,
+                    stockUnitId = unitId,
+                    stockToContentFactor = 1.0,
+                    lastUnitPriceMinor = 1800L + index * 275L,
+                    status = EntityStatusDb.ACTIVE,
+                    createdAt = now,
+                    updatedAt = now,
+                )
+            }
+            products.forEach { productDao.insert(it) }
+            val titles = listOf(
+                "本周乳制品补货", "法餐基础蔬菜采购", "周末肉类与禽类备货",
+                "酱汁及高汤原料", "烘焙与甜点原料", "日常干货补充",
+                "周末菜单专项采购", "厨房耗材与包装补充", "月末综合补货", "今日临时补货",
+            )
+            val statuses = listOf(
+                PurchaseOrderStatusDb.DRAFT, PurchaseOrderStatusDb.ORDERED,
+                PurchaseOrderStatusDb.PARTIALLY_RECEIVED, PurchaseOrderStatusDb.RECEIVED,
+                PurchaseOrderStatusDb.CANCELLED, PurchaseOrderStatusDb.DRAFT,
+                PurchaseOrderStatusDb.ORDERED, PurchaseOrderStatusDb.PARTIALLY_RECEIVED,
+                PurchaseOrderStatusDb.RECEIVED, PurchaseOrderStatusDb.DRAFT,
+            )
+            val descriptions = listOf(
+                "用于首页最近采购记录与详情页展示", "供应商按商品档案读取",
+                "包含多商品与不同采购数量", "已完成采购流程样例", "取消状态展示样例",
+                "用于检查较长标题的换行", "已下单，等待到货", "部分到货，剩余数量待收",
+                "完整收货记录", "新近创建的待采购记录",
+            )
+            titles.forEachIndexed { index, title ->
+                val orderId = purchaseSeedId("order:$index")
+                val createdAt = now - (9 - index) * 86_400_000L - index * 3_600_000L
+                val status = statuses[index]
+                val order = PurchaseOrderEntity(
+                    id = orderId,
+                    code = "TST-PO-${(index + 1).toString().padStart(3, '0')}",
+                    supplierId = purchaseSeedId("supplier:${index % PURCHASE_TEST_SUPPLIER_COUNT}"),
+                    status = status,
+                    orderedAt = if (status == PurchaseOrderStatusDb.DRAFT) null else createdAt + 3_600_000L,
+                    expectedDate = java.time.Instant.ofEpochMilli(createdAt + 3 * 86_400_000L)
+                        .atZone(ZoneId.of("Asia/Shanghai")).toLocalDate().toString(),
+                    notes = "$title\n${descriptions[index]}",
+                    createdAt = createdAt,
+                    updatedAt = createdAt,
+                )
+                purchaseOrderDao.insert(order)
+                val items = (0 until 2 + index % 3).map { line ->
+                    val product = products[(index + line * 3) % products.size]
+                    val quantity = (line + 1) * (index % 4 + 1).toDouble()
+                    val itemStatus = when (status) {
+                        PurchaseOrderStatusDb.RECEIVED -> PurchaseOrderItemStatusDb.RECEIVED
+                        PurchaseOrderStatusDb.CANCELLED -> PurchaseOrderItemStatusDb.CANCELLED
+                        PurchaseOrderStatusDb.PARTIALLY_RECEIVED ->
+                            if (line == 0) PurchaseOrderItemStatusDb.RECEIVED else PurchaseOrderItemStatusDb.OPEN
+                        else -> PurchaseOrderItemStatusDb.OPEN
+                    }
+                    PurchaseOrderItemEntity(
+                        id = purchaseSeedId("item:$index:$line"),
+                        purchaseOrderId = orderId,
+                        productId = product.id,
+                        orderedQty = quantity,
+                        unitId = product.stockUnitId,
+                        unitPriceMinor = product.lastUnitPriceMinor,
+                        receivedQty = if (itemStatus == PurchaseOrderItemStatusDb.RECEIVED) quantity else 0.0,
+                        status = itemStatus,
+                        note = if (index % 2 == 0) "测试明细" else null,
+                        createdAt = createdAt,
+                        updatedAt = createdAt,
+                    )
+                }
+                purchaseOrderItemDao.insertAll(items)
+            }
+            metadataDao.put(
+                AppMetadataEntity(
+                    key = PURCHASE_SEED_VERSION_KEY,
+                    value = PURCHASE_SEED_VERSION,
+                    updatedAt = now,
+                ),
+            )
+        }
+
+        private fun purchaseSeedId(key: String): String =
+            UUID.nameUUIDFromBytes("$PURCHASE_SEED_NAMESPACE:$key".toByteArray(Charsets.UTF_8)).toString()
+
         private fun buildSeedData(
             seed: KitchenSeedFile,
             units: Map<String, Unit>,
@@ -557,6 +700,11 @@ class KitchenSeedImporter
             const val PLAN_VERSION_KEY = "kitchen_plan_seed_version"
             const val PLAN_SEED_VERSION = "kitchen-plan-v1"
             const val PLAN_ID_NAMESPACE = "MISEBASE-KITCHEN-PLAN-SEED"
+            const val PURCHASE_SEED_VERSION = "v1"
+            const val PURCHASE_SEED_VERSION_KEY = "purchase_test_seed_version"
+            const val PURCHASE_SEED_NAMESPACE = "MISEBASE-PURCHASE-TEST-SEED"
+            const val PURCHASE_TEST_PRODUCT_COUNT = 10
+            const val PURCHASE_TEST_SUPPLIER_COUNT = 3
             const val ID_NAMESPACE = "MISEBASE-KITCHEN-SEED"
         }
     }
