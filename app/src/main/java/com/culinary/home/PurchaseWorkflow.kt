@@ -81,20 +81,21 @@ class PurchaseWorkflowViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
             runCatching {
-                database.inventoryArchiveDao().listActive().flatMap { archive ->
-                    database.inventoryArchiveProductDao().listByArchive(archive.id).mapNotNull { link ->
-                        val product = database.productDao().findById(link.productId) ?: return@mapNotNull null
-                        val unitId = archive.purchaseUnitId ?: archive.stockUnitId
-                        val unit = database.unitDao().findById(unitId)
-                        PurchaseArchiveChoice(
-                            archiveId = archive.id,
-                            productId = product.id,
-                            name = listOf(archive.name, archive.brand, archive.productSpecification).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
-                            supplier = archive.supplierName.orEmpty(),
-                            unitId = unitId,
-                            unitName = unit?.name ?: "单位",
-                        )
-                    }
+                database.inventoryArchiveDao().listActive().mapNotNull { archive ->
+                    val link = database.inventoryArchiveProductDao().listByArchive(archive.id).firstOrNull()
+                        ?: return@mapNotNull null
+                    val product = database.productDao().findById(link.productId)
+                        ?: return@mapNotNull null
+                    val unitId = archive.purchaseUnitId ?: archive.stockUnitId
+                    val unit = database.unitDao().findById(unitId)
+                    PurchaseArchiveChoice(
+                        archiveId = archive.id,
+                        productId = product.id,
+                        name = listOf(archive.name, archive.brand, archive.productSpecification).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
+                        supplier = archive.supplierName.orEmpty(),
+                        unitId = unitId,
+                        unitName = unit?.name ?: "单位",
+                    )
                 }
             }.onSuccess { choices ->
                 _state.value = _state.value.copy(archives = choices, loading = false)
@@ -260,7 +261,7 @@ fun PurchaseListRoute(onBack: () -> Unit, onNew: () -> Unit, onOpen: (String) ->
                 Column(Modifier.fillMaxWidth().clickable { onOpen(order.id) }.padding(vertical = 13.dp)) {
                     Text(order.notes?.substringBefore("\n")?.ifBlank { order.code } ?: order.code, style = MaterialTheme.typography.titleMedium)
                     Text("创建时间：${java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(order.createdAt))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(order.status.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(purchaseStatusLabel(order.status), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
         }
@@ -279,7 +280,7 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
             Text("单号：${it.code}", style = MaterialTheme.typography.labelSmall)
             Text("创建时间：${java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.createdAt))}", style = MaterialTheme.typography.labelSmall)
             Text("计划采购日期：${it.expectedDate ?: "未指定"}", style = MaterialTheme.typography.labelSmall)
-            Text("状态：${it.status.name}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+            Text("状态：${purchaseStatusLabel(it.status)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
         }
         state.detailLines.forEach { line ->
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -293,3 +294,13 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
+
+
+private fun purchaseStatusLabel(status: PurchaseOrderStatusDb): String =
+    when (status) {
+        PurchaseOrderStatusDb.DRAFT -> "待采购"
+        PurchaseOrderStatusDb.ORDERED -> "已下单"
+        PurchaseOrderStatusDb.PARTIALLY_RECEIVED -> "部分到货"
+        PurchaseOrderStatusDb.RECEIVED -> "已完成"
+        PurchaseOrderStatusDb.CANCELLED -> "已取消"
+    }
