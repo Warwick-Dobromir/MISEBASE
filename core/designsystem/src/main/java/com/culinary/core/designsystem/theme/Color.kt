@@ -31,20 +31,20 @@ internal object CulinaryPalette {
     val Ink500 = Color(0xFF707070)
     val Ink300 = Color(0xFFB3B3B3)
 
-    // ---- Brass：香槟金 ----
+    // ---- Brass：品牌酒红 ----
 
-    /** 品牌填充色；白底仅 2.69:1，**禁止作为文字颜色**。 */
-    val Brass400 = Color(0xFFB8996D)
+    /** 品牌辅助填充色；白底对比不足，避免用于小字号文字。 */
+    val Brass400 = Color(0xFFA86F82)
 
-    /** 白底强调文字/图标（5.03:1）。 */
-    val Brass600 = Color(0xFF8A6A2B)
+    /** 白底品牌强调文字/图标。 */
+    val Brass600 = Color(0xFF572638)
 
-    /** 浅金容器上的强调文字（5.24:1）。 */
-    val Brass700 = Color(0xFF7A5C24)
+    /** 浅酒红容器上的强调文字。 */
+    val Brass700 = Color(0xFF45202F)
 
-    /** 选中/强调浅底。 */
-    val Brass100 = Color(0xFFF2EBDF)
-    val Brass200 = Color(0xFFE6D5B8)
+    /** 选中/强调浅酒红底。 */
+    val Brass100 = Color(0xFFF3E9EC)
+    val Brass200 = Color(0xFFE7D1D9)
 
     // ---- 语义色（亮色）----
     val Success600 = Color(0xFF2F6B47)
@@ -56,7 +56,7 @@ internal object CulinaryPalette {
     val Info600 = Color(0xFF2F5D8A)
     val Info100 = Color(0xFFEDF3F9)
 
-    // ---- 夜间模式：中性灰黑，不使用暖棕 ----
+    // ---- 夜间模式：中性灰黑，配合提亮酒红 ----
     val Night900 = Color(0xFF121212)
     val Night800 = Color(0xFF171717)
     val Night700 = Color(0xFF1C1C1C)
@@ -67,8 +67,8 @@ internal object CulinaryPalette {
     val Ink200 = Color(0xFFC9C9C9)
     val Ink400 = Color(0xFF9A9A9A)
 
-    val Brass300 = Color(0xFFDCC29A)
-    val Brass800 = Color(0xFF3A3024)
+    val Brass300 = Color(0xFFD7AEBB)
+    val Brass800 = Color(0xFF3F1B29)
 
     val Success300 = Color(0xFF7FD1A8)
     val Success900 = Color(0xFF16301F)
