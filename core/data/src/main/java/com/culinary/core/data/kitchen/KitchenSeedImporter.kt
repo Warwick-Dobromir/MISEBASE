@@ -320,6 +320,7 @@ class KitchenSeedImporter
             repeat(PURCHASE_TEST_SUPPLIER_COUNT) { supplierDao.deleteById(purchaseSeedId("supplier:$it")) }
         }
 
+        @Suppress("LongMethod")
         private suspend fun insertPurchaseTestSeeds(now: Long) {
             if (metadataDao.find(PURCHASE_SEED_VERSION_KEY)?.value == PURCHASE_SEED_VERSION) return
             clearPurchaseTestSeeds()
