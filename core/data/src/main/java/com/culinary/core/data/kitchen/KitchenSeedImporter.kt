@@ -259,14 +259,16 @@ class KitchenSeedImporter
         }
 
         private suspend fun clearSeedRows() {
+            // 计划明细会引用菜谱版本；必须先删除计划及其明细，再清理菜谱种子。
+            // 否则用户编辑过今日计划后，重新导入会被外键 RESTRICT 拦截。
+            productionPlanDao.deleteSeed(PLAN_SEED_VERSION)
+            workPlanDao.deleteSeed(PLAN_SEED_VERSION)
             relationDao.deleteAllSeed()
             recipeDao.deleteAllSeed()
             sauceDao.deleteAllSeed()
             referenceDao.deleteAllSeed()
             clearPurchaseTestSeeds()
             ingredientDao.deleteAllSeed()
-            productionPlanDao.deleteSeed(PLAN_SEED_VERSION)
-            workPlanDao.deleteSeed(PLAN_SEED_VERSION)
             metadataDao.delete(PLAN_VERSION_KEY)
             metadataDao.delete(PURCHASE_SEED_VERSION_KEY)
         }
