@@ -39,6 +39,32 @@ class ArchiveUnitConversionTest {
     }
 }
 
+
+    @Test
+    fun `successive gram issues preserve the remaining package fraction`() = runBlocking {
+        val pack = Unit(UnitId("pack"), "pack", "包", "包", UnitDimension.COUNT, 1.0, true, false, 2)
+        val gram = Unit(UnitId("gram"), "g", "克", "g", UnitDimension.MASS, 1.0, true, false, 0)
+        val repository = TestUnitRepository(listOf(pack, gram))
+        val converter = ArchiveQuantityConverter(repository)
+
+        val first = converter.convert(
+            quantity = Quantity(50.0, gram),
+            target = pack,
+            links = emptyList(),
+            archiveUnitConversion = "1包=250g",
+        ) as Outcome.Success
+        val second = converter.convert(
+            quantity = Quantity(300.0, gram),
+            target = pack,
+            links = emptyList(),
+            archiveUnitConversion = "1包=250g",
+        ) as Outcome.Success
+
+        assertThat(first.value.amount).isWithin(1e-12).of(0.2)
+        assertThat(second.value.amount).isWithin(1e-12).of(1.2)
+        assertThat(2.0 - first.value.amount - second.value.amount).isWithin(1e-12).of(0.6)
+    }
+
 private class TestUnitRepository(
     private val units: List<Unit>,
 ) : UnitRepository {
