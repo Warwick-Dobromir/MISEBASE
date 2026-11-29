@@ -1,8 +1,8 @@
 package com.culinary.startup
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import java.time.LocalDate
 import org.junit.Test
 
 class StartupGreetingProviderTest {
