@@ -1,20 +1,21 @@
 package com.culinary.startup
 
-import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import java.time.LocalDate
 import org.junit.Test
 
 class StartupGreetingProviderTest {
     @Test
     fun timeSegmentsFollowSevenConfiguredWindows() {
-        assertThat(GreetingTimeSegment.fromHour(4)).isEqualTo(GreetingTimeSegment.LATE)
-        assertThat(GreetingTimeSegment.fromHour(5)).isEqualTo(GreetingTimeSegment.DAWN)
-        assertThat(GreetingTimeSegment.fromHour(8)).isEqualTo(GreetingTimeSegment.MORNING)
-        assertThat(GreetingTimeSegment.fromHour(10)).isEqualTo(GreetingTimeSegment.PREPARATION)
-        assertThat(GreetingTimeSegment.fromHour(12)).isEqualTo(GreetingTimeSegment.MIDDAY)
-        assertThat(GreetingTimeSegment.fromHour(15)).isEqualTo(GreetingTimeSegment.AFTERNOON)
-        assertThat(GreetingTimeSegment.fromHour(17)).isEqualTo(GreetingTimeSegment.EVENING)
-        assertThat(GreetingTimeSegment.fromHour(21)).isEqualTo(GreetingTimeSegment.LATE)
+        assertEquals(GreetingTimeSegment.LATE, GreetingTimeSegment.fromHour(4))
+        assertEquals(GreetingTimeSegment.DAWN, GreetingTimeSegment.fromHour(5))
+        assertEquals(GreetingTimeSegment.MORNING, GreetingTimeSegment.fromHour(8))
+        assertEquals(GreetingTimeSegment.PREPARATION, GreetingTimeSegment.fromHour(10))
+        assertEquals(GreetingTimeSegment.MIDDAY, GreetingTimeSegment.fromHour(12))
+        assertEquals(GreetingTimeSegment.AFTERNOON, GreetingTimeSegment.fromHour(15))
+        assertEquals(GreetingTimeSegment.EVENING, GreetingTimeSegment.fromHour(17))
+        assertEquals(GreetingTimeSegment.LATE, GreetingTimeSegment.fromHour(21))
     }
 
     @Test
@@ -27,7 +28,7 @@ class StartupGreetingProviderTest {
             ),
         )
 
-        assertThat(result).isEqualTo(GreetingDayType.WORKDAY)
+        assertEquals(GreetingDayType.WORKDAY, result)
     }
 
     @Test
@@ -37,7 +38,7 @@ class StartupGreetingProviderTest {
             listOf(GreetingCalendarEvent("圣诞节", "Public Holidays")),
         )
 
-        assertThat(result).isEqualTo(GreetingDayType.HOLIDAY)
+        assertEquals(GreetingDayType.HOLIDAY, result)
     }
 
     @Test
@@ -47,15 +48,13 @@ class StartupGreetingProviderTest {
             listOf(GreetingCalendarEvent("个人休息日", "个人日历")),
         )
 
-        assertThat(result).isEqualTo(GreetingDayType.REST_DAY)
+        assertEquals(GreetingDayType.REST_DAY, result)
     }
 
     @Test
     fun absentCalendarEventsFallBackToWeekday() {
-        assertThat(classifyDay(LocalDate.of(2026, 11, 30), emptyList()))
-            .isEqualTo(GreetingDayType.WORKDAY)
-        assertThat(classifyDay(LocalDate.of(2026, 11, 29), emptyList()))
-            .isEqualTo(GreetingDayType.REST_DAY)
+        assertEquals(GreetingDayType.WORKDAY, classifyDay(LocalDate.of(2026, 11, 30), emptyList()))
+        assertEquals(GreetingDayType.REST_DAY, classifyDay(LocalDate.of(2026, 11, 29), emptyList()))
     }
 
     @Test
@@ -66,7 +65,7 @@ class StartupGreetingProviderTest {
         )
 
         repeat(20) {
-            assertThat(chooseOption(options, "first").id).isEqualTo("second")
+            assertNotEquals("first", chooseOption(options, "first").id)
         }
     }
 }
