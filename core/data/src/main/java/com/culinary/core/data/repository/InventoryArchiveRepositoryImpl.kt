@@ -873,6 +873,12 @@ class InventoryArchiveRepositoryImpl
          * 返回 `false` 只表示幂等键已存在；任何一步失败都不写流水，调用方按整笔失败处理。
          */
         @Suppress("ReturnCount") // 余额/预留/并发三类守卫必须显式失败，合并会掩盖原因
+        private fun normalizeStockAmount(value: Double): Double {
+            if (!value.isFinite()) return value
+            val rounded = BigDecimal.valueOf(value).setScale(STOCK_AMOUNT_SCALE, java.math.RoundingMode.HALF_UP)
+            return if (rounded.abs() <= STOCK_ZERO_EPSILON) 0.0 else rounded.stripTrailingZeros().toDouble()
+        }
+
         private suspend fun applyLedger(entry: InventoryLedgerEntry): Outcome<Boolean> {
             if (ledgerDao.findByIdempotencyKey(entry.idempotencyKey) != null) {
                 return Outcome.success(false)
@@ -882,40 +888,49 @@ class InventoryArchiveRepositoryImpl
                     ?: return Outcome.failure(
                         CulinaryError.NotFound(entity = "inventory_batch", id = entry.batchId.value),
                     )
-            val newOnHand = batch.quantityOnHand + entry.onHandDelta
-            val newReserved = batch.quantityReserved + entry.reservedDelta
-            if (entry.onHandDelta < 0 && newOnHand < -EPSILON) {
-                return insufficient(entry, requested = -entry.onHandDelta, available = batch.quantityOnHand)
+            // Normalize every persisted balance so repeated package/content-unit issues
+            // cannot accumulate binary floating-point residue in the stock ledger.
+            val newOnHand = normalizeStockAmount(batch.quantityOnHand + entry.onHandDelta)
+            val normalizedOnHandDelta = newOnHand - batch.quantityOnHand
+            val newReserved = normalizeStockAmount(batch.quantityReserved + entry.reservedDelta)
+            val normalizedReservedDelta = newReserved - batch.quantityReserved
+            if (normalizedOnHandDelta < 0 && newOnHand < -EPSILON) {
+                return insufficient(entry, requested = -normalizedOnHandDelta, available = batch.quantityOnHand)
             }
-            if (entry.onHandDelta < 0 &&
-                -entry.onHandDelta > batch.quantityOnHand - batch.quantityReserved + EPSILON
+            if (normalizedOnHandDelta < 0 &&
+                -normalizedOnHandDelta > batch.quantityOnHand - batch.quantityReserved + EPSILON
             ) {
                 return insufficient(
                     entry = entry,
-                    requested = -entry.onHandDelta,
+                    requested = -normalizedOnHandDelta,
                     available = batch.quantityOnHand - batch.quantityReserved,
                 )
             }
             if (newReserved < -EPSILON || newReserved > newOnHand + EPSILON) {
                 return Outcome.failure(CulinaryError.Conflict(entity = "inventory_batch"))
             }
-            if (entry.onHandDelta > EPSILON) {
-                allocateCapacity(batch, entry.onHandDelta)
-            } else if (entry.onHandDelta < -EPSILON) {
-                releaseCapacity(batch, -entry.onHandDelta)
+            if (normalizedOnHandDelta > EPSILON) {
+                allocateCapacity(batch, normalizedOnHandDelta)
+            } else if (normalizedOnHandDelta < -EPSILON) {
+                releaseCapacity(batch, -normalizedOnHandDelta)
             }
             val rows =
                 batchDao.applyDeltas(
                     id = entry.batchId.value,
-                    onHandDelta = entry.onHandDelta,
-                    reservedDelta = entry.reservedDelta,
+                    onHandDelta = normalizedOnHandDelta,
+                    reservedDelta = normalizedReservedDelta,
                     updatedAt = clock.now().toEpochMilli(),
                 )
             if (rows != 1) {
                 return Outcome.failure(CulinaryError.Conflict(entity = "inventory_batch"))
             }
             ledgerDao.insert(
-                InventoryMapper.toEntity(entry.copy(onHandAfter = newOnHand, reservedAfter = newReserved)),
+                InventoryMapper.toEntity(entry.copy(
+                    onHandDelta = normalizedOnHandDelta,
+                    reservedDelta = normalizedReservedDelta,
+                    onHandAfter = newOnHand,
+                    reservedAfter = newReserved,
+                )),
             )
             return Outcome.success(true)
         }
