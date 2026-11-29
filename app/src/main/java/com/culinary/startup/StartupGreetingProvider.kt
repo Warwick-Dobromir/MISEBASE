@@ -34,7 +34,6 @@ object StartupGreetingProvider {
         preferences.edit().putString(KEY_LAST_GREETING, selected.id).apply()
         return selected.text
     }
-
     private fun readCalendarEvents(context: Context, date: LocalDate): List<GreetingCalendarEvent> {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) !=
             PackageManager.PERMISSION_GRANTED
@@ -43,64 +42,65 @@ object StartupGreetingProvider {
         }
 
         return runCatching {
-            val startUtc = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            val endUtc = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            val eventProjection = arrayOf(
-                CalendarContract.Events.TITLE,
-                CalendarContract.Events.CALENDAR_ID,
-                CalendarContract.Events.ALL_DAY,
-            )
-            val eventSelection =
-                CalendarContract.Events.DTSTART + " < ? AND " +
-                    CalendarContract.Events.DTEND + " > ? AND " +
-                    CalendarContract.Events.ALL_DAY + " = 1"
-            val eventRows = mutableListOf<Pair<String, Long>>()
-            context.contentResolver.query(
-                CalendarContract.Events.CONTENT_URI,
-                eventProjection,
-                eventSelection,
-                arrayOf(endUtc.toString(), startUtc.toString()),
-                null,
-            )?.use { cursor ->
-                val titleIndex = cursor.getColumnIndexOrThrow(CalendarContract.Events.TITLE)
-                val calendarIdIndex = cursor.getColumnIndexOrThrow(CalendarContract.Events.CALENDAR_ID)
-                while (cursor.moveToNext()) {
-                    eventRows += cursor.getString(titleIndex).orEmpty() to cursor.getLong(calendarIdIndex)
-                }
-            }
-
-            val calendarIds = eventRows.map { it.second }.distinct()
-            val calendarNames = if (calendarIds.isEmpty()) {
-                emptyMap()
-            } else {
-                val projection = arrayOf(
-                    CalendarContract.Calendars._ID,
-                    CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-                )
-                val selection = CalendarContract.Calendars._ID + " IN (" + calendarIds.joinToString(",") + ")"
-                buildMap {
-                    context.contentResolver.query(
-                        CalendarContract.Calendars.CONTENT_URI,
-                        projection,
-                        selection,
-                        null,
-                        null,
-                    )?.use { cursor ->
-                        val idIndex = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
-                        val nameIndex = cursor.getColumnIndexOrThrow(
-                            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-                        )
-                        while (cursor.moveToNext()) {
-                            put(cursor.getLong(idIndex), cursor.getString(nameIndex).orEmpty())
-                        }
-                    }
-                }
-            }
-
+            val eventRows = readAllDayEventRows(context, date)
+            val calendarNames = readCalendarNames(context, eventRows.map { it.second }.distinct())
             eventRows.map { (title, calendarId) ->
                 GreetingCalendarEvent(title, calendarNames[calendarId].orEmpty())
             }
         }.getOrDefault(emptyList())
+    }
+
+    private fun readAllDayEventRows(context: Context, date: LocalDate): List<Pair<String, Long>> {
+        val startUtc = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val endUtc = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val projection = arrayOf(
+            CalendarContract.Events.TITLE,
+            CalendarContract.Events.CALENDAR_ID,
+            CalendarContract.Events.ALL_DAY,
+        )
+        val selection =
+            CalendarContract.Events.DTSTART + " < ? AND " +
+                CalendarContract.Events.DTEND + " > ? AND " +
+                CalendarContract.Events.ALL_DAY + " = 1"
+        val rows = mutableListOf<Pair<String, Long>>()
+        context.contentResolver.query(
+            CalendarContract.Events.CONTENT_URI,
+            projection,
+            selection,
+            arrayOf(endUtc.toString(), startUtc.toString()),
+            null,
+        )?.use { cursor ->
+            val titleIndex = cursor.getColumnIndexOrThrow(CalendarContract.Events.TITLE)
+            val calendarIdIndex = cursor.getColumnIndexOrThrow(CalendarContract.Events.CALENDAR_ID)
+            while (cursor.moveToNext()) {
+                rows += cursor.getString(titleIndex).orEmpty() to cursor.getLong(calendarIdIndex)
+            }
+        }
+        return rows
+    }
+
+    private fun readCalendarNames(context: Context, calendarIds: List<Long>): Map<Long, String> {
+        if (calendarIds.isEmpty()) return emptyMap()
+        val projection = arrayOf(
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+        )
+        val selection = CalendarContract.Calendars._ID + " IN (" + calendarIds.joinToString(",") + ")"
+        return buildMap {
+            context.contentResolver.query(
+                CalendarContract.Calendars.CONTENT_URI,
+                projection,
+                selection,
+                null,
+                null,
+            )?.use { cursor ->
+                val idIndex = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
+                val nameIndex = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
+                while (cursor.moveToNext()) {
+                    put(cursor.getLong(idIndex), cursor.getString(nameIndex).orEmpty())
+                }
+            }
+        }
     }
 }
 
