@@ -46,27 +46,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -242,7 +240,7 @@ fun HomeTimerRoute(
                             ) {
                                 TimerTextAction(
                                     text = if (isRunning) stringResource(R.string.home_timer_pause) else {
-                                        if (remainingSeconds == 0) stringResource(R.string.home_timer_reset)
+                                        if (remainingSeconds == 0) stringResource(R.string.home_timer_restart)
                                         else stringResource(R.string.home_timer_resume)
                                     },
                                     onClick = {
@@ -251,7 +249,8 @@ fun HomeTimerRoute(
                                                 .coerceAtLeast(0L)
                                             remainingSeconds = ((millis + 999L) / 1000L).toInt()
                                             isRunning = false
-                                        } else if (remainingSeconds > 0) {
+                                        } else {
+                                            if (remainingSeconds == 0) remainingSeconds = selectedSeconds
                                             endAtElapsedRealtime = SystemClock.elapsedRealtime() +
                                                 remainingSeconds * 1000L
                                             isRunning = true
@@ -366,6 +365,7 @@ private fun PresetTimeSection(
     onSelect: (TimerPreset) -> Unit,
     onEdit: (TimerPreset) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     Column(modifier = Modifier.fillMaxWidth()) {
         CulinaryRule()
         Row(
@@ -431,8 +431,7 @@ private fun PresetTimeSection(
                         .size(38.dp)
                         .clip(CircleShape)
                         .clickable {
-                            // 从右侧回到列表最左端。
-                            // 由调用方的列表状态驱动，不影响预设项本身。
+                            scope.launch { listState.animateScrollToItem(0) }
                         },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface,
@@ -514,6 +513,9 @@ private fun TimerClockFace(
     val progress = if (totalSeconds <= 0) 0f else {
         (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
     }
+    val trackColor = MaterialTheme.colorScheme.outlineVariant
+    val handColor = MaterialTheme.colorScheme.primary
+    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier = Modifier.size(248.dp),
         contentAlignment = Alignment.Center,
@@ -522,13 +524,13 @@ private fun TimerClockFace(
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension * 0.43f
             drawCircle(
-                color = MaterialTheme.colorScheme.outlineVariant,
+                color = trackColor,
                 radius = radius,
                 center = center,
                 style = Stroke(width = 2.dp.toPx()),
             )
             drawArc(
-                color = MaterialTheme.colorScheme.primary,
+                color = handColor,
                 startAngle = -90f,
                 sweepAngle = 360f * progress,
                 useCenter = false,
@@ -541,7 +543,7 @@ private fun TimerClockFace(
                 val outer = radius - 9.dp.toPx()
                 val inner = radius - if (tick % 5 == 0) 19.dp.toPx() else 14.dp.toPx()
                 drawLine(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    color = tickColor.copy(
                         alpha = if (tick % 5 == 0) 0.72f else 0.32f,
                     ),
                     start = Offset(
@@ -558,7 +560,7 @@ private fun TimerClockFace(
             }
             val handAngle = (-90f + (1f - progress) * 360f) * PI / 180.0
             drawLine(
-                color = MaterialTheme.colorScheme.primary,
+                color = handColor,
                 start = center,
                 end = Offset(
                     center.x + cos(handAngle).toFloat() * radius * 0.55f,
@@ -568,7 +570,7 @@ private fun TimerClockFace(
                 cap = StrokeCap.Round,
             )
             drawCircle(
-                color = MaterialTheme.colorScheme.primary,
+                color = handColor,
                 radius = 4.dp.toPx(),
                 center = center,
             )
@@ -596,6 +598,10 @@ private fun TimerAdjustButton(
             .size(44.dp)
             .clip(CircleShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .semantics {
+                this.contentDescription = contentDescription
+                role = Role.Button
+            }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
