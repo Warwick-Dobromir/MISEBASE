@@ -193,9 +193,11 @@ class PurchaseWorkflowViewModel @Inject constructor(
                     val link = database.inventoryArchiveProductDao().findByProduct(item.productId)
                     val archive = link?.let { database.inventoryArchiveDao().findById(it.archiveId) }
                     val unit = database.unitDao().findById(item.unitId)
+                    val supplier = archive?.supplierName
+                        ?: product?.supplierId?.let { database.supplierDao().findById(it)?.name }.orEmpty()
                     PurchaseDetailLine(
                         name = archive?.name ?: product?.name ?: "已归档商品",
-                        supplier = archive?.supplierName.orEmpty(),
+                        supplier = supplier,
                         quantity = item.orderedQty,
                         unit = unit?.name ?: "",
                     )
