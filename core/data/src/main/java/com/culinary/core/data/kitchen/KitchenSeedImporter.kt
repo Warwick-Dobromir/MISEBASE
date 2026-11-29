@@ -144,11 +144,11 @@ class KitchenSeedImporter
                         )
 
                     existingVersion == seed.version -> {
-                        when (val planSeed = ensurePlanSeeded()) {
+                        when (val supplemental = ensureSupplementalSeeds()) {
                             is Outcome.Success -> Outcome.success(
                                 KitchenSeedImportResult(imported = false, version = seed.version, counts = status().counts),
                             )
-                            is Outcome.Failure -> planSeed
+                            is Outcome.Failure -> supplemental
                         }
                     }
 
@@ -224,6 +224,10 @@ class KitchenSeedImporter
                 }
             return when (result) {
                 is Outcome.Success -> {
+                    when (val supplemental = ensureSupplementalSeeds()) {
+                        is Outcome.Failure -> return supplemental
+                        is Outcome.Success -> Unit
+                    }
                     logger.info(
                         "kitchen_seed_imported",
                         mapOf(
@@ -248,7 +252,7 @@ class KitchenSeedImporter
                 }
 
                 is Outcome.Failure -> {
-                    logger.warn("kitchen_seed_import_failed", null, mapOf("version" to seed.version))
+                    logger.warn("kitchen_seed_import_failed", result.error, mapOf("version" to seed.version, "error" to result.error.toString()))
                     result
                 }
             }
@@ -267,14 +271,34 @@ class KitchenSeedImporter
             metadataDao.delete(PURCHASE_SEED_VERSION_KEY)
         }
 
+        /**
+         * 计划种子与采购演示种子分开提交。
+         *
+         * 采购演示数据不是今日计划的前置条件；采购数据写入失败时，不能回滚或阻断
+         * 今日计划、制作计划和工作计划的恢复。
+         */
+        private suspend fun ensureSupplementalSeeds(): Outcome<kotlin.Unit> {
+            when (val plans = ensurePlanSeeded()) {
+                is Outcome.Failure -> return plans
+                is Outcome.Success -> Unit
+            }
+            return ensurePurchaseTestSeeds()
+        }
+
         private suspend fun ensurePlanSeeded(): Outcome<kotlin.Unit> {
-            val planMissing = metadataDao.find(PLAN_VERSION_KEY)?.value != PLAN_SEED_VERSION
-            val purchaseMissing = metadataDao.find(PURCHASE_SEED_VERSION_KEY)?.value != PURCHASE_SEED_VERSION
-            if (!planMissing && !purchaseMissing) return Outcome.success(kotlin.Unit)
+            if (metadataDao.find(PLAN_VERSION_KEY)?.value == PLAN_SEED_VERSION) return Outcome.success(kotlin.Unit)
             val now = clock.now().toEpochMilli()
             return transactionRunner.write {
-                if (planMissing) insertPlanSeeds(now)
-                if (purchaseMissing) insertPurchaseTestSeeds(now)
+                insertPlanSeeds(now)
+                kotlin.Unit
+            }
+        }
+
+        private suspend fun ensurePurchaseTestSeeds(): Outcome<kotlin.Unit> {
+            if (metadataDao.find(PURCHASE_SEED_VERSION_KEY)?.value == PURCHASE_SEED_VERSION) return Outcome.success(kotlin.Unit)
+            val now = clock.now().toEpochMilli()
+            return transactionRunner.write {
+                insertPurchaseTestSeeds(now)
                 kotlin.Unit
             }
         }
@@ -306,7 +330,6 @@ class KitchenSeedImporter
                 )
             }
             metadataDao.put(AppMetadataEntity(key = PLAN_VERSION_KEY, value = PLAN_SEED_VERSION, updatedAt = now))
-            insertPurchaseTestSeeds(now)
         }
 
         private suspend fun readSeed(): KitchenSeedFile {
