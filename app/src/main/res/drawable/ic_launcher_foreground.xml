@@ -1,33 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AVELOR adaptive icon foreground; inverse of the approved burgundy mark. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- A monogram -->
-    <path
-        android:fillColor="#F7F2EA"
-        android:pathData="M54,10 L12,94 H96 Z" />
-    <path
-        android:fillColor="#572638"
-        android:pathData="M54,29 L29,80 H79 Z" />
-    <!-- Sweeping culinary arc -->
-    <path
-        android:fillColor="#572638"
-        android:pathData="M5,79 C23,79 35,60 52,55 C70,49 89,53 103,59 C85,48 66,43 49,48 C28,54 19,76 5,79 Z" />
-    <!-- Steam -->
-    <path
-        android:fillColor="#572638"
-        android:pathData="M48,62 C41,54 48,48 53,43 C58,38 56,33 54,30 C64,37 62,44 56,50 C51,55 48,58 48,62 Z" />
-    <!-- Pot -->
-    <path
-        android:fillColor="#F7F2EA"
-        android:pathData="M35,73 H73 V85 C73,89 70,92 66,92 H42 C38,92 35,89 35,85 Z" />
-    <path
-        android:fillColor="#F7F2EA"
-        android:pathData="M31,71 H77 C80,71 82,73 82,75 C82,77 80,79 77,79 H31 C28,79 26,77 26,75 C26,73 28,71 31,71 Z" />
-    <path
-        android:fillColor="#572638"
-        android:pathData="M40,77 H68 V80 H40 Z" />
-</vector>
+<!-- Original transparent AVELOR mark from MISEBASE-DESIGN-REFERENCE.
+     Only tint and safe-zone inset are applied for Android adaptive icon use. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/avelor_mark_tinted"
+    android:inset="21dp" />
