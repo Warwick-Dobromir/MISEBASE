@@ -80,6 +80,24 @@ class ArchiveQuantityConverter(
             return Outcome.success(Quantity(convertedAmount, target))
         }
 
+        // Honor the archive's explicit conversion before borrowing content metadata
+        // from a default-linked SKU. Manual archive issues do not identify a purchase SKU,
+        // so the archive-level ratio is the unambiguous source of truth.
+        if (sourceProductId == null) {
+            val archiveRatio = parseArchiveConversion(archiveUnitConversion, quantity.unit, target)
+            if (archiveRatio != null) {
+                val convertedAmount =
+                    decimal(quantity.amount).divide(decimal(archiveRatio), 12, RoundingMode.HALF_UP)
+                        .stripTrailingZeros().toDouble()
+                if (!convertedAmount.isFinite() || convertedAmount <= 0.0) {
+                    return Outcome.failure(
+                        CulinaryError.Validation(field = "unitConversion", rule = "档案单位换算结果无效"),
+                    )
+                }
+                return Outcome.success(Quantity(convertedAmount, target))
+            }
+        }
+
         // A linked product also defines its package content (for example 1 box = 10 eggs).
         // This is the structured counterpart of the archive's human-readable unit-conversion field.
         val contentCandidates =
@@ -117,19 +135,6 @@ class ArchiveQuantityConverter(
                         field = "unitConversion",
                         rule = "商品包装内容换算结果无效，请检查包装数量和关联换算比",
                     ),
-                )
-            }
-            return Outcome.success(Quantity(convertedAmount, target))
-        }
-
-        // Honor the archive editor's explicit "1 package = N content units" value.
-        // Resolve both units against the unit catalog; never infer an unknown unit.
-        val parsed = parseArchiveConversion(archiveUnitConversion, quantity.unit, target)
-        if (parsed != null) {
-            val convertedAmount = decimal(quantity.amount).divide(decimal(parsed), 12, RoundingMode.HALF_UP).stripTrailingZeros().toDouble()
-            if (!convertedAmount.isFinite() || convertedAmount <= 0.0) {
-                return Outcome.failure(
-                    CulinaryError.Validation(field = "unitConversion", rule = "档案单位换算结果无效"),
                 )
             }
             return Outcome.success(Quantity(convertedAmount, target))
