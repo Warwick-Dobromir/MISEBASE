@@ -1,6 +1,9 @@
 package com.culinary.home
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,10 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -27,12 +33,14 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
+import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.database.entity.PurchaseOrderEntity
 import com.culinary.core.database.entity.PurchaseOrderItemEntity
 import com.culinary.core.database.model.PurchaseOrderStatusDb
@@ -254,7 +262,8 @@ fun PurchaseCreateRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: Purc
     val archiveSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     LaunchedEffect(Unit) { viewModel.loadArchives() }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹ 采购单", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { viewModel.create(title, date, note, onSaved) }) { Text("保存", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
         }
@@ -339,16 +348,23 @@ fun PurchaseListRoute(onBack: () -> Unit, onNew: () -> Unit, onOpen: (String) ->
     LaunchedEffect(Unit) { viewModel.loadOrders() }
     val rows = state.orders.filter { (it.notes?.substringBefore("\\n") ?: "").contains(query, true) || it.code.contains(query, true) }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹ 返回", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onNew) { Text("＋ 新建", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("采购单", style = CulinaryTextStyles.sectionTitle, modifier = Modifier.weight(1f))
-            TextButton(onClick = { search = !search; if (!search) query = "" }) { Text("⌕", style = MaterialTheme.typography.headlineMedium) }
+            PurchaseSearchIsland(
+                expanded = search,
+                query = query,
+                onQueryChange = { query = it },
+                onExpand = { search = true },
+                onCollapse = { search = false; query = "" },
+                modifier = Modifier.widthIn(max = 220.dp),
+            )
         }
         Text("PURCHASE RECORDS", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
-        if (search) PurchaseField("搜索采购单名称或单号", query) { query = it }
         PurchaseRule()
         LazyColumn(Modifier.weight(1f)) {
             items(rows, key = { it.id }) { order ->
@@ -375,7 +391,8 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
     val note = order?.notes?.substringAfter("\\n", "")?.ifBlank { "无" } ?: "无"
     val suppliers = state.detailLines.map { it.supplier }.filter { it.isNotBlank() }.distinct().size
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹ 采购单", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Spacer(Modifier.weight(1f))
             if (order?.status == PurchaseOrderStatusDb.DRAFT) TextButton(onClick = viewModel::markOrdered) { Text("确认下单", color = androidx.compose.ui.graphics.Color(0xFF8A6A2B)) }
         }
@@ -423,6 +440,65 @@ fun PurchaseDetailRoute(id: String, onBack: () -> Unit, viewModel: PurchaseWorkf
             }
         }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun PurchaseSearchIsland(
+    expanded: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onExpand: () -> Unit,
+    onCollapse: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.width(if (expanded) 292.dp else 48.dp)
+            .height(48.dp).animateContentSize(),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize()
+                .padding(horizontal = if (expanded) 8.dp else 0.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = CulinaryIcons.Search,
+                contentDescription = if (expanded) null else "搜索采购单",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = if (expanded) Modifier.width(20.dp) else Modifier.fillMaxSize()
+                    .clickable(onClick = onExpand).padding(14.dp),
+            )
+            if (expanded) {
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { innerTextField ->
+                        androidx.compose.foundation.layout.Box(modifier = Modifier.padding(start = 4.dp)) {
+                            if (query.isEmpty()) Text(
+                                text = "搜索采购单名称或单号",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            innerTextField()
+                        }
+                    },
+                )
+                Icon(
+                    imageVector = CulinaryIcons.Close,
+                    contentDescription = "收起搜索",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(36.dp).clickable(onClick = onCollapse).padding(9.dp),
+                )
+            }
+        }
     }
 }
 
