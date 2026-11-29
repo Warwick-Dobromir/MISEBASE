@@ -263,7 +263,7 @@ fun PurchaseCreateRoute(
         OutlinedTextField(
             value = note,
             onValueChange = { note = it },
-            label = { Text("备注（可选）" },
+            label = { Text("备注（可选）") },
             modifier = Modifier.fillMaxWidth(),
         )
         Text("从库存档案添加商品", style = MaterialTheme.typography.titleMedium)
