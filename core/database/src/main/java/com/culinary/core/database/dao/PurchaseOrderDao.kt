@@ -3,6 +3,7 @@ package com.culinary.core.database.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import com.culinary.core.database.entity.PurchaseOrderEntity
 
 /** 采购单读写。 */
@@ -10,6 +11,15 @@ import com.culinary.core.database.entity.PurchaseOrderEntity
 interface PurchaseOrderDao {
     @Insert
     suspend fun insert(entity: PurchaseOrderEntity)
+
+    @Update
+    suspend fun update(entity: PurchaseOrderEntity)
+
+    @Query("SELECT * FROM purchase_order ORDER BY created_at DESC, id DESC")
+    suspend fun listAll(): List<PurchaseOrderEntity>
+
+    @Query("SELECT * FROM purchase_order WHERE status = :status ORDER BY created_at DESC, id DESC")
+    suspend fun listByStatus(status: String): List<PurchaseOrderEntity>
 
     @Query("SELECT * FROM purchase_order WHERE id = :id")
     suspend fun findById(id: String): PurchaseOrderEntity?
