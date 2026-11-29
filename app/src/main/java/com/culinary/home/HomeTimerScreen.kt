@@ -512,6 +512,7 @@ private fun TimerPresetTile(
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun TimerCookingScene(
     remainingSeconds: Int,
