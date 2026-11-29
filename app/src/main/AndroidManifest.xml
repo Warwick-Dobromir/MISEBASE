@@ -25,6 +25,10 @@
             android:enabled="true"
             android:exported="false" />
         <receiver
+            android:name=".plans.PlanReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".settings.ExpiryReminderBootReceiver"
             android:enabled="true"
             android:exported="true">
