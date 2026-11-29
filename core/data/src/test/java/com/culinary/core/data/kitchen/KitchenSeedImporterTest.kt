@@ -79,6 +79,11 @@ class KitchenSeedImporterTest {
             referenceDao = database.kitchenReferenceDao(),
             productionPlanDao = database.productionPlanDao(),
             workPlanDao = database.workPlanDao(),
+            productDao = database.productDao(),
+            purchaseOrderDao = database.purchaseOrderDao(),
+            purchaseOrderItemDao = database.purchaseOrderItemDao(),
+            supplierDao = database.supplierDao(),
+            unitDao = database.unitDao(),
             clock = clock,
             logger = NoopLogger,
         )
@@ -116,6 +121,8 @@ class KitchenSeedImporterTest {
             assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(290)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(2)
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(3)
+            assertThat(database.purchaseOrderDao().count()).isEqualTo(10)
+            assertThat(database.purchaseOrderItemDao().count()).isAtLeast(20)
         }
 
     @Test
@@ -131,6 +138,8 @@ class KitchenSeedImporterTest {
             assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(0)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(0)
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(0)
+            assertThat(database.purchaseOrderDao().count()).isEqualTo(0)
+            assertThat(database.purchaseOrderItemDao().count()).isEqualTo(0)
 
             val afterClear = importer.ensureImported()
             assertThat((afterClear as Outcome.Success).value.imported).isFalse()
@@ -142,6 +151,8 @@ class KitchenSeedImporterTest {
             assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(290)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(2)
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(3)
+            assertThat(database.purchaseOrderDao().count()).isEqualTo(10)
+            assertThat(database.purchaseOrderItemDao().count()).isAtLeast(20)
         }
 
     private object NoopLogger : AppLogger {
