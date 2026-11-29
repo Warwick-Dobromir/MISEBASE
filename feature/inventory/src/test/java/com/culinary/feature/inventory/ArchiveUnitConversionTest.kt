@@ -37,8 +37,6 @@ class ArchiveUnitConversionTest {
             }
         assertThat(converted.amount).isWithin(1e-9).of(3.0)
     }
-}
-
 
     @Test
     fun `successive gram issues preserve the remaining package fraction`() = runBlocking {
