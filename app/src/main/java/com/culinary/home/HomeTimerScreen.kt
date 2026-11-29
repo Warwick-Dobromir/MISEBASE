@@ -519,15 +519,15 @@ private fun TimerCookingScene(
     isRunning: Boolean,
     onReturn: () -> Unit,
 ) {
-    val lidMotion = remember { androidx.compose.animation.core.Animatable(0f) }
+    val cookMotion = remember { androidx.compose.animation.core.Animatable(0f) }
     val finished = remainingSeconds == 0
     LaunchedEffect(isRunning, finished) {
         when {
-            finished -> lidMotion.animateTo(0f, animationSpec = tween(260))
+            finished -> cookMotion.animateTo(0f, animationSpec = tween(240))
             isRunning -> {
                 while (true) {
-                    lidMotion.animateTo(1f, animationSpec = tween(820))
-                    lidMotion.animateTo(0f, animationSpec = tween(820))
+                    cookMotion.animateTo(1f, animationSpec = tween(720))
+                    cookMotion.animateTo(0f, animationSpec = tween(720))
                 }
             }
         }
@@ -543,112 +543,113 @@ private fun TimerCookingScene(
                             .clip(androidx.compose.ui.graphics.RectangleShape)
                             .clickable(onClick = onReturn)
                             .semantics {
-                                contentDescription = "计时已完成，点击锅具返回"
+                                contentDescription = "计时已完成，点击炒锅返回"
                                 role = Role.Button
                             }
                     } else {
                         Modifier
                     },
-            ),
+                ),
         ) {
             val w = size.width
             val h = size.height
-            val centerX = w * 0.5f
-            val motion = lidMotion.value
-            val lift = motion * 5.dp.toPx()
+            val motion = cookMotion.value
+            val lift = kotlin.math.sin(motion * Math.PI).toFloat() * 17.dp.toPx()
+            val tilt = (motion - 0.5f) * 7f
             val ink = palette.onSurface
             val wine = palette.secondary
             val metal = palette.outlineVariant
             val muted = palette.onSurfaceVariant
-            val steamAlpha = if (isRunning) 0.22f + motion * 0.24f else 0f
+            val vegetableGreen = androidx.compose.ui.graphics.Color(0xFF6E8B58)
+            val tomato = androidx.compose.ui.graphics.Color(0xFFB95749)
+            val pepper = androidx.compose.ui.graphics.Color(0xFFD5A34D)
 
+            // 炒锅长柄：酒红色作为品牌识别点，握柄端以金属环收边
+            drawRoundRect(
+                color = wine,
+                topLeft = Offset(w * 0.65f, h * 0.47f),
+                size = androidx.compose.ui.geometry.Size(w * 0.33f, h * 0.075f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+            )
+            drawRoundRect(
+                color = metal,
+                topLeft = Offset(w * 0.64f, h * 0.475f),
+                size = androidx.compose.ui.geometry.Size(w * 0.045f, h * 0.065f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
+            )
+
+            // 锅底热度：只在运行时出现，低对比暖色，不做大面积火焰
             if (isRunning) {
                 for (index in 0..2) {
-                    val x = centerX + (index - 1) * 25.dp.toPx()
-                    val path = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(x, h * 0.35f)
-                        cubicTo(
-                            x - 8.dp.toPx(), h * 0.29f,
-                            x + 9.dp.toPx(), h * 0.24f,
-                            x, h * 0.17f,
-                        )
+                    val flameX = w * (0.28f + index * 0.16f)
+                    val flameHeight = (5f + kotlin.math.sin(motion * Math.PI + index).toFloat() * 2f).dp.toPx()
+                    val flame = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(flameX - 5.dp.toPx(), h * 0.73f)
+                        quadraticTo(flameX, h * 0.73f - flameHeight, flameX + 5.dp.toPx(), h * 0.73f)
+                        close()
                     }
-                    drawPath(
-                        path = path,
-                        color = muted.copy(alpha = steamAlpha),
-                        style = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round),
+                    drawPath(flame, pepper.copy(alpha = 0.42f))
+                }
+            }
+
+            // 炒锅主体与锅沿
+            drawRoundRect(
+                color = ink,
+                topLeft = Offset(w * 0.12f, h * 0.39f),
+                size = androidx.compose.ui.geometry.Size(w * 0.61f, h * 0.37f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
+            )
+            drawRoundRect(
+                color = metal,
+                topLeft = Offset(w * 0.105f, h * 0.375f),
+                size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.075f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(15.dp.toPx()),
+            )
+            drawOval(
+                color = palette.surfaceVariant,
+                topLeft = Offset(w * 0.14f, h * 0.385f),
+                size = androidx.compose.ui.geometry.Size(w * 0.57f, h * 0.055f),
+            )
+
+            // 食材随翻锅动作跃起，暂停时停留在当前帧
+            val ingredientBaseY = h * 0.39f - lift
+            val ingredientPositions = listOf(
+                Triple(w * 0.34f, ingredientBaseY, vegetableGreen),
+                Triple(w * 0.47f, ingredientBaseY - lift * 0.68f, tomato),
+                Triple(w * 0.57f, ingredientBaseY - lift * 0.42f, pepper),
+                Triple(w * 0.25f, ingredientBaseY - lift * 0.52f, pepper),
+            )
+            ingredientPositions.forEachIndexed { index, item ->
+                val radius = (7 + index % 2 * 2).dp.toPx()
+                drawCircle(
+                    color = item.third,
+                    radius = radius,
+                    center = Offset(item.first, item.second),
+                )
+                if (isRunning && motion > 0.12f) {
+                    drawCircle(
+                        color = item.third.copy(alpha = 0.16f),
+                        radius = radius * 1.45f,
+                        center = Offset(item.first, item.second + 5.dp.toPx()),
                     )
                 }
             }
 
-            // 两侧锅耳
-            drawRoundRect(
-                color = metal,
-                topLeft = Offset(w * 0.09f, h * 0.49f),
-                size = androidx.compose.ui.geometry.Size(w * 0.19f, h * 0.12f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
-            )
-            drawRoundRect(
-                color = metal,
-                topLeft = Offset(w * 0.72f, h * 0.49f),
-                size = androidx.compose.ui.geometry.Size(w * 0.19f, h * 0.12f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
-            )
-            // 深色锅身与底部金属收边
-            drawRoundRect(
-                color = ink,
-                topLeft = Offset(w * 0.19f, h * 0.42f),
-                size = androidx.compose.ui.geometry.Size(w * 0.62f, h * 0.40f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()),
-            )
-            drawRoundRect(
-                color = wine.copy(alpha = 0.88f),
-                topLeft = Offset(w * 0.25f, h * 0.76f),
-                size = androidx.compose.ui.geometry.Size(w * 0.50f, h * 0.035f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
-            )
-            // 锅口与汤面
-            drawRoundRect(
-                color = metal,
-                topLeft = Offset(w * 0.18f, h * 0.39f),
-                size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.075f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
-            )
-            drawOval(
-                color = palette.surfaceVariant,
-                topLeft = Offset(w * 0.22f, h * 0.405f),
-                size = androidx.compose.ui.geometry.Size(w * 0.56f, h * 0.045f),
-            )
-            // 木勺：斜插在锅中，勺柄越过锅沿
+            // 一支短木铲贴近锅面，翻炒时轻微摆动
+            val spatulaStart = Offset(w * 0.53f, h * 0.18f)
+            val spatulaEnd = Offset(w * 0.43f + tilt.dp.toPx(), h * 0.48f)
             drawLine(
-                color = wine,
-                start = Offset(w * 0.62f, h * 0.12f),
-                end = Offset(w * 0.49f, h * 0.57f),
+                color = androidx.compose.ui.graphics.Color(0xFFB58A61),
+                start = spatulaStart,
+                end = spatulaEnd,
                 strokeWidth = 5.dp.toPx(),
                 cap = StrokeCap.Round,
             )
-            drawOval(
-                color = wine,
-                topLeft = Offset(w * 0.455f, h * 0.52f),
-                size = androidx.compose.ui.geometry.Size(15.dp.toPx(), 23.dp.toPx()),
-            )
-            // 锅盖随沸腾轻微起伏
             drawRoundRect(
-                color = wine,
-                topLeft = Offset(w * 0.16f, h * 0.34f - lift),
-                size = androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.065f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
-            )
-            drawRoundRect(
-                color = metal,
-                topLeft = Offset(w * 0.44f, h * 0.295f - lift),
-                size = androidx.compose.ui.geometry.Size(w * 0.12f, h * 0.045f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
-            )
-            drawCircle(
-                color = ink,
-                radius = 5.dp.toPx(),
-                center = Offset(centerX, h * 0.285f - lift),
+                color = androidx.compose.ui.graphics.Color(0xFFB58A61),
+                topLeft = Offset(spatulaStart.x - 7.dp.toPx(), spatulaStart.y - 3.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(14.dp.toPx(), 18.dp.toPx()),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
             )
         }
         Spacer(modifier = Modifier.height(CulinarySpacing.xs))
