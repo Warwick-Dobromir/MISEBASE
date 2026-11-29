@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -472,6 +473,10 @@ private fun PurchaseTopBar(
             )
         },
         actions = { action() },
+        // Purchase routes render inside Scaffold content rather than Scaffold.topBar.
+        // Scaffold has already applied the system-bar inset to this content; do not
+        // apply the TopAppBar status-bar inset a second time.
+        windowInsets = WindowInsets(0, 0, 0, 0),
         colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
         ),
