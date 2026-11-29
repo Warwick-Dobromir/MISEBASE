@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">AVELOR</string>
     <string name="framework_placeholder">MISEBASE framework</string>
-    <string name="home_subtitle">专业个人烹饪档案与研发管理</string>
+    <string name="home_subtitle">专业厨房运营管理平台</string>
     <string name="placeholder_body">该模块将在后续阶段实现</string>
     <string name="placeholder_stage_note">本阶段不实现该业务</string>
     <string name="placeholder_feature_body">档案库正在接入中</string>
