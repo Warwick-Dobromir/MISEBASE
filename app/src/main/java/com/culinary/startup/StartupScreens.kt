@@ -46,13 +46,12 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun StartupLoadingScreen(
+    greeting: String,
     onAnimationFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wordmarkReveal = remember { Animatable(0f) }
     val firstMessageReveal = remember { Animatable(0f) }
-    val firstMessageAlpha = remember { Animatable(1f) }
-    val secondMessageReveal = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
         coroutineScope {
@@ -70,23 +69,8 @@ fun StartupLoadingScreen(
                 )
             }
         }
-        delay(900)
-        coroutineScope {
-            // 两句中文交叉淡变，避免先清空再出现造成断档。
-            launch {
-                firstMessageAlpha.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 420),
-                )
-            }
-            launch {
-                secondMessageReveal.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
-                )
-            }
-        }
-        delay(1_050)
+        // 保留原版完整开屏时长；原第二句的切换时段改为第一句静态停留。
+        delay(900 + 720 + 1_050)
         onAnimationFinished()
     }
 
@@ -123,22 +107,10 @@ fun StartupLoadingScreen(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = stringResource(R.string.startup_greeting_first),
+                text = greeting,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .topDownReveal(firstMessageReveal.value)
-                    .graphicsLayer { alpha = firstMessageAlpha.value },
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp,
-                letterSpacing = 0.3.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
-            Text(
-                text = stringResource(R.string.startup_greeting_second),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .topDownReveal(secondMessageReveal.value),
+                    .topDownReveal(firstMessageReveal.value),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 16.sp,
                 letterSpacing = 0.3.sp,

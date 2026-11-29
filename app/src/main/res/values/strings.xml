@@ -14,7 +14,11 @@
     <string name="debug_title">调试信息</string>
     <string name="startup_loading">正在检查数据库…</string>
     <string name="startup_greeting_first">今天的厨房，准备好了吗？</string>
-    <string name="startup_greeting_second">一切就位，开始今天的工作。</string>
+    <string name="permission_intro_eyebrow" translatable="false">FIRST-RUN PERMISSIONS</string>
+    <string name="permission_intro_title">让 AVELOR 了解今天的安排</string>
+    <string name="permission_intro_body">日历权限用于识别工作日、休息日和节假日，并选择合适的启动问候。应用只读取当前日期所需的全天事件标题和日历名称，不读取描述或地点，也不会上传日历内容。通知权限用于计划与库存提醒。拒绝授权后仍可正常使用，问候将按星期规则选择。</string>
+    <string name="permission_intro_continue">继续并授权</string>
+    <string name="permission_intro_later">暂不授权，继续使用</string>
     <string name="startup_incompatible_title">数据库版本不兼容</string>
     <string name="startup_incompatible_body">数据库版本为 %1$d，当前应用支持 %2$d。请使用匹配版本的应用打开，不要降级或清空数据。</string>
     <string name="startup_recovery_title">需要恢复</string>

@@ -1,31 +1,48 @@
 package com.culinary
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.core.data.startup.StartupState
 import com.culinary.navigation.CulinaryNavHost
 import com.culinary.startup.IncompatibleScreen
 import com.culinary.startup.RecoveryScreen
+import com.culinary.startup.StartupGreetingProvider
 import com.culinary.startup.StartupLoadingScreen
 import com.culinary.startup.StartupViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * 应用外壳：品牌启动动画与数据检查并行；两者均完成后才进入主界面。
- *
- * 数据检查较快时，品牌动画仍完整播放；检查较慢时，动画结束后保持最终品牌画面等待。
+ * 应用外壳：品牌动画、情境问候与数据检查并行；数据就绪且动画完成后进入主界面。
+ * 日历读取在 IO 线程执行，不阻塞动画或数据库启动。
  */
 @Composable
 fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val appContext = LocalContext.current.applicationContext
+    val fallbackGreeting = stringResource(com.culinary.R.string.startup_greeting_first)
+    var greeting by remember(appContext) { mutableStateOf(fallbackGreeting) }
     var brandSequenceFinished by remember { mutableStateOf(false) }
 
+    LaunchedEffect(appContext) {
+        greeting = withContext(Dispatchers.IO) {
+            StartupGreetingProvider.choose(appContext)
+        }
+    }
+
     if (state == null || !brandSequenceFinished) {
-        StartupLoadingScreen(onAnimationFinished = { brandSequenceFinished = true })
+        StartupLoadingScreen(
+            greeting = greeting,
+            onAnimationFinished = { brandSequenceFinished = true },
+        )
     } else {
         when (val current = state) {
             StartupState.Ready -> CulinaryNavHost()
