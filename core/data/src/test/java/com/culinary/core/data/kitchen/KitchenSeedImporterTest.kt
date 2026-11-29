@@ -15,6 +15,7 @@ import com.culinary.core.data.repository.UnitRepositoryImpl
 import com.culinary.core.data.transaction.RoomTransactionRunner
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.CulinaryDatabaseCallback
+import com.culinary.core.database.entity.ProductionPlanItemEntity
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -123,6 +124,34 @@ class KitchenSeedImporterTest {
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(3)
             assertThat(database.purchaseOrderDao().count()).isEqualTo(10)
             assertThat(database.purchaseOrderItemDao().count()).isAtLeast(20)
+        }
+
+    @Test
+    fun `reimport removes seeded plans before recipes they reference`() =
+        runBlocking {
+            importer.ensureImported()
+            val plan = database.productionPlanDao().findAll().first { it.seedVersion == "kitchen-plan-v1" }
+            val recipe = database.recipeDao().listActive().first()
+            val version = database.recipeVersionDao().findCurrent(recipe.id)!!
+            database.productionPlanItemDao().insert(
+                ProductionPlanItemEntity(
+                    id = "seed-reimport-plan-item",
+                    planId = plan.id,
+                    recipeId = recipe.id,
+                    recipeVersionId = version.id,
+                    quantity = version.yieldQty,
+                    unitId = version.yieldUnitId,
+                    createdAt = NOW,
+                    updatedAt = NOW,
+                ),
+            )
+
+            val result = importer.reimport()
+
+            assertThat(result).isInstanceOf(Outcome.Success::class.java)
+            assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(2)
+            assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(3)
+            assertThat(database.productionPlanItemDao().count()).isEqualTo(0)
         }
 
     @Test
