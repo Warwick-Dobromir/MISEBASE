@@ -39,7 +39,7 @@ sealed interface SeedActionState {
         val imported: Boolean,
     ) : SeedActionState
 
-    data object Failed : SeedActionState
+    data class Failed(val code: String) : SeedActionState
 }
 
 sealed interface BackupState {
