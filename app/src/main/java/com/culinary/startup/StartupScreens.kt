@@ -1,53 +1,164 @@
 package com.culinary.startup
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import com.culinary.R
 import com.culinary.core.data.startup.RecoveryReason
 import com.culinary.core.designsystem.component.CulinaryButton
 import com.culinary.core.designsystem.component.CulinaryRule
-import com.culinary.core.designsystem.component.Eyebrow
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
+import kotlinx.coroutines.delay
 
-/** 启动加载页：极简居中，不用全屏插画。 */
+/**
+ * AVELOR 品牌启动序列。
+ *
+ * 字标通过中心向两侧的裁切揭示，字形本身不移动、不拆分，也不绘制扫描线。
+ * 中文问候语由上至下显现。此动画与 StartupViewModel 的数据检查并行执行；
+ * 调用方只有在动画完成且数据状态就绪后才进入主界面。
+ */
 @Composable
-fun StartupLoadingScreen(modifier: Modifier = Modifier) {
+fun StartupLoadingScreen(
+    onAnimationFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val wordmarkReveal = remember { Animatable(0f) }
+    val firstMessageReveal = remember { Animatable(0f) }
+    val firstMessageAlpha = remember { Animatable(1f) }
+    val secondMessageReveal = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        wordmarkReveal.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1_450, easing = FastOutSlowInEasing),
+        )
+        delay(350)
+        firstMessageReveal.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+        )
+        delay(900)
+        firstMessageAlpha.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = 260),
+        )
+        secondMessageReveal.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
+        )
+        delay(1_050)
+        onAnimationFinished()
+    }
+
     Column(
-        modifier = modifier.fillMaxSize().padding(CulinarySpacing.lg),
+        modifier = modifier.fillMaxSize().padding(horizontal = CulinarySpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Eyebrow(text = stringResource(R.string.app_name))
-        Spacer(modifier = Modifier.height(CulinarySpacing.xl))
-        CircularProgressIndicator(
-            modifier = Modifier.size(24.dp),
-            strokeWidth = 1.5.dp,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        Spacer(modifier = Modifier.height(CulinarySpacing.md))
         Text(
-            text = stringResource(R.string.startup_loading),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = stringResource(R.string.app_name),
+            modifier = Modifier
+                .centerOutReveal(wordmarkReveal.value)
+                .graphicsLayer { alpha = wordmarkReveal.value },
+            color = MaterialTheme.colorScheme.secondary,
+            fontFamily = FontFamily.Serif,
+            fontWeight = FontWeight.Normal,
+            fontSize = 39.sp,
+            letterSpacing = 5.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
         )
+        Spacer(modifier = Modifier.height(11.dp))
+        Text(
+            text = "CULINARY OPERATIONS PLATFORM",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 9.sp,
+            letterSpacing = 2.1.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.height(42.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth().height(34.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.startup_greeting_first),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .topDownReveal(firstMessageReveal.value)
+                    .graphicsLayer { alpha = firstMessageAlpha.value },
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                letterSpacing = 0.3.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+            Text(
+                text = stringResource(R.string.startup_greeting_second),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .topDownReveal(secondMessageReveal.value),
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                letterSpacing = 0.3.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
     }
 }
+
+private fun Modifier.centerOutReveal(progress: Float): Modifier =
+    drawWithContent {
+        val halfVisibleWidth = size.width * progress.coerceIn(0f, 1f) / 2f
+        val center = size.width / 2f
+        clipRect(
+            left = center - halfVisibleWidth,
+            top = 0f,
+            right = center + halfVisibleWidth,
+            bottom = size.height,
+        ) {
+            this@drawWithContent.drawContent()
+        }
+    }
+
+private fun Modifier.topDownReveal(progress: Float): Modifier =
+    drawWithContent {
+        clipRect(
+            left = 0f,
+            top = 0f,
+            right = size.width,
+            bottom = size.height * progress.coerceIn(0f, 1f),
+        ) {
+            this@drawWithContent.drawContent()
+        }
+    }
 
 /** 数据库版本高于 App：只提示升级，不降级、不重建。 */
 @Composable
