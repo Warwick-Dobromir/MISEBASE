@@ -216,8 +216,8 @@ fun HomeTimerRoute(
         showPresetEditor = false
         editingPreset = null
         scope.launch {
-            val lastColumn = (presets.size - 1).coerceAtLeast(0) / 2
-            presetListState.animateScrollToItem(lastColumn)
+            val lastPage = (presets.size - 1).coerceAtLeast(0) / PRESET_PAGE_SIZE
+            presetListState.animateScrollToItem(lastPage)
         }
     }
 
@@ -431,32 +431,45 @@ private fun PresetTimeSection(
         }
         val slotCount = timerPresetSlotCount(presets.size)
         val slots: List<TimerPreset?> = List(slotCount) { index -> presets.getOrNull(index) }
-        val columns = slots.chunked(2)
+        val pages = slots.chunked(PRESET_PAGE_SIZE)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(164.dp)
                 .padding(horizontal = CulinarySpacing.pageHorizontal),
         ) {
-            val columnWidth = (maxWidth - 24.dp) / 3
+            val tileWidth = (maxWidth - 24.dp) / 3
             LazyRow(
                 state = listState,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(columns) { column ->
+                items(pages) { page ->
                     Column(
-                        modifier = Modifier.width(columnWidth),
+                        modifier = Modifier.width(maxWidth),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        column.forEach { preset ->
-                            TimerPresetTile(
-                                preset = preset,
-                                modifier = Modifier.fillMaxWidth(),
-                                onAdd = onAdd,
-                                onSelect = { preset?.let(onSelect) },
-                                onEdit = { preset?.let(onEdit) },
-                            )
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            page.take(3).forEach { preset ->
+                                TimerPresetTile(
+                                    preset = preset,
+                                    modifier = Modifier.width(tileWidth),
+                                    onAdd = onAdd,
+                                    onSelect = { preset?.let(onSelect) },
+                                    onEdit = { preset?.let(onEdit) },
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            page.drop(3).take(3).forEach { preset ->
+                                TimerPresetTile(
+                                    preset = preset,
+                                    modifier = Modifier.width(tileWidth),
+                                    onAdd = onAdd,
+                                    onSelect = { preset?.let(onSelect) },
+                                    onEdit = { preset?.let(onEdit) },
+                                )
+                            }
                         }
                     }
                 }
@@ -892,30 +905,43 @@ private fun TimerWheelColumn(
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val middleIndex = 50_000 + value
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = middleIndex)
+    val initialIndex = 50_000 + value.coerceIn(0, rangeSize - 1)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val flingBehavior = rememberSnapFlingBehavior(
         lazyListState = listState,
         snapPosition = SnapPosition.Center,
     )
-
-    LaunchedEffect(value, rangeSize) {
-        val currentIndex = listState.firstVisibleItemIndex
-        val currentValue = currentIndex % rangeSize
-        if (currentValue != value) {
-            var targetIndex = currentIndex - currentValue + value
-            if (targetIndex - currentIndex > rangeSize / 2) targetIndex -= rangeSize
-            if (currentIndex - targetIndex > rangeSize / 2) targetIndex += rangeSize
-            listState.animateScrollToItem(targetIndex.coerceAtLeast(0))
+    val centeredIndex by remember(listState) {
+        androidx.compose.runtime.derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+            layoutInfo.visibleItemsInfo.minByOrNull { item ->
+                kotlin.math.abs((item.offset + item.size / 2) - viewportCenter)
+            }?.index
         }
     }
 
+    // 外部选择预设时滚轮平滑同步；用户手势滚动期间不抢夺控制权。
+    LaunchedEffect(value, rangeSize) {
+        if (!listState.isScrollInProgress) {
+            val currentIndex = centeredIndex ?: listState.firstVisibleItemIndex
+            val currentValue = currentIndex % rangeSize
+            if (currentValue != value) {
+                var targetIndex = currentIndex - currentValue + value
+                if (targetIndex - currentIndex > rangeSize / 2) targetIndex -= rangeSize
+                if (currentIndex - targetIndex > rangeSize / 2) targetIndex += rangeSize
+                listState.animateScrollToItem(targetIndex.coerceIn(0, 99_999))
+            }
+        }
+    }
+
+    // 只在滚动结束后读取真正位于视口中心的条目，避免滚动中反复写状态造成掉帧。
     LaunchedEffect(listState, rangeSize) {
-        snapshotFlow { listState.isScrollInProgress to listState.firstVisibleItemIndex }
-            .filter { (isScrolling, _) -> !isScrolling }
-            .map { (_, index) -> index }
+        snapshotFlow { listState.isScrollInProgress to centeredIndex }
+            .filter { (isScrolling, index) -> !isScrolling && index != null }
+            .map { (_, index) -> index!! % rangeSize }
             .distinctUntilChanged()
-            .collect { index -> onValueChange(index % rangeSize) }
+            .collect(onValueChange)
     }
 
     Column(
@@ -939,8 +965,7 @@ private fun TimerWheelColumn(
         ) {
             items(100_000) { index ->
                 val number = index % rangeSize
-                val distance = kotlin.math.abs(index - listState.firstVisibleItemIndex)
-                val isSelected = distance == 0
+                val isSelected = index == centeredIndex
                 Text(
                     text = "%02d".format(Locale.ROOT, number),
                     style = if (isSelected) {
