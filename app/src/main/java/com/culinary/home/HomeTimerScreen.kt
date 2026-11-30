@@ -178,11 +178,22 @@ fun HomeTimerRoute(
     var editingPreset by remember { mutableStateOf<TimerPreset?>(null) }
     var showPresetEditor by remember { mutableStateOf(false) }
 
-    var selectedSeconds by remember { mutableStateOf(INITIAL_TIMER_SECONDS) }
-    var remainingSeconds by remember { mutableStateOf(INITIAL_TIMER_SECONDS) }
-    var hasStarted by remember { mutableStateOf(false) }
-    var isRunning by remember { mutableStateOf(false) }
-    var endAtElapsedRealtime by remember { mutableStateOf(0L) }
+    val timerRuntime = remember(context) {
+        context.getSharedPreferences(TimerOverlayService.PREFS, Context.MODE_PRIVATE)
+    }
+    val restoredRunning = remember(context) { timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false) }
+    val restoredRemaining = remember(context) {
+        val endAt = timerRuntime.getLong(TimerOverlayService.KEY_END_AT, 0L)
+        if (restoredRunning) ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt().coerceAtLeast(0)
+        else timerRuntime.getInt(TimerOverlayService.KEY_REMAINING, 0)
+    }
+    var selectedSeconds by remember { mutableStateOf(timerRuntime.getInt(TimerOverlayService.KEY_DURATION, INITIAL_TIMER_SECONDS)) }
+    var remainingSeconds by remember { mutableStateOf(restoredRemaining) }
+    var hasStarted by remember { mutableStateOf(restoredRunning || restoredRemaining > 0) }
+    var isRunning by remember { mutableStateOf(restoredRunning && restoredRemaining > 0) }
+    var endAtElapsedRealtime by remember {
+        mutableStateOf(if (restoredRunning && restoredRemaining > 0) SystemClock.elapsedRealtime() + restoredRemaining * 1000L else 0L)
+    }
 
     LaunchedEffect(presets) { TimerPresetStore.save(context, presets) }
     LaunchedEffect(isRunning, endAtElapsedRealtime) {
@@ -280,10 +291,12 @@ fun HomeTimerRoute(
                                                     .coerceAtLeast(0L)
                                                 remainingSeconds = ((millis + 999L) / 1000L).toInt()
                                                 isRunning = false
+                                                TimerOverlayService.pause(context)
                                             } else {
                                                 endAtElapsedRealtime = SystemClock.elapsedRealtime() +
                                                     remainingSeconds * 1000L
                                                 isRunning = true
+                                                TimerOverlayService.resume(context)
                                             }
                                         },
                                         emphasized = true,
@@ -292,6 +305,7 @@ fun HomeTimerRoute(
                                         text = stringResource(R.string.home_timer_reset),
                                         onClick = {
                                             isRunning = false
+                                            TimerOverlayService.stop(context)
                                             hasStarted = false
                                             remainingSeconds = selectedSeconds
                                             endAtElapsedRealtime = 0L
@@ -357,6 +371,7 @@ fun HomeTimerRoute(
                                             selectedSeconds * 1000L
                                         hasStarted = true
                                         isRunning = true
+                                        TimerOverlayService.start(context, selectedSeconds, "烹饪计时")
                                     }
                                 },
                                 emphasized = true,
