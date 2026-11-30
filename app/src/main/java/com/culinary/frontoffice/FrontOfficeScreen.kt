@@ -55,29 +55,33 @@ internal fun FrontOfficeHomeRoute(
     onSwitchToKitchen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dateLabel = LocalDate.now().format(
-        DateTimeFormatter.ofPattern("M月d日 · EEEE", Locale.CHINA),
-    )
-    val servicePeriod = when (LocalTime.now().hour) {
-        in 10..15 -> "午餐营业时段"
-        in 16..22 -> "晚餐营业时段"
-        else -> "营业准备时段"
-    }
+    val dateLabel =
+        LocalDate.now().format(
+            DateTimeFormatter.ofPattern("M月d日 · EEEE", Locale.CHINA),
+        )
+    val servicePeriod =
+        when (LocalTime.now().hour) {
+            in 10..15 -> "午餐营业时段"
+            in 16..22 -> "晚餐营业时段"
+            else -> "营业准备时段"
+        }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = CulinarySpacing.pageHorizontal,
-                    end = CulinarySpacing.xs,
-                    top = CulinarySpacing.sm,
-                    bottom = CulinarySpacing.sm,
-                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = CulinarySpacing.pageHorizontal,
+                        end = CulinarySpacing.xs,
+                        top = CulinarySpacing.sm,
+                        bottom = CulinarySpacing.sm,
+                    ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
@@ -113,11 +117,12 @@ internal fun FrontOfficeHomeRoute(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = CulinarySpacing.pageHorizontal),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = CulinarySpacing.pageHorizontal),
         ) {
             FrontOfficeSection(
                 title = "营业状态",
@@ -180,10 +185,11 @@ internal fun FrontOfficeModuleRoute(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = CulinarySpacing.pageHorizontal),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = CulinarySpacing.pageHorizontal),
     ) {
         Text(
             text = title,
@@ -218,9 +224,10 @@ private fun FrontOfficeSection(
     content: @Composable () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = CulinarySpacing.lg),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = CulinarySpacing.lg),
         verticalArrangement = Arrangement.spacedBy(CulinarySpacing.xs),
     ) {
         Row(

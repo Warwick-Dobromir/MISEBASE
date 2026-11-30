@@ -50,45 +50,48 @@ fun CulinaryBottomBar(
     frontOfficeWorkspace: Boolean,
     onSelect: (String) -> Unit,
 ) {
-    val entries = if (frontOfficeWorkspace) {
-        FrontOfficeDestination.entries.map { destination ->
-            BottomBarEntry(
-                route = destination.route,
-                label = destination.label,
-                icon = destination.icon,
-                selected = currentRoute == destination.route,
+    val entries =
+        if (frontOfficeWorkspace) {
+            FrontOfficeDestination.entries.map { destination ->
+                BottomBarEntry(
+                    route = destination.route,
+                    label = destination.label,
+                    icon = destination.icon,
+                    selected = currentRoute == destination.route,
+                )
+            } + BottomBarEntry(
+                route = SETTINGS_ROUTE,
+                label = "我的",
+                icon = CulinaryIcons.Profile,
+                selected = currentRoute == SETTINGS_ROUTE,
             )
-        } + BottomBarEntry(
-            route = SETTINGS_ROUTE,
-            label = "我的",
-            icon = CulinaryIcons.Profile,
-            selected = currentRoute == SETTINGS_ROUTE,
-        )
-    } else {
-        CulinaryDestination.entries.map { destination ->
-            BottomBarEntry(
-                route = destination.route,
-                label = stringResource(destination.labelRes),
-                icon = destination.icon,
-                selected = destination.matches(currentRoute),
-            )
+        } else {
+            CulinaryDestination.entries.map { destination ->
+                BottomBarEntry(
+                    route = destination.route,
+                    label = stringResource(destination.labelRes),
+                    icon = destination.icon,
+                    selected = destination.matches(currentRoute),
+                )
+            }
         }
-    }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .navigationBarsPadding(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .navigationBarsPadding(),
     ) {
         HorizontalDivider(
             thickness = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant,
         )
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(BarHeight),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(BarHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             entries.forEach { entry ->
@@ -108,20 +111,21 @@ private fun BottomBarItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val contentColor = if (entry.selected) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val contentColor =
+        if (entry.selected) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .selectable(
-                selected = entry.selected,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .padding(top = 4.dp),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .selectable(
+                    selected = entry.selected,
+                    role = Role.Tab,
+                    onClick = onClick,
+                ).padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -138,17 +142,18 @@ private fun BottomBarItem(
             modifier = Modifier.padding(top = 4.dp),
         )
         Box(
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .width(16.dp)
-                .height(2.dp)
-                .background(
-                    if (entry.selected) {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        Color.Transparent
-                    },
-                ),
+            modifier =
+                Modifier
+                    .padding(top = 4.dp)
+                    .width(16.dp)
+                    .height(2.dp)
+                    .background(
+                        if (entry.selected) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            Color.Transparent
+                        },
+                    ),
         )
     }
 }
