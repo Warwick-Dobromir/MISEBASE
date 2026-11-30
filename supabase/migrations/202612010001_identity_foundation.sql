@@ -38,7 +38,7 @@ create table if not exists public.identity_memberships (
   store_id uuid references public.identity_stores(id) on delete cascade,
   status text not null default 'ACTIVE' check (status in ('INVITED','ACTIVE','SUSPENDED','LEFT')),
   joined_at timestamptz,
-  updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 create unique index if not exists identity_membership_scope_unique
   on public.identity_memberships(account_id, organization_id, coalesce(store_id, '00000000-0000-0000-0000-000000000000'::uuid));
