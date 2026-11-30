@@ -19,6 +19,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.core.data.startup.StartupState
 import com.culinary.navigation.CulinaryNavHost
+import com.culinary.identity.IdentityGate
 import com.culinary.startup.CenterRevealShape
 import com.culinary.startup.IncompatibleScreen
 import com.culinary.startup.RecoveryScreen
@@ -86,7 +87,7 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                             .fillMaxSize()
                             .clip(CenterRevealShape(revealProgress.value)),
                     ) {
-                        CulinaryNavHost()
+                        IdentityGate { CulinaryNavHost() }
                     }
                 }
             }
