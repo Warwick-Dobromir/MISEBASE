@@ -35,13 +35,14 @@ import kotlinx.coroutines.withContext
 fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val appContext = LocalContext.current.applicationContext
-    var greeting by remember(appContext) { mutableStateOf<String?>(null) }
+    var greeting by remember(appContext) { mutableStateOf(DEFAULT_STARTUP_GREETING) }
     var brandSequenceFinished by remember { mutableStateOf(false) }
     val revealProgress = remember { Animatable(0f) }
 
     LaunchedEffect(appContext) {
         greeting = withContext(Dispatchers.IO) {
-            StartupGreetingProvider.choose(appContext)
+            runCatching { StartupGreetingProvider.choose(appContext) }
+                .getOrDefault(DEFAULT_STARTUP_GREETING)
         }
     }
 
@@ -56,13 +57,14 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
 
     val revealFinished = revealProgress.value >= 1f
     val showBrandScreen =
-        greeting != null &&
-            (state == null || !brandSequenceFinished || (state == StartupState.Ready && !revealFinished))
+        state == null ||
+            !brandSequenceFinished ||
+            (state == StartupState.Ready && !revealFinished)
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (showBrandScreen) {
             StartupLoadingScreen(
-                greeting = greeting.orEmpty(),
+                greeting = greeting,
                 onAnimationFinished = { brandSequenceFinished = true },
             )
         }
@@ -99,3 +101,5 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
         }
     }
 }
+
+private const val DEFAULT_STARTUP_GREETING = "今天的厨房，准备好了吗？"
