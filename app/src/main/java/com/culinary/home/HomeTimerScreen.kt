@@ -959,7 +959,8 @@ private fun TimerWheelColumn(
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val initialIndex = 50_000 + value.coerceIn(0, rangeSize - 1)
+    // 60,000 is divisible by both 60 and 100, so each wheel starts on the requested value.
+    val initialIndex = 60_000 + value.coerceIn(0, rangeSize - 1)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val flingBehavior = rememberSnapFlingBehavior(
         lazyListState = listState,
