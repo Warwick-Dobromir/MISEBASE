@@ -460,7 +460,7 @@ private fun PlanRow(
                     textDecoration = if (plan.completed) TextDecoration.LineThrough else TextDecoration.None,
                 )
                 if (plan.hasScheduledTime && !plan.completed) {
-                    Text("!", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Color(0xFF8A6A2B))
+                    Text("!", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.secondary)
                 }
             }
             plan.subtitle?.takeIf { it.isNotBlank() }?.let {
