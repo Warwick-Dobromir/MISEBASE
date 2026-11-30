@@ -84,9 +84,11 @@ class TimerOverlayService : Service() {
         when (intent?.action) {
             ACTION_SHOW_OVERLAY -> {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-                if (!prefs.getBoolean(KEY_RUNNING, false) && !prefs.getBoolean(KEY_COMPLETED, false)) {
+                if (
+                    prefs.getBoolean(KEY_OVERLAY_DISMISSED, false) ||
+                    (!prefs.getBoolean(KEY_RUNNING, false) && !prefs.getBoolean(KEY_COMPLETED, false))
+                ) {
                     removeOverlay()
-                    stopSelf()
                     return START_NOT_STICKY
                 }
                 prefs.edit().putBoolean(KEY_OVERLAY_VISIBLE, true).apply()
@@ -103,7 +105,6 @@ class TimerOverlayService : Service() {
                 }
             }
             ACTION_COMPLETE -> {
-                startForeground(NOTIFICATION_ID, buildNotification())
                 completeTimer()
                 return START_NOT_STICKY
             }
@@ -120,6 +121,7 @@ class TimerOverlayService : Service() {
                     .putString(KEY_LABEL, intent.getStringExtra(EXTRA_LABEL).orEmpty())
                     .putBoolean(KEY_RUNNING, true)
                     .putBoolean(KEY_COMPLETED, false)
+                    .putBoolean(KEY_OVERLAY_DISMISSED, false)
                     .apply()
             }
             ACTION_PAUSE -> {
@@ -129,7 +131,7 @@ class TimerOverlayService : Service() {
                     .putLong(KEY_END_AT, 0L).putBoolean(KEY_RUNNING, false).apply()
                 cancelCompletionAlarm()
                 removeOverlay()
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_RESUME -> {
@@ -151,21 +153,30 @@ class TimerOverlayService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                if (prefs.getBoolean(KEY_COMPLETED, false) && Settings.canDrawOverlays(this)) showOverlay()
             }
         }
 
         scheduleCompletionAlarm()
-        val remaining = remainingSeconds()
-        startForeground(NOTIFICATION_ID, buildNotification())
-        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_OVERLAY_VISIBLE, false) && Settings.canDrawOverlays(this)) showOverlay()
+        if (
+            getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_OVERLAY_VISIBLE, false) &&
+            !getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_OVERLAY_DISMISSED, false) &&
+            Settings.canDrawOverlays(this)
+        ) {
+            showOverlay()
+        }
         handler.removeCallbacks(tick)
         handler.post(tick)
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun showOverlay() {
-        if (overlay != null || !Settings.canDrawOverlays(this)) return
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (
+            overlay != null ||
+            !Settings.canDrawOverlays(this) ||
+            prefs.getBoolean(KEY_OVERLAY_DISMISSED, false) ||
+            !prefs.getBoolean(KEY_OVERLAY_VISIBLE, false)
+        ) return
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val root = LinearLayout(this).apply {
@@ -325,32 +336,19 @@ class TimerOverlayService : Service() {
                     if (moved) {
                         val screenWidth = resources.displayMetrics.widthPixels
                         val screenHeight = resources.displayMetrics.heightPixels
-                        pendingDragX = (dragOriginX - dx).toInt().coerceIn(0, (screenWidth - view.width).coerceAtLeast(0))
-                        pendingDragY = (dragOriginY + dy).toInt().coerceIn(0, (screenHeight - view.height).coerceAtLeast(0))
-                        // Coalesce touch events into at most one WindowManager update per display frame.
-                        if (!dragUpdatePosted) {
-                            dragUpdatePosted = true
-                            view.postOnAnimation {
-                                dragUpdatePosted = false
-                                if (dragging && moved && overlay === root) {
-                                    if (params.x != pendingDragX || params.y != pendingDragY) {
-                                        params.x = pendingDragX
-                                        params.y = pendingDragY
-                                        try {
-                                            windowManager?.updateViewLayout(root, params)
-                                        } catch (_: IllegalArgumentException) {
-                                            // The overlay may have been removed while a frame was queued.
-                                        }
-                                    }
-                                }
-                            }
+                        params.x = (dragOriginX - dx).toInt().coerceIn(0, (screenWidth - view.width).coerceAtLeast(0))
+                        params.y = (dragOriginY + dy).toInt().coerceIn(0, (screenHeight - view.height).coerceAtLeast(0))
+                        try {
+                            windowManager?.updateViewLayout(root, params)
+                        } catch (_: IllegalArgumentException) {
+                            // The overlay may have been removed while the finger is moving.
                         }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val wasDrag = moved
-                    if (wasDrag) {
+                    if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP) {
                         val dx = event.rawX - dragStartX
                         val dy = event.rawY - dragStartY
                         val screenWidth = resources.displayMetrics.widthPixels
@@ -365,7 +363,10 @@ class TimerOverlayService : Service() {
                     }
                     dragging = false
                     if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP && isOverTrash(event.rawX, event.rawY, dp)) {
-                        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putBoolean(KEY_OVERLAY_VISIBLE, false)
+                            .putBoolean(KEY_OVERLAY_DISMISSED, true)
+                            .apply()
                         removeOverlay()
                     } else if (!wasDrag && event.actionMasked == MotionEvent.ACTION_UP) {
                         if (expanded) {
@@ -508,10 +509,16 @@ class TimerOverlayService : Service() {
             val params = overlayParams
             if (icon != null && params != null && expanded) collapseOverlay(root, icon, params)
         }
-        if (prefs.getBoolean(KEY_OVERLAY_VISIBLE, false) && Settings.canDrawOverlays(this) && overlay == null) {
+        if (
+            prefs.getBoolean(KEY_OVERLAY_VISIBLE, false) &&
+            !prefs.getBoolean(KEY_OVERLAY_DISMISSED, false) &&
+            Settings.canDrawOverlays(this) &&
+            overlay == null
+        ) {
             showOverlay()
+        } else if (!prefs.getBoolean(KEY_OVERLAY_VISIBLE, false)) {
+            stopSelf()
         }
-        stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     private fun scheduleCompletionAlarm() {
@@ -591,6 +598,7 @@ class TimerOverlayService : Service() {
             .putBoolean(KEY_RUNNING, false)
             .putBoolean(KEY_COMPLETED, false)
             .putBoolean(KEY_OVERLAY_VISIBLE, false)
+            .putBoolean(KEY_OVERLAY_DISMISSED, false)
             .putInt(KEY_REMAINING, 0)
             .putInt(KEY_DURATION, 0)
             .apply()
@@ -612,6 +620,7 @@ class TimerOverlayService : Service() {
         const val KEY_RUNNING = "running"
         const val KEY_LABEL = "label"
         const val KEY_OVERLAY_VISIBLE = "overlay_visible"
+        const val KEY_OVERLAY_DISMISSED = "overlay_dismissed"
         const val KEY_COMPLETED = "completed"
         const val EXTRA_OPEN_TIMER = "open_timer"
         private const val EXTRA_DURATION = "duration_seconds"
@@ -646,11 +655,7 @@ class TimerOverlayService : Service() {
 
         private inline fun command(context: Context, action: String, extras: Intent.() -> Unit = {}) {
             val intent = Intent(context, TimerOverlayService::class.java).setAction(action).apply(extras)
-            if (action == ACTION_PAUSE || action == ACTION_STOP || action == ACTION_SHOW_OVERLAY || action == ACTION_HIDE_OVERLAY) {
-                context.startService(intent)
-            } else {
-                ContextCompat.startForegroundService(context, intent)
-            }
+            context.startService(intent)
         }
     }
 }
