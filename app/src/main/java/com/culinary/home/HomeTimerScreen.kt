@@ -321,7 +321,7 @@ fun HomeTimerRoute(
                                                 endAtTimestamp = System.currentTimeMillis() +
                                                     remainingSeconds * 1000L
                                                 isRunning = true
-                                                TimerOverlayService.resume(context)
+                                                TimerOverlayService.resume(context, endAtTimestamp)
                                             }
                                         },
                                         emphasized = true,
@@ -396,7 +396,7 @@ fun HomeTimerRoute(
                                             selectedSeconds * 1000L
                                         hasStarted = true
                                         isRunning = true
-                                        TimerOverlayService.start(context, selectedSeconds, "烹饪计时")
+                                        TimerOverlayService.start(context, selectedSeconds, "烹饪计时", endAtTimestamp)
                                         if (!Settings.canDrawOverlays(context)) {
                                             context.startActivity(
                                                 Intent(
