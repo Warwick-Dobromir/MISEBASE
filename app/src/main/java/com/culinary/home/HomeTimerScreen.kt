@@ -99,7 +99,7 @@ import org.json.JSONObject
 
 const val HOME_TIMER_ROUTE = "home/timer"
 
-private const val INITIAL_TIMER_SECONDS = 5 * 60
+private const val INITIAL_TIMER_SECONDS = 0
 private const val MAX_TIMER_SECONDS = 99 * 60 * 60 + 59 * 60 + 59
 private const val PRESET_PAGE_SIZE = 6
 private const val TIMER_PREFERENCES = "home_timer_presets"
@@ -300,43 +300,57 @@ fun HomeTimerRoute(
                             verticalArrangement = Arrangement.spacedBy(CulinarySpacing.lg),
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = CulinarySpacing.pageHorizontal),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                TimerAdjustButton(
-                                    symbol = "−",
-                                    contentDescription = "减少一秒",
-                                    onClick = {
-                                        selectedSeconds = (selectedSeconds - 1).coerceAtLeast(1)
+                                TimerWheelColumn(
+                                    label = "小时",
+                                    value = selectedSeconds / 3600,
+                                    rangeSize = 100,
+                                    onValueChange = { hours ->
+                                        selectedSeconds = hours * 3600 + (selectedSeconds % 3600)
                                         remainingSeconds = selectedSeconds
                                     },
+                                    modifier = Modifier.weight(1f),
                                 )
-                                Text(
-                                    text = formatTimerDuration(selectedSeconds),
-                                    style = MaterialTheme.typography.displayMedium.copy(
-                                        fontWeight = FontWeight.Normal,
-                                        fontSize = 48.sp,
-                                        letterSpacing = 0.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                TimerAdjustButton(
-                                    symbol = "+",
-                                    contentDescription = "增加一秒",
-                                    onClick = {
-                                        selectedSeconds = (selectedSeconds + 1).coerceAtMost(MAX_TIMER_SECONDS)
+                                TimerWheelSeparator()
+                                TimerWheelColumn(
+                                    label = "分钟",
+                                    value = (selectedSeconds % 3600) / 60,
+                                    rangeSize = 60,
+                                    onValueChange = { minutes ->
+                                        selectedSeconds = (selectedSeconds / 3600) * 3600 +
+                                            minutes * 60 + (selectedSeconds % 60)
                                         remainingSeconds = selectedSeconds
                                     },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TimerWheelSeparator()
+                                TimerWheelColumn(
+                                    label = "秒",
+                                    value = selectedSeconds % 60,
+                                    rangeSize = 60,
+                                    onValueChange = { seconds ->
+                                        selectedSeconds = (selectedSeconds / 3600) * 3600 +
+                                            ((selectedSeconds % 3600) / 60) * 60 + seconds
+                                        remainingSeconds = selectedSeconds
+                                    },
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                             TimerTextAction(
                                 text = stringResource(R.string.home_timer_start),
                                 onClick = {
-                                    remainingSeconds = selectedSeconds
-                                    endAtElapsedRealtime = SystemClock.elapsedRealtime() +
-                                        selectedSeconds * 1000L
-                                    hasStarted = true
-                                    isRunning = true
+                                    if (selectedSeconds > 0) {
+                                        remainingSeconds = selectedSeconds
+                                        endAtElapsedRealtime = SystemClock.elapsedRealtime() +
+                                            selectedSeconds * 1000L
+                                        hasStarted = true
+                                        isRunning = true
+                                    }
                                 },
                                 emphasized = true,
                             )
@@ -877,6 +891,17 @@ private fun TimerWheelColumn(
         lazyListState = listState,
         snapPosition = SnapPosition.Center,
     )
+
+    LaunchedEffect(value, rangeSize) {
+        val currentIndex = listState.firstVisibleItemIndex
+        val currentValue = currentIndex % rangeSize
+        if (currentValue != value) {
+            var targetIndex = currentIndex - currentValue + value
+            if (targetIndex - currentIndex > rangeSize / 2) targetIndex -= rangeSize
+            if (currentIndex - targetIndex > rangeSize / 2) targetIndex += rangeSize
+            listState.animateScrollToItem(targetIndex.coerceAtLeast(0))
+        }
+    }
 
     LaunchedEffect(listState, rangeSize) {
         snapshotFlow { listState.firstVisibleItemIndex }
