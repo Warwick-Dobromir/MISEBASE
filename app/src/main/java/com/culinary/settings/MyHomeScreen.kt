@@ -37,6 +37,7 @@ import com.culinary.core.designsystem.theme.CulinarySpacing
 @Composable
 internal fun MyHomeScreen(
     onOpenSoftwareSettings: () -> Unit,
+    onOpenChat: () -> Unit = {},
     identity: MyHomeIdentityUiState,
     modifier: Modifier = Modifier,
 ) {
@@ -148,7 +149,7 @@ internal fun MyHomeScreen(
         ) {
             Spacer(Modifier.height(CulinarySpacing.lg))
             MySectionHeading("动态与消息", "ACTIVITY")
-            MyEntryRow(CulinaryIcons.Profile, "内部通讯", "私聊、工作群组", "内部消息")
+            MyEntryRow(CulinaryIcons.Profile, "内部通讯", "私聊、工作群组", "内部消息", onClick = onOpenChat)
             MyEntryRow(CulinaryIcons.Info, "工作通知", "公告、排班、岗位变动")
             MyEntryRow(CulinaryIcons.History, "待处理事项", "审批、授权、档案确认")
             Spacer(Modifier.height(CulinarySpacing.sm))

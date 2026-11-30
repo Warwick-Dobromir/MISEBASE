@@ -14,6 +14,7 @@ import com.culinary.core.database.dao.ArchiveCategoryDao
 import com.culinary.core.database.dao.BackupRecordDao
 import com.culinary.core.database.dao.BarcodeDao
 import com.culinary.core.database.dao.CalculationRecordDao
+import com.culinary.core.database.dao.ChatDao
 import com.culinary.core.database.dao.ChangeLogDao
 import com.culinary.core.database.dao.GoodsReceiptDao
 import com.culinary.core.database.dao.GoodsReceiptItemDao
@@ -63,6 +64,9 @@ import com.culinary.core.database.entity.BackupRecordEntity
 import com.culinary.core.database.entity.BarcodeEntity
 import com.culinary.core.database.entity.CalculationRecordEntity
 import com.culinary.core.database.entity.CalculationRecordLineEntity
+import com.culinary.core.database.entity.ChatConversationEntity
+import com.culinary.core.database.entity.ChatMessageEntity
+import com.culinary.core.database.entity.ChatParticipantEntity
 import com.culinary.core.database.entity.ChangeLogEntity
 import com.culinary.core.database.entity.GoodsReceiptEntity
 import com.culinary.core.database.entity.GoodsReceiptItemEntity
@@ -122,7 +126,7 @@ import com.culinary.core.database.entity.WorkPlanEntity
 import com.culinary.core.database.entity.UnitEntity
 
 /** Single source of truth for Room and startup compatibility checks. */
-const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 21
+const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 22
 
 /**
  * CULINARY 数据库（schema v21）。
@@ -140,7 +144,8 @@ const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 21
  * v12 为库存档案补齐独立商品身份、计量、批次、保质期及采购字段。
  * v13 新增库存档案默认保质期的数值与单位，供后续批次保质期计算使用；
  * v20 为每个库存批次增加独立、永久且唯一的 8 位批次标签编码；
- * v21 新增账号身份、组织/门店成员关系、岗位权限、管理员邀请与本机离线授权租约缓存。
+ * v21 新增账号身份、组织/门店成员关系、岗位权限、管理员邀请与本机离线授权租约缓存；
+ * v22 新增隔离的本地会话、参与者、消息缓存与离线待发送队列。
  */
 @Suppress("TooManyFunctions")
 @Database(
@@ -209,6 +214,9 @@ const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 21
         IdentityRolePermissionEntity::class,
         IdentityInvitationEntity::class,
         ActiveIdentitySessionEntity::class,
+        ChatConversationEntity::class,
+        ChatParticipantEntity::class,
+        ChatMessageEntity::class,
     ],
     version = CULINARY_DATABASE_SCHEMA_VERSION,
     exportSchema = true,
@@ -221,6 +229,8 @@ const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 21
     CrossCuttingConverters::class,
 )
 abstract class CulinaryDatabase : RoomDatabase() {
+    abstract fun chatDao(): ChatDao
+
     abstract fun identityDao(): IdentityDao
 
     abstract fun unitDao(): UnitDao

@@ -1,0 +1,126 @@
+package com.culinary.chat
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.culinary.core.common.Clock
+import com.culinary.core.common.Outcome
+import com.culinary.core.domain.model.ChatConversation
+import com.culinary.core.domain.model.ChatMessage
+import com.culinary.core.domain.model.ConversationId
+import com.culinary.core.domain.model.MessageDeliveryState
+import com.culinary.core.domain.model.MessageId
+import com.culinary.core.domain.repository.ChatRepository
+import com.culinary.core.domain.repository.IdentityRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class ChatListUiState(
+    val loading: Boolean = true,
+    val signedIn: Boolean = false,
+    val conversations: List<ChatConversation> = emptyList(),
+    val error: String? = null,
+)
+
+@HiltViewModel
+class ChatListViewModel @Inject constructor(
+    private val chatRepository: ChatRepository,
+    private val identityRepository: IdentityRepository,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(ChatListUiState())
+    val uiState: StateFlow<ChatListUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            identityRepository.observeActiveSnapshot().collectLatest { snapshot ->
+                if (snapshot == null) {
+                    _uiState.value = ChatListUiState(loading = false)
+                } else {
+                    _uiState.value = ChatListUiState(loading = true, signedIn = true)
+                    chatRepository.observeConversations(
+                        accountId = snapshot.account.id.value,
+                        organizationId = snapshot.session.organizationId?.value,
+                        storeId = snapshot.session.storeId?.value,
+                    ).collect { conversations ->
+                        _uiState.value = ChatListUiState(
+                            loading = false,
+                            signedIn = true,
+                            conversations = conversations,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class ChatDetailUiState(
+    val currentAccountId: String? = null,
+    val messages: List<ChatMessage> = emptyList(),
+    val error: String? = null,
+)
+
+@HiltViewModel
+class ChatDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val chatRepository: ChatRepository,
+    private val identityRepository: IdentityRepository,
+    private val clock: Clock,
+) : ViewModel() {
+    private val conversationId = ConversationId(checkNotNull(savedStateHandle["conversationId"]))
+    private val _uiState = MutableStateFlow(ChatDetailUiState())
+    val uiState: StateFlow<ChatDetailUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            identityRepository.observeActiveSnapshot().collect { snapshot ->
+                _uiState.update { it.copy(currentAccountId = snapshot?.account?.id?.value) }
+            }
+        }
+        viewModelScope.launch {
+            chatRepository.observeMessages(conversationId).collect { messages ->
+                _uiState.update { it.copy(messages = messages) }
+            }
+        }
+    }
+
+    fun sendMessage(rawBody: String) {
+        val body = rawBody.trim()
+        if (body.isEmpty()) return
+        viewModelScope.launch {
+            val snapshot = identityRepository.getActiveSnapshot()
+            if (snapshot == null) {
+                _uiState.update { it.copy(error = "当前账号未登录，消息未保存。") }
+                return@launch
+            }
+            val message = ChatMessage(
+                id = MessageId(java.util.UUID.randomUUID().toString()),
+                conversationId = conversationId,
+                senderAccountId = snapshot.account.id,
+                body = body,
+                createdAt = clock.now().toEpochMilli(),
+                state = MessageDeliveryState.PENDING,
+            )
+            when (val result = chatRepository.enqueueMessage(message)) {
+                is Outcome.Success -> _uiState.update { it.copy(error = null) }
+                is Outcome.Failure -> _uiState.update {
+                    it.copy(error = result.error.messageForChat())
+                }
+            }
+        }
+    }
+}
+
+private fun com.culinary.core.common.CulinaryError.messageForChat(): String =
+    when (this) {
+        is com.culinary.core.common.CulinaryError.Data -> message
+        is com.culinary.core.common.CulinaryError.NotFound -> "会话不存在或已不可用。"
+        is com.culinary.core.common.CulinaryError.Conflict -> "消息或会话发生冲突，请刷新后重试。"
+        else -> "消息未能保存，请稍后重试。"
+    }

@@ -76,6 +76,7 @@ fun SettingsRoute(
     onOpenBatchHistory: () -> Unit = {},
     onOpenInventoryLedger: () -> Unit = {},
     onOpenPlanRecycleBin: () -> Unit = {},
+    onOpenChat: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -166,6 +167,7 @@ fun SettingsRoute(
     } else {
         MyHomeScreen(
             onOpenSoftwareSettings = { showSoftwareSettings = true },
+            onOpenChat = onOpenChat,
             identity = myHomeIdentity,
             modifier = modifier,
         )

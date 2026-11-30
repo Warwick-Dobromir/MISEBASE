@@ -264,6 +264,30 @@ class CulinaryDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migratesFullDatabaseHistoryToV22AndCreatesChatOutboxSchema() {
+        helper.createDatabase(DATABASE_NAME, 1).close()
+
+        val migrated = helper.runMigrationsAndValidate(
+            DATABASE_NAME,
+            22,
+            true,
+            *CulinaryMigrations.ALL,
+        )
+        migrated.use { db ->
+            listOf("chat_conversation", "chat_participant", "chat_message").forEach { table ->
+                db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '$table'").use { cursor ->
+                    assertTrue("$table must exist after migration", cursor.moveToFirst())
+                }
+            }
+            db.query("PRAGMA foreign_key_check").use { cursor -> assertEquals(0, cursor.count) }
+            db.query("PRAGMA quick_check").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("ok", cursor.getString(0))
+            }
+        }
+    }
+
     private fun seedV1(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL(
             "INSERT INTO unit (id, code, name, symbol, dimension, base_factor, is_base, " +

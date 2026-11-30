@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
  * Server authorization and delivery/read receipts remain authoritative.
  */
 interface ChatRepository {
+    suspend fun createConversation(conversation: ChatConversation): Outcome<ChatConversation>
     fun observeConversations(accountId: String, organizationId: String?, storeId: String?): Flow<List<ChatConversation>>
     fun observeMessages(conversationId: ConversationId): Flow<List<ChatMessage>>
     suspend fun getCachedMessages(conversationId: ConversationId, beforeCreatedAt: Long? = null, limit: Int = 50): List<ChatMessage>

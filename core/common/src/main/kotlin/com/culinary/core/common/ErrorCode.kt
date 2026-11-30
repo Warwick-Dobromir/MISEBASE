@@ -38,5 +38,6 @@ enum class ErrorCode(
     BACKUP_003("CUL-BACKUP-003", retryable = true),
     BACKUP_004("CUL-BACKUP-004", retryable = false),
     IMPORT_001("CUL-IMPORT-001", retryable = false),
+    CHAT_001("CUL-CHAT-001", retryable = false),
     UNKNOWN_001("CUL-UNKNOWN-001", retryable = false),
 }

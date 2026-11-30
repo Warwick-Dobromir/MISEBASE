@@ -49,6 +49,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.culinary.R
+import com.culinary.chat.ChatDetailRoute
+import com.culinary.chat.ChatRoute
 import com.culinary.cooking.CookingModeRoute
 import com.culinary.cooking.CookingRoute
 import com.culinary.cooking.CookingSource
@@ -207,6 +209,7 @@ fun CulinaryNavHost(
             SaucesRoutes.DETAIL -> "酱汁库"
             IngredientsRoutes.DETAIL -> "食材库"
             RecipesRoutes.DETAIL -> "菜谱库"
+            CHAT_ROUTE, CHAT_DETAIL_ROUTE -> "内部通讯"
             KITCHEN_REFERENCE_DETAIL_ROUTE ->
                 when (
                     backStackEntry?.arguments?.getString(KITCHEN_REFERENCE_KIND_ARG)
@@ -1107,6 +1110,9 @@ private const val ARCHIVE_BARCODE_SCAN_ROUTE = "inventory/archive-barcode-scan"
 private const val UNIT_MANAGEMENT_ROUTE = "settings/units"
 private const val PLAN_RECYCLE_BIN_ROUTE = "settings/plan-recycle-bin"
 
+private const val CHAT_ROUTE = "settings/chat"
+private const val CHAT_DETAIL_ROUTE = "settings/chat/{conversationId}"
+
 private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
     composable(SETTINGS_ROUTE) {
         SettingsRoute(
@@ -1114,7 +1120,21 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenBatchHistory = { navController.navigate(InventoryRoutes.batchHistory()) },
             onOpenInventoryLedger = { navController.navigate(InventoryRoutes.ledgerV9()) },
             onOpenPlanRecycleBin = { navController.navigate(PLAN_RECYCLE_BIN_ROUTE) },
+            onOpenChat = { navController.navigate(CHAT_ROUTE) },
         )
+    }
+    composable(CHAT_ROUTE) {
+        ChatRoute(
+            onOpenConversation = { conversationId ->
+                navController.navigate("settings/chat/$conversationId")
+            },
+        )
+    }
+    composable(
+        route = CHAT_DETAIL_ROUTE,
+        arguments = listOf(navArgument("conversationId") { type = NavType.StringType }),
+    ) {
+        ChatDetailRoute()
     }
     composable(UNIT_MANAGEMENT_ROUTE) {
         UnitManagementRoute()

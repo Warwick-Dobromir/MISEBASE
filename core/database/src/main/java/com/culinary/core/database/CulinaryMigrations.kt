@@ -45,6 +45,7 @@ internal object CulinaryMigrations {
 
     val MIGRATION_19_20: Migration = MIGRATION_19_20_IMPL
     val MIGRATION_20_21: Migration = IdentityMigrations.MIGRATION_20_21
+    val MIGRATION_21_22: Migration = CHAT_MIGRATION_21_22
 
     val ALL: Array<Migration> =
         arrayOf(
@@ -68,6 +69,7 @@ internal object CulinaryMigrations {
             MIGRATION_18_19,
             MIGRATION_19_20,
             MIGRATION_20_21,
+            MIGRATION_21_22,
         )
 }
 
@@ -1165,5 +1167,64 @@ private val MIGRATION_19_20_IMPL =
                 "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_batch_batch_label_code` " +
                     "ON `inventory_batch` (`batch_label_code`)",
             )
+        }
+    }
+
+private val CHAT_MIGRATION_21_22 =
+    object : Migration(21, 22) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            CulinarySchemaExtras.dropPartialIndexes(db)
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS `chat_conversation` (
+                    `conversation_id` TEXT NOT NULL,
+                    `kind` TEXT NOT NULL,
+                    `title` TEXT,
+                    `organization_id` TEXT,
+                    `store_id` TEXT,
+                    `created_by_account_id` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    `direct_key` TEXT,
+                    PRIMARY KEY(`conversation_id`)
+                )""",
+            )
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS `chat_participant` (
+                    `conversation_id` TEXT NOT NULL,
+                    `account_id` TEXT NOT NULL,
+                    `joined_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`conversation_id`, `account_id`),
+                    FOREIGN KEY(`conversation_id`) REFERENCES `chat_conversation`(`conversation_id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+                )""",
+            )
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS `chat_message` (
+                    `message_id` TEXT NOT NULL,
+                    `conversation_id` TEXT NOT NULL,
+                    `sender_account_id` TEXT NOT NULL,
+                    `body` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    `delivery_state` TEXT NOT NULL,
+                    `server_message_id` TEXT,
+                    `sent_at` INTEGER,
+                    `delivered_at` INTEGER,
+                    `read_at` INTEGER,
+                    `failure_code` TEXT,
+                    PRIMARY KEY(`message_id`),
+                    FOREIGN KEY(`conversation_id`) REFERENCES `chat_conversation`(`conversation_id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+                )""",
+            )
+            listOf(
+                "CREATE INDEX IF NOT EXISTS `index_chat_conversation_kind` ON `chat_conversation` (`kind`)",
+                "CREATE INDEX IF NOT EXISTS `index_chat_conversation_organization_id_store_id` ON `chat_conversation` (`organization_id`, `store_id`)",
+                "CREATE INDEX IF NOT EXISTS `index_chat_conversation_updated_at` ON `chat_conversation` (`updated_at`)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_chat_conversation_direct_key` ON `chat_conversation` (`direct_key`)",
+                "CREATE INDEX IF NOT EXISTS `index_chat_participant_account_id` ON `chat_participant` (`account_id`)",
+                "CREATE INDEX IF NOT EXISTS `index_chat_message_conversation_id_created_at` ON `chat_message` (`conversation_id`, `created_at`)",
+                "CREATE INDEX IF NOT EXISTS `index_chat_message_delivery_state_created_at` ON `chat_message` (`delivery_state`, `created_at`)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_chat_message_server_message_id` ON `chat_message` (`server_message_id`)",
+            ).forEach(db::execSQL)
         }
     }

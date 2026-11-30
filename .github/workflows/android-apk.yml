@@ -56,6 +56,14 @@ jobs:
           MISEBASE_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
         run: ./gradlew :app:assembleDebug -PdebugWithReleaseSigning=true --no-daemon
 
+      - name: Export Room v22 schema for migration review
+        uses: actions/upload-artifact@v4
+        with:
+          name: AVELOR-room-schema-v22
+          path: core/database/schemas/com.culinary.core.database.CulinaryDatabase/22.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Verify original MISEBASE signing certificate
         run: |
           set -euo pipefail
