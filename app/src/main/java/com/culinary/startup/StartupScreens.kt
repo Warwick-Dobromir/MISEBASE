@@ -15,13 +15,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
@@ -36,13 +44,14 @@ import com.culinary.core.designsystem.theme.CulinaryTextStyles
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.sqrt
 
 /**
  * AVELOR 品牌启动序列。
  *
  * 字标通过中心向两侧的裁切揭示，字形本身不移动、不拆分，也不绘制扫描线。
- * 中文问候语由上至下显现。此动画与 StartupViewModel 的数据检查并行执行；
- * 调用方只有在动画完成且数据状态就绪后才进入主界面。
+ * 中文问候语由上至下显现。品牌显现结束后短暂停留，再由调用方执行中心圆形揭幕。
+ * 此动画与 StartupViewModel 的数据检查并行执行。
  */
 @Composable
 fun StartupLoadingScreen(
@@ -55,7 +64,6 @@ fun StartupLoadingScreen(
 
     LaunchedEffect(Unit) {
         coroutineScope {
-            // 字标双向展开与中文由上至下显现从同一时刻启动。
             launch {
                 wordmarkReveal.animateTo(
                     targetValue = 1f,
@@ -69,8 +77,8 @@ fun StartupLoadingScreen(
                 )
             }
         }
-        // 保留显现速度与同步关系，再缩短最后的静态停留 300ms。
-        delay(900 + 720 + 600)
+        // 品牌完全显现后只保留 420ms 阅读时间，随后开始中心扩散揭幕。
+        delay(420)
         onAnimationFinished()
     }
 
@@ -146,6 +154,38 @@ private fun Modifier.topDownReveal(progress: Float): Modifier =
             this@drawWithContent.drawContent()
         }
     }
+
+/**
+ * 从屏幕中心向外扩张的圆形揭幕区域。
+ * 半径按屏幕对角线计算，progress=1 时确保覆盖四角。
+ */
+internal class CenterRevealShape(
+    private val progress: Float,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = sqrt(
+            (size.width / 2f) * (size.width / 2f) +
+                (size.height / 2f) * (size.height / 2f),
+        ) * progress.coerceIn(0f, 1f)
+        val centerX = size.width / 2f
+        val centerY = size.height / 2f
+        val path = Path().apply {
+            addOval(
+                Rect(
+                    left = centerX - radius,
+                    top = centerY - radius,
+                    right = centerX + radius,
+                    bottom = centerY + radius,
+                ),
+            )
+        }
+        return Outline.Generic(path)
+    }
+}
 
 /** 数据库版本高于 App：只提示升级，不降级、不重建。 */
 @Composable
