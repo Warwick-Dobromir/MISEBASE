@@ -64,8 +64,8 @@ private fun IdentitySnapshot.toMyHomeUiState(): MyHomeIdentityUiState {
         workspaceName = listOfNotNull(organization?.name, store?.name).joinToString(" / ")
             .ifBlank { "工作空间未选择" },
         accountStatus = when (account.status.name) {
-            "ACTIVE" -> "在职"
-            "SUSPENDED" -> "已停用"
+            "ACTIVE" -> "账号正常"
+            "SUSPENDED" -> "账号已停用"
             else -> "账号已关闭"
         },
         joinedAt = activeMemberships.mapNotNull { it.joinedAt }.minOrNull()?.let {
