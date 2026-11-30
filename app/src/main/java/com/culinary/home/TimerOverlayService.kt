@@ -50,6 +50,7 @@ class TimerOverlayService : Service() {
                 return
             }
             val remaining = ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt()
+            if (overlay == null && Settings.canDrawOverlays(this@TimerOverlayService)) showOverlay()
             if (remaining <= 0) {
                 completeTimer()
                 return
