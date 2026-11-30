@@ -8,12 +8,14 @@ import com.culinary.core.common.CulinaryError
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.IdentitySnapshot
 import com.culinary.core.domain.usecase.identity.IdentitySessionCoordinator
+import com.culinary.core.domain.repository.IdentityRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import javax.inject.Inject
 
 data class IdentityGateState(
@@ -26,12 +28,18 @@ data class IdentityGateState(
 @HiltViewModel
 class IdentityViewModel @Inject constructor(
     private val coordinator: IdentitySessionCoordinator,
+    private val identityRepository: IdentityRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val _state = MutableStateFlow(IdentityGateState())
     val state: StateFlow<IdentityGateState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            identityRepository.observeActiveSnapshot().collect { snapshot ->
+                if (!_state.value.restoring) _state.value = _state.value.copy(snapshot = snapshot)
+            }
+        }
         viewModelScope.launch {
             val snapshot = runCatching { coordinator.restoreSession(deviceId()) }.getOrNull()
             _state.value = IdentityGateState(restoring = false, snapshot = snapshot)
