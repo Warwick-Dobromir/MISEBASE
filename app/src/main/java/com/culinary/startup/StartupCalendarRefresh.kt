@@ -15,11 +15,10 @@ import androidx.work.WorkerParameters
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 
 /** 每日 05:00 刷新日历情境；独立于库存效期提醒。 */
 object StartupCalendarScheduler {
-    private const val PREFERENCES = "startup_calendar_scheduler"
-    private const val KEY_NEXT_REFRESH_AT = "next_refresh_at"
     private const val REQUEST_CODE = 5205
     private const val WORK_NAME = "startup-calendar-refresh"
     private const val FALLBACK_WORK_NAME = "startup-calendar-refresh-fallback"
@@ -51,11 +50,6 @@ object StartupCalendarScheduler {
         } else {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         }
-        appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .edit()
-            .putLong(KEY_NEXT_REFRESH_AT, triggerAt)
-            .apply()
-
         // WorkManager 作为持久化兜底；AlarmManager 负责尽量贴近 05:00。
         val delay = (triggerAt - System.currentTimeMillis()).coerceAtLeast(0L)
         val fallback = OneTimeWorkRequestBuilder<StartupCalendarRefreshWorker>()
@@ -94,15 +88,19 @@ class StartupCalendarRefreshWorker(
     context: Context,
     parameters: WorkerParameters,
 ) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result = runCatching {
-        val force = inputData.getBoolean(KEY_FORCE, false)
-        if (!force && StartupGreetingProvider.hasCacheForToday(applicationContext)) {
-            return Result.success()
+    override suspend fun doWork(): Result {
+        return try {
+            val force = inputData.getBoolean(KEY_FORCE, false)
+            if (!force && StartupGreetingProvider.hasCacheForToday(applicationContext)) {
+                return Result.success()
+            }
+            StartupGreetingProvider.refreshCache(applicationContext)
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
-        StartupGreetingProvider.refreshCache(applicationContext)
-        Result.success()
-    }.getOrElse {
-        if (runAttemptCount < 3) Result.retry() else Result.failure()
     }
 
     companion object {
