@@ -44,6 +44,7 @@ internal object CulinaryMigrations {
     val MIGRATION_18_19: Migration = MIGRATION_18_19_IMPL
 
     val MIGRATION_19_20: Migration = MIGRATION_19_20_IMPL
+    val MIGRATION_20_21: Migration = IdentityMigrations.MIGRATION_20_21
 
     val ALL: Array<Migration> =
         arrayOf(
@@ -66,6 +67,7 @@ internal object CulinaryMigrations {
             MIGRATION_17_18,
             MIGRATION_18_19,
             MIGRATION_19_20,
+            MIGRATION_20_21,
         )
 }
 
