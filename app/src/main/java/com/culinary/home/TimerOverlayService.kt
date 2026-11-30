@@ -94,6 +94,10 @@ class TimerOverlayService : Service() {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
                 removeOverlay()
             }
+            ACTION_COMPLETE -> {
+                completeTimer()
+                return START_NOT_STICKY
+            }
             ACTION_START -> {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
                 val duration = intent.getIntExtra(EXTRA_DURATION, 0).coerceAtLeast(0)
@@ -458,6 +462,9 @@ class TimerOverlayService : Service() {
             val params = overlayParams
             if (icon != null && params != null) renderCompletedOverlay(root, icon, params) { value -> (value * resources.displayMetrics.density).toInt() }
         }
+        if (prefs.getBoolean(KEY_OVERLAY_VISIBLE, false) && Settings.canDrawOverlays(this) && overlay == null) {
+            showOverlay()
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
@@ -575,6 +582,7 @@ class TimerOverlayService : Service() {
         private const val COMPLETE_NOTIFICATION_ID = 722
         private const val ACTION_SHOW_OVERLAY = "com.culinary.timer.SHOW_OVERLAY"
         private const val ACTION_HIDE_OVERLAY = "com.culinary.timer.HIDE_OVERLAY"
+        private const val ACTION_COMPLETE = "com.culinary.timer.COMPLETE_SERVICE"
         private const val ACTION_START = "com.culinary.timer.START"
         private const val ACTION_PAUSE = "com.culinary.timer.PAUSE"
         private const val ACTION_RESUME = "com.culinary.timer.RESUME"
@@ -591,6 +599,7 @@ class TimerOverlayService : Service() {
             putExtra(EXTRA_END_AT, endAtMillis)
         }
         fun stop(context: Context) = command(context, ACTION_STOP)
+        fun complete(context: Context) = command(context, ACTION_COMPLETE)
         fun showOverlay(context: Context) = command(context, ACTION_SHOW_OVERLAY)
         fun hideOverlay(context: Context) = command(context, ACTION_HIDE_OVERLAY)
 
