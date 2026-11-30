@@ -292,7 +292,7 @@ class TimerOverlayService : Service() {
         params.width = WindowManager.LayoutParams.WRAP_CONTENT
         params.height = WindowManager.LayoutParams.WRAP_CONTENT
         runCatching { windowManager?.updateViewLayout(root, params) }
-        root.setOnClickListener { expandOverlay(root, icon, params, dp) }
+        root.setOnClickListener { expandOverlay(root, icon, params, ::dp) }
     }
 
     private fun removeOverlay() {
