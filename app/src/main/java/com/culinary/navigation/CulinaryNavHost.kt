@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -151,6 +152,17 @@ fun CulinaryNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
+    val context = LocalContext.current
+    val timerReturnRequested = (context as? com.culinary.MainActivity)
+        ?.intent?.getBooleanExtra(com.culinary.home.TimerOverlayService.EXTRA_OPEN_TIMER, false) == true
+    LaunchedEffect(timerReturnRequested) {
+        if (timerReturnRequested) {
+            navController.navigate(HOME_TIMER_ROUTE) { launchSingleTop = true }
+            (context as? com.culinary.MainActivity)?.intent?.removeExtra(
+                com.culinary.home.TimerOverlayService.EXTRA_OPEN_TIMER,
+            )
+        }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val topLevel = CulinaryDestination.forRoute(currentRoute)
