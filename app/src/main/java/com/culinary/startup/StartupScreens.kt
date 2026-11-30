@@ -71,13 +71,15 @@ fun StartupLoadingScreen(
                 )
             }
             launch {
+                // 字标展开到一半时启动中文揭示，二者在同一时刻完成。
+                delay(725)
                 firstMessageReveal.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1_450, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 725, easing = FastOutSlowInEasing),
                 )
             }
         }
-        // 品牌完全显现后只保留 420ms 阅读时间，随后开始中心扩散揭幕。
+        // 留出短暂阅读时间；主页数据未就绪时由外层持续保留品牌画面。
         delay(420)
         onAnimationFinished()
     }
