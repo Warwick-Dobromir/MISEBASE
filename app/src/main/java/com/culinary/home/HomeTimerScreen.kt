@@ -413,6 +413,7 @@ private fun PresetTimeSection(
     onSelect: (TimerPreset) -> Unit,
     onEdit: (TimerPreset) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     Column(modifier = Modifier.fillMaxWidth()) {
         CulinaryRule()
         Row(
@@ -478,6 +479,39 @@ private fun PresetTimeSection(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = listState.firstVisibleItemIndex > 0 ||
+                        listState.firstVisibleItemScrollOffset > 0,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 2.dp, bottom = 1.dp),
+                    enter = fadeIn(tween(160)),
+                    exit = fadeOut(tween(120)),
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                scope.launch { listState.animateScrollToItem(0) }
+                            },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        shadowElevation = 1.dp,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "‹‹",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
                         }
                     }
                 }
