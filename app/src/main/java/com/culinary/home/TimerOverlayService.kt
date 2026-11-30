@@ -49,6 +49,9 @@ class TimerOverlayService : Service() {
     private var dragOriginY = 0
     private var dragging = false
     private var moved = false
+    private var pendingDragX = 0
+    private var pendingDragY = 0
+    private var dragUpdatePosted = false
     private var overlayParams: WindowManager.LayoutParams? = null
     private var overlayRoot: LinearLayout? = null
     private var overlayIcon: TextView? = null
@@ -325,14 +328,41 @@ class TimerOverlayService : Service() {
                     }
                     if (moved) {
                         val screenWidth = resources.displayMetrics.widthPixels
-                        params.x = (screenWidth - event.rawX - view.width / 2f).toInt().coerceAtLeast(0)
-                        params.y = (event.rawY - view.height / 2f).toInt().coerceAtLeast(0)
-                        runCatching { windowManager?.updateViewLayout(root, params) }
+                        pendingDragX = (screenWidth - event.rawX - view.width / 2f).toInt().coerceAtLeast(0)
+                        pendingDragY = (event.rawY - view.height / 2f).toInt().coerceAtLeast(0)
+                        // Coalesce touch events into at most one WindowManager update per display frame.
+                        if (!dragUpdatePosted) {
+                            dragUpdatePosted = true
+                            view.postOnAnimation {
+                                dragUpdatePosted = false
+                                if (dragging && moved && overlay === root) {
+                                    if (params.x != pendingDragX || params.y != pendingDragY) {
+                                        params.x = pendingDragX
+                                        params.y = pendingDragY
+                                        try {
+                                            windowManager?.updateViewLayout(root, params)
+                                        } catch (_: IllegalArgumentException) {
+                                            // The overlay may have been removed while a frame was queued.
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val wasDrag = moved
+                    if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP) {
+                        val screenWidth = resources.displayMetrics.widthPixels
+                        params.x = (screenWidth - event.rawX - view.width / 2f).toInt().coerceAtLeast(0)
+                        params.y = (event.rawY - view.height / 2f).toInt().coerceAtLeast(0)
+                        try {
+                            windowManager?.updateViewLayout(root, params)
+                        } catch (_: IllegalArgumentException) {
+                            // Ignore a release racing with overlay removal.
+                        }
+                    }
                     dragging = false
                     if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP && isOverTrash(event.rawX, event.rawY, dp)) {
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
