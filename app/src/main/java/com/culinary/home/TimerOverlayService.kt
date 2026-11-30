@@ -84,7 +84,7 @@ class TimerOverlayService : Service() {
                     return START_NOT_STICKY
                 }
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putLong(KEY_END_AT, System.currentTimeMillis() + duration * 1000L)
+                    .putLong(KEY_END_AT, intent.getLongExtra(EXTRA_END_AT, 0L).takeIf { it > 0L } ?: (System.currentTimeMillis() + duration * 1000L))
                     .putInt(KEY_DURATION, duration)
                     .putString(KEY_LABEL, intent.getStringExtra(EXTRA_LABEL).orEmpty())
                     .putBoolean(KEY_RUNNING, true)
@@ -104,7 +104,7 @@ class TimerOverlayService : Service() {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
                 val seconds = prefs.getInt(KEY_REMAINING, 0)
                 if (seconds <= 0) return START_NOT_STICKY
-                prefs.edit().putLong(KEY_END_AT, System.currentTimeMillis() + seconds * 1000L)
+                prefs.edit().putLong(KEY_END_AT, intent.getLongExtra(EXTRA_END_AT, 0L).takeIf { it > 0L } ?: (System.currentTimeMillis() + seconds * 1000L))
                     .putBoolean(KEY_RUNNING, true).apply()
             }
             ACTION_STOP -> {
@@ -421,6 +421,7 @@ class TimerOverlayService : Service() {
         const val EXTRA_OPEN_TIMER = "open_timer"
         private const val EXTRA_DURATION = "duration_seconds"
         private const val EXTRA_LABEL = "timer_label"
+        private const val EXTRA_END_AT = "end_at_millis"
         private const val CHANNEL_ID = "avelor_timer_running"
         private const val COMPLETE_CHANNEL_ID = "avelor_timer_complete"
         private const val NOTIFICATION_ID = 721
@@ -432,13 +433,16 @@ class TimerOverlayService : Service() {
         private const val ACTION_RESUME = "com.culinary.timer.RESUME"
         private const val ACTION_STOP = "com.culinary.timer.STOP"
 
-        fun start(context: Context, seconds: Int, label: String = "") =
+        fun start(context: Context, seconds: Int, label: String = "", endAtMillis: Long = 0L) =
             command(context, ACTION_START) {
                 putExtra(EXTRA_DURATION, seconds)
                 putExtra(EXTRA_LABEL, label)
+                putExtra(EXTRA_END_AT, endAtMillis)
             }
         fun pause(context: Context) = command(context, ACTION_PAUSE)
-        fun resume(context: Context) = command(context, ACTION_RESUME)
+        fun resume(context: Context, endAtMillis: Long = 0L) = command(context, ACTION_RESUME) {
+            putExtra(EXTRA_END_AT, endAtMillis)
+        }
         fun stop(context: Context) = command(context, ACTION_STOP)
         fun showOverlay(context: Context) = command(context, ACTION_SHOW_OVERLAY)
         fun hideOverlay(context: Context) = command(context, ACTION_HIDE_OVERLAY)
