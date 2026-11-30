@@ -487,7 +487,7 @@ private fun PresetTimeSection(
                         listState.firstVisibleItemScrollOffset > 0,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 2.dp, bottom = 1.dp),
+                        .padding(end = 2.dp, bottom = 8.dp),
                     enter = fadeIn(tween(160)),
                     exit = fadeOut(tween(120)),
                 ) {
