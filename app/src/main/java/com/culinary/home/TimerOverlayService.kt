@@ -69,8 +69,14 @@ class TimerOverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_SHOW_OVERLAY -> {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, true).apply()
-                if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_OVERLAY_VISIBLE, false) && Settings.canDrawOverlays(this)) showOverlay()
+                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                if (!prefs.getBoolean(KEY_RUNNING, false)) {
+                    removeOverlay()
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                prefs.edit().putBoolean(KEY_OVERLAY_VISIBLE, true).apply()
+                if (Settings.canDrawOverlays(this)) showOverlay()
             }
             ACTION_HIDE_OVERLAY -> {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
