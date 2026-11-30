@@ -14,6 +14,7 @@ import com.culinary.core.data.file.LocalImageStorage
 import com.culinary.core.data.logging.TimberAppLogger
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.DatabaseFactory
+import com.culinary.core.database.dao.IdentityDao
 import com.culinary.core.database.dao.CalculationRecordDao
 import com.culinary.core.database.dao.IngredientDao
 import com.culinary.core.database.dao.IngredientVersionDao
@@ -65,6 +66,10 @@ object DataModule {
     fun provideImageFileStorage(
         @ApplicationContext context: Context,
     ): ImageFileStorage = LocalImageStorage(context.filesDir)
+
+    @Provides
+    @Singleton
+    fun provideIdentityDao(database: CulinaryDatabase): IdentityDao = database.identityDao()
 
     @Provides
     @Singleton
