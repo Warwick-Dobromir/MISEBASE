@@ -43,4 +43,32 @@ class IdentitySessionTest {
         val snapshot = IdentitySnapshot(profile, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), session)
         assertThat(snapshot.account.id).isEqualTo(snapshot.session.accountId)
     }
+    @Test
+    fun permissionProjectionUsesOnlyActiveRolesForSelectedWorkspace() {
+        val account = AccountProfile(AccountId("account-1"), "Employee", createdAt = 1, updatedAt = 1)
+        val organization = Organization(OrganizationId("org-1"), "Restaurant Group", "group", OrganizationStatus.ACTIVE, 1, 1)
+        val selectedStore = Store(StoreId("store-1"), organization.id, "Store One", "ONE", StoreStatus.ACTIVE, 1, 1)
+        val otherStore = Store(StoreId("store-2"), organization.id, "Store Two", "TWO", StoreStatus.ACTIVE, 1, 1)
+        val membership = OrganizationMembership(MembershipId("membership-1"), account.id, organization.id, selectedStore.id, MembershipStatus.ACTIVE, 1, 1)
+        val selectedRole = OrganizationRole(RoleId("role-1"), organization.id, selectedStore.id, "MANAGER", "Manager", true)
+        val otherRole = OrganizationRole(RoleId("role-2"), organization.id, otherStore.id, "OTHER", "Other Store", true)
+        val snapshot = IdentitySnapshot(
+            account = account,
+            organizations = listOf(organization),
+            stores = listOf(selectedStore, otherStore),
+            memberships = listOf(membership),
+            roles = listOf(selectedRole, otherRole),
+            membershipRoles = listOf(MembershipRole(membership.id, selectedRole.id), MembershipRole(membership.id, otherRole.id)),
+            permissionGrants = listOf(
+                PermissionGrant(selectedRole.id, "inventory.read"),
+                PermissionGrant(otherRole.id, "inventory.delete"),
+            ),
+            invitations = emptyList(),
+            session = IdentitySession(account.id, organization.id, selectedStore.id, "server-session", 1, 1, 10),
+        )
+
+        assertThat(snapshot.hasPermission("inventory.read")).isTrue()
+        assertThat(snapshot.hasPermission("inventory.delete")).isFalse()
+    }
+
 }
