@@ -3,6 +3,12 @@ package com.culinary.core.domain.repository
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.EmployeeDirectoryEntry
 import com.culinary.core.domain.model.EmployeeInvitation
+import com.culinary.core.domain.model.InvitationId
+import com.culinary.core.domain.model.MembershipId
+import com.culinary.core.domain.model.MembershipStatus
+import com.culinary.core.domain.model.OrganizationId
+import com.culinary.core.domain.model.RoleId
+import com.culinary.core.domain.model.StoreId
 import com.culinary.core.domain.model.IdentitySnapshot
 import com.culinary.core.domain.model.RemoteIdentitySession
 
@@ -24,17 +30,18 @@ interface IdentityRemoteGateway {
     suspend fun signOut(serverSessionId: String): Outcome<Unit>
 
     suspend fun createInvitation(
-        organizationId: String,
-        storeId: String?,
+        organizationId: OrganizationId,
+        storeId: StoreId?,
         inviteeAddress: String,
-        roleIds: Set<String>,
+        roleIds: Set<RoleId>,
         expiresAt: Long,
     ): Outcome<EmployeeInvitation>
 
     suspend fun acceptInvitation(invitationToken: String, displayName: String): Outcome<RemoteIdentitySession>
-    suspend fun revokeInvitation(invitationId: String): Outcome<Unit>
-    suspend fun listEmployees(organizationId: String, storeId: String?): Outcome<List<EmployeeDirectoryEntry>>
-    suspend fun updateMembershipRoles(membershipId: String, roleIds: Set<String>): Outcome<Unit>
-    suspend fun setMembershipStatus(membershipId: String, status: String): Outcome<Unit>
+    suspend fun revokeInvitation(invitationId: InvitationId): Outcome<Unit>
+    suspend fun listEmployees(organizationId: OrganizationId, storeId: StoreId?): Outcome<List<EmployeeDirectoryEntry>>
+    suspend fun updateMembershipRoles(membershipId: MembershipId, roleIds: Set<RoleId>): Outcome<Unit>
+    suspend fun setMembershipStatus(membershipId: MembershipId, status: MembershipStatus): Outcome<Unit>
+    suspend fun updateProfile(displayName: String, avatarUrl: String?): Outcome<IdentitySnapshot>
     suspend fun refreshAuthorization(): Outcome<IdentitySnapshot>
 }
