@@ -3,7 +3,6 @@ package com.culinary.home
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -196,8 +195,8 @@ fun HomeTimerRoute(
     var remainingSeconds by remember { mutableStateOf(restoredRemaining) }
     var hasStarted by remember { mutableStateOf(restoredRunning || restoredRemaining > 0) }
     var isRunning by remember { mutableStateOf(restoredRunning && restoredRemaining > 0) }
-    var endAtElapsedRealtime by remember {
-        mutableStateOf(if (restoredRunning && restoredRemaining > 0) SystemClock.elapsedRealtime() + restoredRemaining * 1000L else 0L)
+    var endAtTimestamp by remember {
+        mutableStateOf(if (restoredRunning && restoredRemaining > 0) timerRuntime.getLong(TimerOverlayService.KEY_END_AT, 0L) else 0L)
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -222,9 +221,9 @@ fun HomeTimerRoute(
     }
 
     LaunchedEffect(presets) { TimerPresetStore.save(context, presets) }
-    LaunchedEffect(isRunning, endAtElapsedRealtime) {
+    LaunchedEffect(isRunning, endAtTimestamp) {
         while (isRunning) {
-            val remainingMillis = (endAtElapsedRealtime - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            val remainingMillis = (endAtTimestamp - System.currentTimeMillis()).coerceAtLeast(0L)
             remainingSeconds = ((remainingMillis + 999L) / 1000L).toInt()
             if (remainingMillis <= 0L) {
                 remainingSeconds = 0
@@ -240,7 +239,7 @@ fun HomeTimerRoute(
         remainingSeconds = preset.seconds
         hasStarted = false
         isRunning = false
-        endAtElapsedRealtime = 0L
+        endAtTimestamp = 0L
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
@@ -313,13 +312,13 @@ fun HomeTimerRoute(
                                         else stringResource(R.string.home_timer_resume),
                                         onClick = {
                                             if (isRunning) {
-                                                val millis = (endAtElapsedRealtime - SystemClock.elapsedRealtime())
+                                                val millis = (endAtTimestamp - System.currentTimeMillis())
                                                     .coerceAtLeast(0L)
                                                 remainingSeconds = ((millis + 999L) / 1000L).toInt()
                                                 isRunning = false
                                                 TimerOverlayService.pause(context)
                                             } else {
-                                                endAtElapsedRealtime = SystemClock.elapsedRealtime() +
+                                                endAtTimestamp = System.currentTimeMillis() +
                                                     remainingSeconds * 1000L
                                                 isRunning = true
                                                 TimerOverlayService.resume(context)
@@ -334,7 +333,7 @@ fun HomeTimerRoute(
                                             TimerOverlayService.stop(context)
                                             hasStarted = false
                                             remainingSeconds = selectedSeconds
-                                            endAtElapsedRealtime = 0L
+                                            endAtTimestamp = 0L
                                         },
                                     )
                                 }
@@ -393,7 +392,7 @@ fun HomeTimerRoute(
                                 onClick = {
                                     if (selectedSeconds > 0) {
                                         remainingSeconds = selectedSeconds
-                                        endAtElapsedRealtime = SystemClock.elapsedRealtime() +
+                                        endAtTimestamp = System.currentTimeMillis() +
                                             selectedSeconds * 1000L
                                         hasStarted = true
                                         isRunning = true
