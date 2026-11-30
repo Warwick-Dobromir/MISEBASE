@@ -70,7 +70,6 @@ class TimerOverlayService : Service() {
                 return
             }
             timeView?.text = formatTime(remaining)
-            updateForegroundNotification(remaining)
             handler.postDelayed(this, 250L)
         }
     }
@@ -219,9 +218,6 @@ class TimerOverlayService : Service() {
         runCatching { windowManager?.addView(root, params) }
             .onFailure { overlay = null }
         attachOverlayTouch(root, icon, params, ::dp)
-        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_COMPLETED, false)) {
-            renderCompletedOverlay(root, icon, params, ::dp)
-        }
     }
 
     private fun expandOverlay(
@@ -328,8 +324,9 @@ class TimerOverlayService : Service() {
                     }
                     if (moved) {
                         val screenWidth = resources.displayMetrics.widthPixels
-                        pendingDragX = (screenWidth - event.rawX - view.width / 2f).toInt().coerceAtLeast(0)
-                        pendingDragY = (event.rawY - view.height / 2f).toInt().coerceAtLeast(0)
+                        val screenHeight = resources.displayMetrics.heightPixels
+                        pendingDragX = (dragOriginX - dx).toInt().coerceIn(0, (screenWidth - view.width).coerceAtLeast(0))
+                        pendingDragY = (dragOriginY + dy).toInt().coerceIn(0, (screenHeight - view.height).coerceAtLeast(0))
                         // Coalesce touch events into at most one WindowManager update per display frame.
                         if (!dragUpdatePosted) {
                             dragUpdatePosted = true
@@ -353,10 +350,13 @@ class TimerOverlayService : Service() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val wasDrag = moved
-                    if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP) {
+                    if (wasDrag) {
+                        val dx = event.rawX - dragStartX
+                        val dy = event.rawY - dragStartY
                         val screenWidth = resources.displayMetrics.widthPixels
-                        params.x = (screenWidth - event.rawX - view.width / 2f).toInt().coerceAtLeast(0)
-                        params.y = (event.rawY - view.height / 2f).toInt().coerceAtLeast(0)
+                        val screenHeight = resources.displayMetrics.heightPixels
+                        params.x = (dragOriginX - dx).toInt().coerceIn(0, (screenWidth - view.width).coerceAtLeast(0))
+                        params.y = (dragOriginY + dy).toInt().coerceIn(0, (screenHeight - view.height).coerceAtLeast(0))
                         try {
                             windowManager?.updateViewLayout(root, params)
                         } catch (_: IllegalArgumentException) {
@@ -368,7 +368,13 @@ class TimerOverlayService : Service() {
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
                         removeOverlay()
                     } else if (!wasDrag && event.actionMasked == MotionEvent.ACTION_UP) {
-                        if (expanded) openTimerPage() else expandOverlay(root, icon, params, dp)
+                        if (expanded) {
+                            openTimerPage()
+                        } else if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_COMPLETED, false)) {
+                            renderCompletedOverlay(root, icon, params, dp)
+                        } else {
+                            expandOverlay(root, icon, params, dp)
+                        }
                     }
                     hideTrashTarget()
                     true
@@ -499,7 +505,7 @@ class TimerOverlayService : Service() {
         overlayRoot?.let { root ->
             val icon = overlayIcon
             val params = overlayParams
-            if (icon != null && params != null) renderCompletedOverlay(root, icon, params) { value -> (value * resources.displayMetrics.density).toInt() }
+            if (icon != null && params != null && expanded) collapseOverlay(root, icon, params)
         }
         if (prefs.getBoolean(KEY_OVERLAY_VISIBLE, false) && Settings.canDrawOverlays(this) && overlay == null) {
             showOverlay()
@@ -537,16 +543,11 @@ class TimerOverlayService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun updateForegroundNotification(seconds: Int) {
-        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
-            .notify(NOTIFICATION_ID, buildNotification(seconds))
-    }
-
     private fun buildNotification(seconds: Int): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notification)
-            .setContentTitle("AVELOR 计时中")
-            .setContentText(formatTime(seconds))
+            .setContentTitle("AVELOR 烹饪计时")
+            .setContentText("计时任务正在运行")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(
@@ -563,7 +564,7 @@ class TimerOverlayService : Service() {
             val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "计时器", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "显示正在运行的计时任务，并在结束时提醒"
+                    description = "计时运行期间保持后台任务；结束时发送完成提醒"
                 },
             )
             manager.createNotificationChannel(
