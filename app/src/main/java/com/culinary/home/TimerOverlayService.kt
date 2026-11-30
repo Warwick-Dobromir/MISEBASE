@@ -50,7 +50,6 @@ class TimerOverlayService : Service() {
                 return
             }
             val remaining = ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt()
-            if (overlay == null && Settings.canDrawOverlays(this@TimerOverlayService)) showOverlay()
             if (remaining <= 0) {
                 completeTimer()
                 return
@@ -69,7 +68,16 @@ class TimerOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_SHOW_OVERLAY -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, true).apply()
+                if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_OVERLAY_VISIBLE, false) && Settings.canDrawOverlays(this)) showOverlay()
+            }
+            ACTION_HIDE_OVERLAY -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
+                removeOverlay()
+            }
             ACTION_START -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
                 val duration = intent.getIntExtra(EXTRA_DURATION, 0).coerceAtLeast(0)
                 if (duration <= 0) {
                     stopSelf()
@@ -214,9 +222,36 @@ class TimerOverlayService : Service() {
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(118, 93, 69))
         }
-        root.addView(eyebrow)
+        timeView = bigTime
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(eyebrow, LinearLayout.LayoutParams(0, dp(20), 1f))
+        val collapse = TextView(this).apply {
+            text = "⌄"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(118, 93, 69))
+            setPadding(dp(10), 0, 0, 0)
+            setOnClickListener { collapseOverlay(root, icon, params, ::dp) }
+        }
+        header.addView(collapse)
+        root.addView(header)
         root.addView(bigTime)
         if (!titleView?.text.isNullOrBlank()) root.addView(titleView)
+        val deleteArea = TextView(this).apply {
+            text = "⌫  删除悬浮窗"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(138, 38, 53))
+            setPadding(0, dp(12), 0, 0)
+            setOnClickListener {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
+                removeOverlay()
+            }
+        }
+        root.addView(deleteArea)
         params.width = dp(220)
         params.height = WindowManager.LayoutParams.WRAP_CONTENT
         runCatching { windowManager?.updateViewLayout(root, params) }
@@ -226,6 +261,32 @@ class TimerOverlayService : Service() {
                 .putExtra(EXTRA_OPEN_TIMER, true)
             startActivity(open)
         }
+    }
+
+    private fun collapseOverlay(
+        root: LinearLayout,
+        icon: TextView,
+        params: WindowManager.LayoutParams,
+        dp: (Int) -> Int,
+    ) {
+        expanded = false
+        root.removeAllViews()
+        root.orientation = LinearLayout.HORIZONTAL
+        root.gravity = Gravity.CENTER_VERTICAL
+        root.setPadding(dp(14), dp(10), dp(16), dp(10))
+        root.background = rounded(Color.rgb(248, 246, 241), dp(28), Color.rgb(218, 211, 201))
+        val currentTime = timeView ?: TextView(this).also { timeView = it }
+        currentTime.text = formatTime(remainingSeconds())
+        currentTime.textSize = 18f
+        currentTime.setTextColor(Color.rgb(42, 38, 34))
+        currentTime.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        currentTime.setPadding(dp(8), 0, 0, 0)
+        root.addView(icon)
+        root.addView(currentTime)
+        params.width = WindowManager.LayoutParams.WRAP_CONTENT
+        params.height = WindowManager.LayoutParams.WRAP_CONTENT
+        runCatching { windowManager?.updateViewLayout(root, params) }
+        root.setOnClickListener { expandOverlay(root, icon, params, dp) }
     }
 
     private fun removeOverlay() {
@@ -356,6 +417,7 @@ class TimerOverlayService : Service() {
         const val KEY_REMAINING = "remaining"
         const val KEY_RUNNING = "running"
         const val KEY_LABEL = "label"
+        const val KEY_OVERLAY_VISIBLE = "overlay_visible"
         const val EXTRA_OPEN_TIMER = "open_timer"
         private const val EXTRA_DURATION = "duration_seconds"
         private const val EXTRA_LABEL = "timer_label"
@@ -363,6 +425,8 @@ class TimerOverlayService : Service() {
         private const val COMPLETE_CHANNEL_ID = "avelor_timer_complete"
         private const val NOTIFICATION_ID = 721
         private const val COMPLETE_NOTIFICATION_ID = 722
+        private const val ACTION_SHOW_OVERLAY = "com.culinary.timer.SHOW_OVERLAY"
+        private const val ACTION_HIDE_OVERLAY = "com.culinary.timer.HIDE_OVERLAY"
         private const val ACTION_START = "com.culinary.timer.START"
         private const val ACTION_PAUSE = "com.culinary.timer.PAUSE"
         private const val ACTION_RESUME = "com.culinary.timer.RESUME"
@@ -376,11 +440,16 @@ class TimerOverlayService : Service() {
         fun pause(context: Context) = command(context, ACTION_PAUSE)
         fun resume(context: Context) = command(context, ACTION_RESUME)
         fun stop(context: Context) = command(context, ACTION_STOP)
+        fun showOverlay(context: Context) = command(context, ACTION_SHOW_OVERLAY)
+        fun hideOverlay(context: Context) = command(context, ACTION_HIDE_OVERLAY)
 
         private inline fun command(context: Context, action: String, extras: Intent.() -> Unit = {}) {
             val intent = Intent(context, TimerOverlayService::class.java).setAction(action).apply(extras)
-            if (action == ACTION_PAUSE || action == ACTION_STOP) context.startService(intent)
-            else ContextCompat.startForegroundService(context, intent)
+            if (action == ACTION_PAUSE || action == ACTION_STOP || action == ACTION_SHOW_OVERLAY || action == ACTION_HIDE_OVERLAY) {
+                context.startService(intent)
+            } else {
+                ContextCompat.startForegroundService(context, intent)
+            }
         }
     }
 }
