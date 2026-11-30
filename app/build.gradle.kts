@@ -127,6 +127,7 @@ dependencies {
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.timber)
     implementation(libs.lottie.compose)
+    implementation(libs.coil.compose)
 
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)

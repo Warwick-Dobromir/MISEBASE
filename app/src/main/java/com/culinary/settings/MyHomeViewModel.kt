@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 data class MyHomeIdentityUiState(
     val isSignedIn: Boolean = false,
     val displayName: String = "尚未登录",
+    val avatarUrl: String? = null,
     val roleNames: String = "岗位信息尚未设置",
     val workspaceName: String = "尚未加入工作空间",
     val accountStatus: String = "未登录",
@@ -60,6 +61,7 @@ private fun IdentitySnapshot.toMyHomeUiState(): MyHomeIdentityUiState {
     return MyHomeIdentityUiState(
         isSignedIn = true,
         displayName = account.displayName,
+        avatarUrl = account.avatarUrl,
         roleNames = roleNames.takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: "岗位信息尚未设置",
         workspaceName = listOfNotNull(organization?.name, store?.name).joinToString(" / ")
             .ifBlank { "工作空间未选择" },

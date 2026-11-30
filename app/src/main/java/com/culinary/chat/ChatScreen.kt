@@ -68,7 +68,7 @@ fun ChatRoute(
                 "当前工作空间暂无会话",
                 "私聊与工作群组建立后，会在这里保留本机可查看的消息记录。",
             )
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            else -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 items(state.conversations, key = { it.id.value }) { conversation ->
                     ConversationRow(
                         conversation = conversation,

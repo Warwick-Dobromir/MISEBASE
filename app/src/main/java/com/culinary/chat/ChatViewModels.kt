@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.common.Clock
+import com.culinary.core.domain.model.AccountStatus
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.ChatConversation
 import com.culinary.core.domain.model.ChatMessage
@@ -32,6 +33,7 @@ data class ChatListUiState(
 class ChatListViewModel @Inject constructor(
     private val chatRepository: ChatRepository,
     private val identityRepository: IdentityRepository,
+    private val clock: Clock,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChatListUiState())
     val uiState: StateFlow<ChatListUiState> = _uiState.asStateFlow()
@@ -39,14 +41,15 @@ class ChatListViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             identityRepository.observeActiveSnapshot().collectLatest { snapshot ->
-                if (snapshot == null) {
+                if (snapshot == null || snapshot.account.status != AccountStatus.ACTIVE) {
                     _uiState.value = ChatListUiState(loading = false)
                 } else {
                     _uiState.value = ChatListUiState(loading = true, signedIn = true)
+                    val workspaceLeaseValid = snapshot.session.allowsOfflineAccess(clock.now().toEpochMilli())
                     chatRepository.observeConversations(
                         accountId = snapshot.account.id.value,
-                        organizationId = snapshot.session.organizationId?.value,
-                        storeId = snapshot.session.storeId?.value,
+                        organizationId = snapshot.session.organizationId?.value.takeIf { workspaceLeaseValid },
+                        storeId = snapshot.session.storeId?.value.takeIf { workspaceLeaseValid },
                     ).collect { conversations ->
                         _uiState.value = ChatListUiState(
                             loading = false,
@@ -79,13 +82,21 @@ class ChatDetailViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            identityRepository.observeActiveSnapshot().collect { snapshot ->
-                _uiState.update { it.copy(currentAccountId = snapshot?.account?.id?.value) }
-            }
-        }
-        viewModelScope.launch {
-            chatRepository.observeMessages(conversationId).collect { messages ->
-                _uiState.update { it.copy(messages = messages) }
+            identityRepository.observeActiveSnapshot().collectLatest { snapshot ->
+                if (snapshot == null || snapshot.account.status != AccountStatus.ACTIVE) {
+                    _uiState.update { it.copy(currentAccountId = null, messages = emptyList()) }
+                } else {
+                    val workspaceLeaseValid = snapshot.session.allowsOfflineAccess(clock.now().toEpochMilli())
+                    _uiState.update { it.copy(currentAccountId = snapshot.account.id.value) }
+                    chatRepository.observeMessages(
+                        conversationId = conversationId,
+                        accountId = snapshot.account.id.value,
+                        organizationId = snapshot.session.organizationId?.value.takeIf { workspaceLeaseValid },
+                        storeId = snapshot.session.storeId?.value.takeIf { workspaceLeaseValid },
+                    ).collect { messages ->
+                        _uiState.update { it.copy(messages = messages) }
+                    }
+                }
             }
         }
     }
@@ -95,7 +106,7 @@ class ChatDetailViewModel @Inject constructor(
         if (body.isEmpty()) return
         viewModelScope.launch {
             val snapshot = identityRepository.getActiveSnapshot()
-            if (snapshot == null) {
+            if (snapshot == null || snapshot.account.status != AccountStatus.ACTIVE) {
                 _uiState.update { it.copy(error = "当前账号未登录，消息未保存。") }
                 return@launch
             }

@@ -1,11 +1,13 @@
 package com.culinary.core.data.repository
 
 import androidx.room.withTransaction
+import com.culinary.core.common.Clock
 import com.culinary.core.common.CulinaryError
 import com.culinary.core.common.ErrorCode
 import com.culinary.core.common.Outcome
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.dao.ChatDao
+import com.culinary.core.database.dao.IdentityDao
 import com.culinary.core.database.entity.ChatConversationEntity
 import com.culinary.core.database.entity.ChatConversationWithParticipants
 import com.culinary.core.database.entity.ChatMessageEntity
@@ -33,6 +35,8 @@ import kotlinx.coroutines.flow.map
 class ChatRepositoryImpl @Inject constructor(
     private val database: CulinaryDatabase,
     private val dao: ChatDao,
+    private val identityDao: IdentityDao,
+    private val clock: Clock,
 ) : ChatRepository {
     override fun observeConversations(
         accountId: String,
@@ -43,16 +47,25 @@ class ChatRepositoryImpl @Inject constructor(
             rows.map { it.toDomain() }
         }
 
-    override fun observeMessages(conversationId: ConversationId): Flow<List<ChatMessage>> =
-        dao.observeMessages(conversationId.value).map { rows -> rows.map { it.toDomain() } }
+    override fun observeMessages(
+        conversationId: ConversationId,
+        accountId: String,
+        organizationId: String?,
+        storeId: String?,
+    ): Flow<List<ChatMessage>> =
+        dao.observeMessages(conversationId.value, accountId, organizationId, storeId)
+            .map { rows -> rows.map { it.toDomain() } }
 
     override suspend fun getCachedMessages(
         conversationId: ConversationId,
+        accountId: String,
+        organizationId: String?,
+        storeId: String?,
         beforeCreatedAt: Long?,
         limit: Int,
     ): List<ChatMessage> {
         require(limit in 1..200)
-        return dao.messages(conversationId.value, beforeCreatedAt, limit)
+        return dao.messages(conversationId.value, accountId, organizationId, storeId, beforeCreatedAt, limit)
             .asReversed()
             .map { it.toDomain() }
     }
@@ -60,6 +73,22 @@ class ChatRepositoryImpl @Inject constructor(
     override suspend fun createConversation(conversation: ChatConversation): Outcome<ChatConversation> =
         runCatching {
             database.withTransaction {
+                if (!hasCurrentAccount(conversation.createdBy.value)) {
+                    return@withTransaction Outcome.Failure(
+                        CulinaryError.Data("当前账号无权创建会话", ErrorCode.CHAT_001, retryable = false),
+                    )
+                }
+                if (conversation.kind == ConversationKind.WORKSPACE_GROUP &&
+                    !hasWorkspaceAccess(
+                        conversation.createdBy.value,
+                        conversation.organizationId?.value,
+                        conversation.storeId?.value,
+                    )
+                ) {
+                    return@withTransaction Outcome.Failure(
+                        CulinaryError.Data("当前账号已无权访问该组织或门店", ErrorCode.CHAT_001, retryable = false),
+                    )
+                }
                 val entity = conversation.toEntity()
                 val existing = entity.directKey?.let { dao.directConversation(it) }
                     ?: dao.conversation(conversation.id.value)?.conversation
@@ -108,6 +137,11 @@ class ChatRepositoryImpl @Inject constructor(
         }
         return runCatching {
             database.withTransaction {
+                if (!hasCurrentAccount(message.senderAccountId.value)) {
+                    return@withTransaction Outcome.Failure(
+                        CulinaryError.Data("当前账号未通过身份校验，消息未入队", ErrorCode.CHAT_001, retryable = false),
+                    )
+                }
                 val conversation = dao.conversation(message.conversationId.value)
                     ?: return@withTransaction Outcome.Failure(
                         CulinaryError.NotFound("chat_conversation", message.conversationId.value),
@@ -119,6 +153,17 @@ class ChatRepositoryImpl @Inject constructor(
                             code = ErrorCode.CHAT_001,
                             retryable = false,
                         ),
+                    )
+                }
+                if (conversation.conversation.kind == ConversationKind.WORKSPACE_GROUP &&
+                    !hasWorkspaceAccess(
+                        message.senderAccountId.value,
+                        conversation.conversation.organizationId,
+                        conversation.conversation.storeId,
+                    )
+                ) {
+                    return@withTransaction Outcome.Failure(
+                        CulinaryError.Data("该账号已不属于当前工作空间，消息未入队", ErrorCode.CHAT_001, retryable = false),
                     )
                 }
                 val existing = dao.message(message.id.value)
@@ -153,6 +198,35 @@ class ChatRepositoryImpl @Inject constructor(
 
     override suspend fun findMessage(messageId: MessageId): ChatMessage? =
         dao.message(messageId.value)?.toDomain()
+
+    private suspend fun hasCurrentAccount(accountId: String): Boolean {
+        val session = identityDao.activeSession() ?: return false
+        val account = identityDao.account(accountId) ?: return false
+        return session.accountId == accountId && account.status == "ACTIVE"
+    }
+
+    private suspend fun hasWorkspaceAccess(
+        accountId: String,
+        organizationId: String?,
+        storeId: String?,
+    ): Boolean {
+        if (organizationId.isNullOrBlank()) return false
+        val session = identityDao.activeSession() ?: return false
+        val now = clock.now().toEpochMilli()
+        if (session.accountId != accountId ||
+            session.organizationId != organizationId ||
+            (storeId != null && session.storeId != storeId) ||
+            now < session.lastVerifiedAt ||
+            now >= session.leaseExpiresAt
+        ) return false
+        val account = identityDao.account(accountId) ?: return false
+        if (account.status != "ACTIVE") return false
+        return if (storeId == null) {
+            identityDao.hasActiveOrganizationMembership(accountId, organizationId)
+        } else {
+            identityDao.hasActiveMembership(accountId, organizationId, storeId)
+        }
+    }
 
     private fun transportUnavailable(): Outcome.Failure =
         Outcome.Failure(

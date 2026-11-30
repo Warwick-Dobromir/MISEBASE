@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.culinary.core.designsystem.icon.CulinaryIcons
@@ -78,20 +80,29 @@ internal fun MyHomeScreen(
                 .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.lg),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 真实头像接入前保留固定图片区域，不用封面图或卡片代替。
+            // 头像使用账号资料中的图片地址；未设置头像时显示统一占位符。
             Box(
                 modifier = Modifier
-                    .size(width = 108.dp, height = 132.dp)
+                    .size(112.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = CulinaryIcons.Profile,
-                    contentDescription = "个人头像位置",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(48.dp),
-                )
+                if (!identity.avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = identity.avatarUrl,
+                        contentDescription = "个人头像",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        imageVector = CulinaryIcons.Profile,
+                        contentDescription = "个人头像",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(48.dp),
+                    )
+                }
             }
             Spacer(Modifier.width(CulinarySpacing.md))
             Column(
@@ -139,7 +150,7 @@ internal fun MyHomeScreen(
         ) {
             ProfileMetric("入职时间", identity.joinedAt)
             ProfileMetric("当前岗位", identity.roleNames)
-            ProfileMetric("工作状态", identity.accountStatus)
+            ProfileMetric("账号状态", identity.accountStatus)
         }
         MyDivider()
         Column(
@@ -149,7 +160,7 @@ internal fun MyHomeScreen(
         ) {
             Spacer(Modifier.height(CulinarySpacing.lg))
             MySectionHeading("动态与消息", "ACTIVITY")
-            MyEntryRow(CulinaryIcons.Profile, "内部通讯", "私聊、工作群组", "内部消息", onClick = onOpenChat)
+            MyEntryRow(CulinaryIcons.Profile, "内部通讯", "私聊、工作群组", onClick = onOpenChat)
             MyEntryRow(CulinaryIcons.Info, "工作通知", "公告、排班、岗位变动")
             MyEntryRow(CulinaryIcons.History, "待处理事项", "审批、授权、档案确认")
             Spacer(Modifier.height(CulinarySpacing.sm))

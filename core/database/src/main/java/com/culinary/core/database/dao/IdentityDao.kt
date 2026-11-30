@@ -51,6 +51,18 @@ interface IdentityDao {
         SELECT EXISTS(
             SELECT 1 FROM identity_membership m
             INNER JOIN identity_organization o ON o.organization_id = m.organization_id
+            WHERE m.account_id = :accountId
+              AND m.organization_id = :organizationId
+              AND m.status = 'ACTIVE'
+              AND o.status = 'ACTIVE'
+        )
+    """)
+    suspend fun hasActiveOrganizationMembership(accountId: String, organizationId: String): Boolean
+
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM identity_membership m
+            INNER JOIN identity_organization o ON o.organization_id = m.organization_id
             LEFT JOIN identity_store s ON s.store_id = m.store_id
             WHERE m.account_id = :accountId
               AND m.organization_id = :organizationId
