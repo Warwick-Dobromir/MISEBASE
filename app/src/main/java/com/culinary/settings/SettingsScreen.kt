@@ -83,6 +83,7 @@ fun SettingsRoute(
     val expiryTestViewModel: ExpiryScanTestViewModel = hiltViewModel()
     val expiryTestState by expiryTestViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showSoftwareSettings by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) expiryTestViewModel.scanInventory() else expiryTestViewModel.notificationPermissionDenied()
@@ -115,49 +116,57 @@ fun SettingsRoute(
             viewModel.exportDiagnostics(uri)
         }
 
-    SettingsScreen(
-        state = state,
-        onOpenUnits = onOpenUnits,
-        onOpenBatchHistory = onOpenBatchHistory,
-        onOpenInventoryLedger = onOpenInventoryLedger,
-        onOpenPlanRecycleBin = onOpenPlanRecycleBin,
-        onBackupClick = { backupLauncher.launch("MISEBASE-backup-${fileStamp()}.zip") },
-        onRestoreClick = { restoreLauncher.launch(RESTORE_MIME_TYPES) },
-        onConfirmRestore = viewModel::confirmRestore,
-        onCancelRestore = viewModel::cancelRestore,
-        onRestart = { restartApplication(context) },
-        onExportDiagnostics = { diagnosticsLauncher.launch("MISEBASE-diagnostics-${fileStamp()}.txt") },
-        onCopyFailureLogs = { text ->
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("MISEBASE 失败记录", text))
-        },
-        onShowLicenses = viewModel::showLicenses,
-        onDismissLicenses = viewModel::dismissLicenses,
-        onReimportSeed = viewModel::reimportSeed,
-        onClearSeed = viewModel::clearSeed,
-        onRestoreRecycleItem = viewModel::restoreRecycleItem,
-        onDeleteRecycleItem = viewModel::permanentlyDeleteRecycleItem,
-        onDismissRecycleMessage = viewModel::clearRecycleBinMessage,
-        expiryScanTestState = expiryTestState,
-        onScanTestClick = {
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-                exactAlarmPermissionLauncher.launch(
-                    Intent(
-                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        android.net.Uri.parse("package:${context.packageName}"),
-                    ),
-                )
-            } else if (Build.VERSION.SDK_INT >= 33 &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                expiryTestViewModel.scanInventory()
-            }
-        },
-        modifier = modifier,
-    )
+    if (showSoftwareSettings) {
+        SettingsScreen(
+            state = state,
+            onOpenUnits = onOpenUnits,
+            onOpenBatchHistory = onOpenBatchHistory,
+            onOpenInventoryLedger = onOpenInventoryLedger,
+            onOpenPlanRecycleBin = onOpenPlanRecycleBin,
+            onBackupClick = { backupLauncher.launch("MISEBASE-backup-${fileStamp()}.zip") },
+            onRestoreClick = { restoreLauncher.launch(RESTORE_MIME_TYPES) },
+            onConfirmRestore = viewModel::confirmRestore,
+            onCancelRestore = viewModel::cancelRestore,
+            onRestart = { restartApplication(context) },
+            onExportDiagnostics = { diagnosticsLauncher.launch("MISEBASE-diagnostics-${fileStamp()}.txt") },
+            onCopyFailureLogs = { text ->
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("MISEBASE 失败记录", text))
+            },
+            onShowLicenses = viewModel::showLicenses,
+            onDismissLicenses = viewModel::dismissLicenses,
+            onReimportSeed = viewModel::reimportSeed,
+            onClearSeed = viewModel::clearSeed,
+            onRestoreRecycleItem = viewModel::restoreRecycleItem,
+            onDeleteRecycleItem = viewModel::permanentlyDeleteRecycleItem,
+            onDismissRecycleMessage = viewModel::clearRecycleBinMessage,
+            expiryScanTestState = expiryTestState,
+            onScanTestClick = {
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                    exactAlarmPermissionLauncher.launch(
+                        Intent(
+                            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            android.net.Uri.parse("package:${context.packageName}"),
+                        ),
+                    )
+                } else if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    expiryTestViewModel.scanInventory()
+                }
+            },
+            modifier = modifier,
+            onBack = { showSoftwareSettings = false },
+        )
+    } else {
+        MyHomeScreen(
+            onOpenSoftwareSettings = { showSoftwareSettings = true },
+            modifier = modifier,
+        )
+    }
 }
 
 @Suppress("LongMethod") // 设置页由多个独立分节组成，统一编排入口状态
@@ -185,6 +194,7 @@ internal fun SettingsScreen(
     onScanTestClick: () -> Unit,
     onOpenPlanRecycleBin: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     var showSeedClearConfirm by remember { mutableStateOf(false) }
     var permanentDeleteTarget by remember { mutableStateOf<RecycleBinItem?>(null) }
@@ -195,9 +205,31 @@ internal fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = CulinarySpacing.xl),
     ) {
+        if (onBack != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = CulinaryIcons.Back,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "我的",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = CulinarySpacing.xs),
+                )
+            }
+        }
         BrandPageHeader(
-            title = "我的",
-            supporting = "PREFERENCES",
+            title = "软件设置",
+            supporting = "SYSTEM",
         )
         CulinaryRule()
         Column(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {

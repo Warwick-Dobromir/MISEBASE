@@ -1,0 +1,282 @@
+package com.culinary.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.culinary.core.designsystem.icon.CulinaryIcons
+import com.culinary.core.designsystem.theme.CulinarySpacing
+
+/**
+ * 「我的」个人档案式首页。只呈现个人摘要与功能目录；
+ * 个人档案、员工组织和内部通讯的业务页面在对应功能落地时接入。
+ */
+@Composable
+internal fun MyHomeScreen(
+    onOpenSoftwareSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = CulinarySpacing.xl),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "我的",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Icon(
+                imageVector = CulinaryIcons.Settings,
+                contentDescription = "软件设置",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenSoftwareSettings)
+                    .padding(2.dp),
+            )
+        }
+        MyDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // 真实头像接入前保留固定图片区域，不用封面图或卡片代替。
+            Box(
+                modifier = Modifier
+                    .size(width = 108.dp, height = 132.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CulinaryIcons.Profile,
+                    contentDescription = "个人头像位置",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(48.dp),
+                )
+            }
+            Spacer(Modifier.width(CulinarySpacing.md))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = "个人姓名",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = "岗位信息尚未设置",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "AVELOR / MAIN WORKSPACE",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondary),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = "工作状态待设置",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+            }
+        }
+        MyDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.lg),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            ProfileMetric("入职时间", "—")
+            ProfileMetric("当前岗位", "—")
+            ProfileMetric("工作状态", "待设置")
+        }
+        MyDivider()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal),
+        ) {
+            Spacer(Modifier.height(CulinarySpacing.lg))
+            MySectionHeading("动态与消息", "ACTIVITY")
+            MyEntryRow(CulinaryIcons.Profile, "内部通讯", "私聊、工作群组", "内部消息")
+            MyEntryRow(CulinaryIcons.Info, "工作通知", "公告、排班、岗位变动")
+            MyEntryRow(CulinaryIcons.History, "待处理事项", "审批、授权、档案确认")
+            Spacer(Modifier.height(CulinarySpacing.sm))
+            MyDivider()
+            Spacer(Modifier.height(CulinarySpacing.md))
+            MySectionHeading("个人与工作", "PERSONAL & ORGANIZATION")
+            MyEntryRow(CulinaryIcons.Archive, "个人档案", "个人资料、岗位记录、工作经历")
+            MyEntryRow(CulinaryIcons.Profile, "员工与组织", "员工资料、岗位管理、权限管理")
+            MyEntryRow(CulinaryIcons.Profile, "通讯录", "员工查询、联系信息授权")
+            Spacer(Modifier.height(CulinarySpacing.sm))
+            MyDivider()
+            Spacer(Modifier.height(CulinarySpacing.md))
+            MySectionHeading("软件", "SYSTEM")
+            MyEntryRow(
+                CulinaryIcons.Settings,
+                "软件设置",
+                "偏好设置、数据管理、备份与恢复",
+                onClick = onOpenSoftwareSettings,
+            )
+            MyEntryRow(
+                CulinaryIcons.Info,
+                "关于 AVELOR",
+                "版本信息与软件说明",
+                onClick = onOpenSoftwareSettings,
+            )
+            Spacer(Modifier.height(CulinarySpacing.lg))
+        }
+    }
+}
+
+@Composable
+private fun ProfileMetric(
+    label: String,
+    value: String,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun MySectionHeading(
+    title: String,
+    supporting: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = CulinarySpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            supporting,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun MyEntryRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String,
+    trailing: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(vertical = CulinarySpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(CulinarySpacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (trailing != null) {
+                Text(trailing, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+            } else if (onClick != null) {
+                Icon(
+                    imageVector = CulinaryIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        MyDivider()
+    }
+}
+
+@Composable
+private fun MyDivider() {
+    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+}
