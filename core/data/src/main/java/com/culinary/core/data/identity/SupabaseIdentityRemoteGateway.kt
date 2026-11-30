@@ -77,17 +77,54 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
         RemoteIdentitySession(snapshot, access, vault.refreshToken() ?: error("刷新令牌不存在"))
     }
 
-    override suspend fun revokeInvitation(invitationId: InvitationId) =
-        unsupported<Unit>("撤销邀请接口尚未部署")
+    override suspend fun revokeInvitation(invitationId: InvitationId): Outcome<Unit> = safe {
+        request("/rest/v1/rpc/revoke_identity_invitation", "POST",
+            JSONObject().put("p_invitation_id", invitationId.value), vault.accessToken() ?: error("请先登录"))
+        Unit
+    }
 
-    override suspend fun listEmployees(organizationId: OrganizationId, storeId: StoreId?) =
-        unsupported<List<EmployeeDirectoryEntry>>("员工目录接口尚未部署")
+    override suspend fun listEmployees(organizationId: OrganizationId, storeId: StoreId?): Outcome<List<EmployeeDirectoryEntry>> = safe {
+        val result = request("/rest/v1/rpc/list_identity_employees", "POST",
+            JSONObject().put("p_organization_id", organizationId.value)
+                .put("p_store_id", storeId?.value ?: JSONObject.NULL), vault.accessToken() ?: error("请先登录"))
+        val rows = result.optJSONArray("_array") ?: JSONArray()
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            val account = row.getJSONObject("account")
+            val membership = row.getJSONObject("membership")
+            EmployeeDirectoryEntry(
+                account = AccountProfile(AccountId(account.getString("id")), account.getString("displayName"),
+                    account.nullString("email"), account.nullString("phone"), account.nullString("avatarUrl"),
+                    AccountStatus.valueOf(account.getString("status")), account.getLong("createdAt"), account.getLong("updatedAt")),
+                membership = OrganizationMembership(MembershipId(membership.getString("id")),
+                    AccountId(membership.getString("accountId")), OrganizationId(membership.getString("organizationId")),
+                    membership.nullString("storeId")?.let(::StoreId), MembershipStatus.valueOf(membership.getString("status")),
+                    membership.nullLong("joinedAt"), membership.getLong("updatedAt")),
+                roles = row.optJSONArray("roles")?.let { roles ->
+                    (0 until roles.length()).map { roleIndex ->
+                        val role = roles.getJSONObject(roleIndex)
+                        OrganizationRole(RoleId(role.getString("id")), OrganizationId(role.getString("organizationId")),
+                            role.nullString("storeId")?.let(::StoreId), role.getString("code"), role.getString("name"),
+                            role.optBoolean("active"))
+                    }
+                } ?: emptyList(),
+            )
+        }
+    }
 
-    override suspend fun updateMembershipRoles(membershipId: MembershipId, roleIds: Set<RoleId>) =
-        unsupported<Unit>("岗位分配接口尚未部署")
+    override suspend fun updateMembershipRoles(membershipId: MembershipId, roleIds: Set<RoleId>): Outcome<Unit> = safe {
+        request("/rest/v1/rpc/update_identity_membership_roles", "POST",
+            JSONObject().put("p_membership_id", membershipId.value)
+                .put("p_role_ids", JSONArray(roleIds.map { it.value })), vault.accessToken() ?: error("请先登录"))
+        Unit
+    }
 
-    override suspend fun setMembershipStatus(membershipId: MembershipId, status: MembershipStatus) =
-        unsupported<Unit>("成员状态管理接口尚未部署")
+    override suspend fun setMembershipStatus(membershipId: MembershipId, status: MembershipStatus): Outcome<Unit> = safe {
+        request("/rest/v1/rpc/set_identity_membership_status", "POST",
+            JSONObject().put("p_membership_id", membershipId.value).put("p_status", status.name),
+            vault.accessToken() ?: error("请先登录"))
+        Unit
+    }
 
     override suspend fun updateProfile(displayName: String, avatarUrl: String?): Outcome<IdentitySnapshot> = safe {
         rpcSnapshot("update_identity_profile", JSONObject()
@@ -129,7 +166,9 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
                 }.getOrDefault("")
                 error(message.ifBlank { "云端请求失败（HTTP " + status + "）" })
             }
-            if (text.isBlank()) JSONObject() else JSONObject(text)
+            if (text.isBlank()) JSONObject() else if (text.trimStart().startsWith("[")) {
+                JSONObject().put("_array", JSONArray(text))
+            } else JSONObject(text)
         } finally {
             connection.disconnect()
         }
