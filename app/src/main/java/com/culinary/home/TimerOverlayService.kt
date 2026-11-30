@@ -91,8 +91,14 @@ class TimerOverlayService : Service() {
                 if (Settings.canDrawOverlays(this)) showOverlay()
             }
             ACTION_HIDE_OVERLAY -> {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
+                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                prefs.edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
                 removeOverlay()
+                if (prefs.getBoolean(KEY_COMPLETED, false)) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
             }
             ACTION_COMPLETE -> {
                 completeTimer()
@@ -137,10 +143,12 @@ class TimerOverlayService : Service() {
                 return START_NOT_STICKY
             }
             else -> {
-                if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_RUNNING, false)) {
+                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                if (!prefs.getBoolean(KEY_RUNNING, false) && !prefs.getBoolean(KEY_COMPLETED, false)) {
                     stopSelf()
                     return START_NOT_STICKY
                 }
+                if (prefs.getBoolean(KEY_COMPLETED, false) && Settings.canDrawOverlays(this)) showOverlay()
             }
         }
 
