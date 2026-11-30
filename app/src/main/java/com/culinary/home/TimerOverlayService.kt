@@ -87,6 +87,7 @@ class TimerOverlayService : Service() {
                 val left = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
                 prefs.edit().putInt(KEY_REMAINING, ((left + 999L) / 1000L).toInt())
                     .putLong(KEY_END_AT, 0L).putBoolean(KEY_RUNNING, false).apply()
+                cancelCompletionAlarm()
                 removeOverlay()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 return START_NOT_STICKY
@@ -99,6 +100,7 @@ class TimerOverlayService : Service() {
                     .putBoolean(KEY_RUNNING, true).apply()
             }
             ACTION_STOP -> {
+                cancelCompletionAlarm()
                 clearState()
                 stopSelf()
                 return START_NOT_STICKY
@@ -111,6 +113,7 @@ class TimerOverlayService : Service() {
             }
         }
 
+        scheduleCompletionAlarm()
         val remaining = remainingSeconds()
         startForeground(NOTIFICATION_ID, buildNotification(remaining))
         if (Settings.canDrawOverlays(this)) showOverlay()
@@ -234,6 +237,7 @@ class TimerOverlayService : Service() {
     }
 
     private fun completeTimer() {
+        cancelCompletionAlarm()
         val label = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LABEL, "").orEmpty()
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notification)
@@ -255,6 +259,36 @@ class TimerOverlayService : Service() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
+
+    private fun scheduleCompletionAlarm() {
+        val endAt = getSharedPreferences(PREFS, MODE_PRIVATE).getLong(KEY_END_AT, 0L)
+        if (endAt <= 0L) return
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        val pending = completionPendingIntent()
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, pending)
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, pending)
+            }
+        }.onFailure {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, pending)
+        }
+    }
+
+    private fun cancelCompletionAlarm() {
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        alarmManager.cancel(completionPendingIntent())
+    }
+
+    private fun completionPendingIntent(): PendingIntent =
+        PendingIntent.getBroadcast(
+            this,
+            723,
+            Intent(this, TimerCompletionReceiver::class.java)
+                .setAction(TimerCompletionReceiver.ACTION_COMPLETE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     private fun updateForegroundNotification(seconds: Int) {
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
