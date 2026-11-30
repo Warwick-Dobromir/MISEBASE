@@ -147,11 +147,12 @@ private fun HomeUnderTest(
     var state by remember {
         mutableStateOf(
             HomeUiState(
-                purchases = listOf(
-                    HomePurchaseRecord("vegetables", "今日蔬菜采购", "待采购", "2026.11.08", "08:30"),
-                    HomePurchaseRecord("dairy", "乳制品补充", "待采购", "2026.11.07", "16:20"),
-                    HomePurchaseRecord("meat", "肉类及高汤原料", "待采购", "2026.11.07", "10:15"),
-                ),
+                purchases =
+                    listOf(
+                        HomePurchaseRecord("vegetables", "今日蔬菜采购", "待采购", "2026.11.08", "08:30"),
+                        HomePurchaseRecord("dairy", "乳制品补充", "待采购", "2026.11.07", "16:20"),
+                        HomePurchaseRecord("meat", "肉类及高汤原料", "待采购", "2026.11.07", "10:15"),
+                    ),
             ),
         )
     }
