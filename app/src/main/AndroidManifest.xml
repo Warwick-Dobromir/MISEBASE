@@ -25,6 +25,20 @@
         android:theme="@style/Theme.MISEBASE">
 
         <receiver
+            android:name=".home.TimerCompletionReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <service
+            android:name=".home.TimerOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Active cooking timer with user-visible countdown overlay" />
+        </service>
+
+        <receiver
             android:name=".settings.ExpiryReminderAlarmReceiver"
             android:enabled="true"
             android:exported="false" />
