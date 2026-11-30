@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -39,9 +40,22 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     }
     var brandSequenceFinished by remember { mutableStateOf(false) }
     val revealProgress = remember { Animatable(0f) }
+    var homePrepared by remember { mutableStateOf(false) }
 
+    // 主页只在品牌动画结束后初始化；先让 NavHost 完成两帧绘制，再启动揭幕，
+    // 避免首次组合大量页面时与品牌动画争抢主线程和 GPU 帧时间。
     LaunchedEffect(brandSequenceFinished, state) {
         if (brandSequenceFinished && state == StartupState.Ready) {
+            withFrameNanos { }
+            withFrameNanos { }
+            homePrepared = true
+        } else {
+            homePrepared = false
+        }
+    }
+
+    LaunchedEffect(brandSequenceFinished, state, homePrepared) {
+        if (brandSequenceFinished && homePrepared && state == StartupState.Ready) {
             revealProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 1_050, easing = FastOutSlowInEasing),
@@ -65,13 +79,15 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
 
         when (val current = state) {
             StartupState.Ready -> {
-                // 提前组合主页并在品牌画面下方完成首帧准备，避免揭幕开始时才创建 NavHost。
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CenterRevealShape(revealProgress.value)),
-                ) {
-                    CulinaryNavHost()
+                // 品牌动画结束后才初始化主页；首帧稳定后再开始中心揭幕。
+                if (brandSequenceFinished) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CenterRevealShape(revealProgress.value)),
+                    ) {
+                        CulinaryNavHost()
+                    }
                 }
             }
             is StartupState.Incompatible -> {
