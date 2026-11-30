@@ -101,6 +101,7 @@ class TimerOverlayService : Service() {
                 }
             }
             ACTION_COMPLETE -> {
+                startForeground(NOTIFICATION_ID, buildNotification(0))
                 completeTimer()
                 return START_NOT_STICKY
             }
