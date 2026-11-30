@@ -80,6 +80,8 @@ fun SettingsRoute(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val myHomeViewModel: MyHomeViewModel = hiltViewModel()
+    val myHomeIdentity by myHomeViewModel.uiState.collectAsStateWithLifecycle()
     val expiryTestViewModel: ExpiryScanTestViewModel = hiltViewModel()
     val expiryTestState by expiryTestViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -164,6 +166,7 @@ fun SettingsRoute(
     } else {
         MyHomeScreen(
             onOpenSoftwareSettings = { showSoftwareSettings = true },
+            identity = myHomeIdentity,
             modifier = modifier,
         )
     }
