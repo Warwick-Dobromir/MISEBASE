@@ -208,16 +208,19 @@ fun HomeTimerRoute(
     }
 
     fun savePreset(preset: TimerPreset) {
-        presets = if (presets.any { it.id == preset.id }) {
-            presets.map { if (it.id == preset.id) preset else it }
-        } else {
+        val isNewPreset = presets.none { it.id == preset.id }
+        val targetPage = if (isNewPreset) presets.size / PRESET_PAGE_SIZE else null
+        presets = if (isNewPreset) {
             presets + preset
+        } else {
+            presets.map { if (it.id == preset.id) preset else it }
         }
         showPresetEditor = false
         editingPreset = null
-        scope.launch {
-            val lastPage = (presets.size - 1).coerceAtLeast(0) / PRESET_PAGE_SIZE
-            presetListState.animateScrollToItem(lastPage)
+        if (targetPage != null) {
+            scope.launch {
+                presetListState.animateScrollToItem(targetPage)
+            }
         }
     }
 
@@ -401,6 +404,7 @@ fun HomeTimerRoute(
 }
 
 @Suppress("LongMethod")
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PresetTimeSection(
     presets: List<TimerPreset>,
@@ -409,7 +413,6 @@ private fun PresetTimeSection(
     onSelect: (TimerPreset) -> Unit,
     onEdit: (TimerPreset) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     Column(modifier = Modifier.fillMaxWidth()) {
         CulinaryRule()
         Row(
@@ -427,83 +430,55 @@ private fun PresetTimeSection(
             TimerTextAction(
                 text = "＋ " + stringResource(R.string.home_timer_add_preset),
                 onClick = onAdd,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
-        val slotCount = timerPresetSlotCount(presets.size)
-        val slots: List<TimerPreset?> = List(slotCount) { index -> presets.getOrNull(index) }
-        val pages = slots.chunked(PRESET_PAGE_SIZE)
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(164.dp)
-                .padding(horizontal = CulinarySpacing.pageHorizontal),
-        ) {
-            val tileWidth = (maxWidth - 24.dp) / 3
-            LazyRow(
-                state = listState,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(pages) { page ->
-                    Column(
-                        modifier = Modifier.width(maxWidth),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            page.take(3).forEach { preset ->
-                                TimerPresetTile(
-                                    preset = preset,
-                                    modifier = Modifier.width(tileWidth),
-                                    onAdd = onAdd,
-                                    onSelect = { preset?.let(onSelect) },
-                                    onEdit = { preset?.let(onEdit) },
-                                )
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            page.drop(3).take(3).forEach { preset ->
-                                TimerPresetTile(
-                                    preset = preset,
-                                    modifier = Modifier.width(tileWidth),
-                                    onAdd = onAdd,
-                                    onSelect = { preset?.let(onSelect) },
-                                    onEdit = { preset?.let(onEdit) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            androidx.compose.animation.AnimatedVisibility(
-                visible = listState.firstVisibleItemIndex > 0 ||
-                    listState.firstVisibleItemScrollOffset > 0,
+        val pages = presets.chunked(PRESET_PAGE_SIZE)
+        if (pages.isNotEmpty()) {
+            BoxWithConstraints(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 2.dp, bottom = 1.dp),
-                enter = fadeIn(tween(160)),
-                exit = fadeOut(tween(120)),
+                    .fillMaxWidth()
+                    .height(164.dp)
+                    .padding(horizontal = CulinarySpacing.pageHorizontal),
             ) {
-                Surface(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            scope.launch { listState.animateScrollToItem(0) }
-                        },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                    shadowElevation = 1.dp,
+                val tileWidth = (maxWidth - 24.dp) / 3
+                val snapBehavior = rememberSnapFlingBehavior(
+                    lazyListState = listState,
+                    snapPosition = SnapPosition.Start,
+                )
+                LazyRow(
+                    state = listState,
+                    flingBehavior = snapBehavior,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "‹‹",
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
+                    items(pages) { page ->
+                        Column(
+                            modifier = Modifier.width(maxWidth),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            repeat(2) { rowIndex ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    repeat(3) { columnIndex ->
+                                        val preset = page.getOrNull(rowIndex * 3 + columnIndex)
+                                        if (preset == null) {
+                                            Spacer(
+                                                modifier = Modifier
+                                                    .width(tileWidth)
+                                                    .height(78.dp),
+                                            )
+                                        } else {
+                                            TimerPresetTile(
+                                                preset = preset,
+                                                modifier = Modifier.width(tileWidth),
+                                                onSelect = { onSelect(preset) },
+                                                onEdit = { onEdit(preset) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -514,9 +489,8 @@ private fun PresetTimeSection(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimerPresetTile(
-    preset: TimerPreset?,
+    preset: TimerPreset,
     modifier: Modifier = Modifier,
-    onAdd: () -> Unit,
     onSelect: () -> Unit,
     onEdit: () -> Unit,
 ) {
@@ -525,38 +499,25 @@ private fun TimerPresetTile(
             .height(78.dp)
             .combinedClickable(
                 role = Role.Button,
-                onClick = { if (preset == null) onAdd() else onSelect() },
-                onLongClick = { if (preset != null) onEdit() },
+                onClick = onSelect,
+                onLongClick = onEdit,
             )
             .padding(horizontal = 5.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        if (preset == null) {
-            Text(
-                text = "＋ " + stringResource(R.string.home_timer_new_placeholder),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.home_timer_placeholder_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
-            )
-        } else {
-            Text(
-                text = preset.name,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = formatTimerDuration(preset.seconds),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
-        }
+        Text(
+            text = preset.name,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = formatTimerDuration(preset.seconds),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
         Spacer(modifier = Modifier.weight(1f))
         CulinaryRule()
     }
@@ -711,12 +672,13 @@ private fun TimerTextAction(
     onClick: () -> Unit,
     emphasized: Boolean = false,
     enabled: Boolean = true,
+    color: androidx.compose.ui.graphics.Color? = null,
 ) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = if (!enabled) MaterialTheme.colorScheme.outline
-        else if (emphasized) MaterialTheme.colorScheme.secondary
+        else color ?: if (emphasized) MaterialTheme.colorScheme.secondary
         else MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
         modifier = Modifier
