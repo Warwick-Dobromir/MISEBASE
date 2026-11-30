@@ -330,41 +330,30 @@ class TimerOverlayService : Service() {
                     if (moved) {
                         val screenWidth = resources.displayMetrics.widthPixels
                         val screenHeight = resources.displayMetrics.heightPixels
-                        val maxX = (screenWidth - view.width).coerceAtLeast(0)
-                        val maxY = (screenHeight - view.height).coerceAtLeast(0)
-                        val clampedDx = dx.coerceIn((dragOriginX - maxX).toFloat(), dragOriginX.toFloat())
-                        val clampedDy = dy.coerceIn(-dragOriginY.toFloat(), (maxY - dragOriginY).toFloat())
-                        // Move the view with a hardware transform during the gesture; commit the window position once on release.
-                        view.translationX = clampedDx
-                        view.translationY = clampedDy
+                        params.x = (dragOriginX - dx).toInt().coerceIn(0, (screenWidth - view.width).coerceAtLeast(0))
+                        params.y = (dragOriginY + dy).toInt().coerceIn(0, (screenHeight - view.height).coerceAtLeast(0))
+                        try {
+                            windowManager?.updateViewLayout(root, params)
+                        } catch (_: IllegalArgumentException) {
+                            // The overlay may have been removed while the finger is moving.
+                        }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val wasDrag = moved
-                    if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP) {
+                    if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP && !isOverTrash(event.rawX, event.rawY, dp)) {
                         val dx = event.rawX - dragStartX
                         val dy = event.rawY - dragStartY
                         val screenWidth = resources.displayMetrics.widthPixels
                         val screenHeight = resources.displayMetrics.heightPixels
-                        val maxX = (screenWidth - view.width).coerceAtLeast(0)
-                        val maxY = (screenHeight - view.height).coerceAtLeast(0)
-                        val clampedDx = dx.coerceIn((dragOriginX - maxX).toFloat(), dragOriginX.toFloat())
-                        val clampedDy = dy.coerceIn(-dragOriginY.toFloat(), (maxY - dragOriginY).toFloat())
-                        if (!isOverTrash(event.rawX, event.rawY, dp)) {
-                            params.x = (dragOriginX - clampedDx).toInt()
-                            params.y = (dragOriginY + clampedDy).toInt()
-                            view.translationX = 0f
-                            view.translationY = 0f
-                            try {
-                                windowManager?.updateViewLayout(root, params)
-                            } catch (_: IllegalArgumentException) {
-                                // Ignore a release racing with overlay removal.
-                            }
+                        params.x = (dragOriginX - dx).toInt().coerceIn(0, (screenWidth - view.width).coerceAtLeast(0))
+                        params.y = (dragOriginY + dy).toInt().coerceIn(0, (screenHeight - view.height).coerceAtLeast(0))
+                        try {
+                            windowManager?.updateViewLayout(root, params)
+                        } catch (_: IllegalArgumentException) {
+                            // Ignore a release racing with overlay removal.
                         }
-                    } else if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
-                        view.translationX = 0f
-                        view.translationY = 0f
                     }
                     dragging = false
                     if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP && isOverTrash(event.rawX, event.rawY, dp)) {
