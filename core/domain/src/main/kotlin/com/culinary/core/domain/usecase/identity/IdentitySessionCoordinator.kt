@@ -4,14 +4,14 @@ import com.culinary.core.common.Clock
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.EmployeeDirectoryEntry
 import com.culinary.core.domain.model.EmployeeInvitation
+import com.culinary.core.domain.model.IdentitySnapshot
 import com.culinary.core.domain.model.InvitationId
 import com.culinary.core.domain.model.MembershipId
 import com.culinary.core.domain.model.MembershipStatus
 import com.culinary.core.domain.model.OrganizationId
+import com.culinary.core.domain.model.RemoteIdentitySession
 import com.culinary.core.domain.model.RoleId
 import com.culinary.core.domain.model.StoreId
-import com.culinary.core.domain.model.IdentitySnapshot
-import com.culinary.core.domain.model.RemoteIdentitySession
 import com.culinary.core.domain.platform.CredentialVault
 import com.culinary.core.domain.repository.IdentityRemoteGateway
 import com.culinary.core.domain.repository.IdentityRepository
@@ -105,7 +105,10 @@ class IdentitySessionCoordinator(
             is Outcome.Failure -> result
         }
 
-    suspend fun listEmployees(organizationId: OrganizationId, storeId: StoreId?): Outcome<List<EmployeeDirectoryEntry>> =
+    suspend fun listEmployees(
+        organizationId: OrganizationId,
+        storeId: StoreId?,
+    ): Outcome<List<EmployeeDirectoryEntry>> =
         gateway.listEmployees(organizationId, storeId)
 
     suspend fun updateMembershipRoles(membershipId: MembershipId, roleIds: Set<RoleId>): Outcome<Unit> =
