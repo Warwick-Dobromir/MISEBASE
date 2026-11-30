@@ -155,7 +155,7 @@ class ChatRepositoryImpl @Inject constructor(
                         ),
                     )
                 }
-                if (conversation.conversation.kind == ConversationKind.WORKSPACE_GROUP &&
+                if (conversation.conversation.kind == ConversationKind.WORKSPACE_GROUP.name &&
                     !hasWorkspaceAccess(
                         message.senderAccountId.value,
                         conversation.conversation.organizationId,
