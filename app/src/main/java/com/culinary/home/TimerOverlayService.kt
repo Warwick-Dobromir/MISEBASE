@@ -25,7 +25,6 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.culinary.MainActivity
 import com.culinary.R
 import java.util.Locale
@@ -49,9 +48,6 @@ class TimerOverlayService : Service() {
     private var dragOriginY = 0
     private var dragging = false
     private var moved = false
-    private var pendingDragX = 0
-    private var pendingDragY = 0
-    private var dragUpdatePosted = false
     private var overlayParams: WindowManager.LayoutParams? = null
     private var overlayRoot: LinearLayout? = null
     private var overlayIcon: TextView? = null
@@ -99,7 +95,6 @@ class TimerOverlayService : Service() {
                 prefs.edit().putBoolean(KEY_OVERLAY_VISIBLE, false).apply()
                 removeOverlay()
                 if (prefs.getBoolean(KEY_COMPLETED, false)) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -336,13 +331,13 @@ class TimerOverlayService : Service() {
                     if (moved) {
                         val screenWidth = resources.displayMetrics.widthPixels
                         val screenHeight = resources.displayMetrics.heightPixels
-                        params.x = (dragOriginX - dx).toInt().coerceIn(0, (screenWidth - view.width).coerceAtLeast(0))
-                        params.y = (dragOriginY + dy).toInt().coerceIn(0, (screenHeight - view.height).coerceAtLeast(0))
-                        try {
-                            windowManager?.updateViewLayout(root, params)
-                        } catch (_: IllegalArgumentException) {
-                            // The overlay may have been removed while the finger is moving.
-                        }
+                        val maxX = (screenWidth - view.width).coerceAtLeast(0)
+                        val maxY = (screenHeight - view.height).coerceAtLeast(0)
+                        val clampedDx = dx.coerceIn((dragOriginX - maxX).toFloat(), dragOriginX.toFloat())
+                        val clampedDy = dy.coerceIn(-dragOriginY.toFloat(), (maxY - dragOriginY).toFloat())
+                        // Move the view with a hardware transform during the gesture; commit the window position once on release.
+                        view.translationX = clampedDx
+                        view.translationY = clampedDy
                     }
                     true
                 }
@@ -353,13 +348,24 @@ class TimerOverlayService : Service() {
                         val dy = event.rawY - dragStartY
                         val screenWidth = resources.displayMetrics.widthPixels
                         val screenHeight = resources.displayMetrics.heightPixels
-                        params.x = (dragOriginX - dx).toInt().coerceIn(0, (screenWidth - view.width).coerceAtLeast(0))
-                        params.y = (dragOriginY + dy).toInt().coerceIn(0, (screenHeight - view.height).coerceAtLeast(0))
-                        try {
-                            windowManager?.updateViewLayout(root, params)
-                        } catch (_: IllegalArgumentException) {
-                            // Ignore a release racing with overlay removal.
+                        val maxX = (screenWidth - view.width).coerceAtLeast(0)
+                        val maxY = (screenHeight - view.height).coerceAtLeast(0)
+                        val clampedDx = dx.coerceIn((dragOriginX - maxX).toFloat(), dragOriginX.toFloat())
+                        val clampedDy = dy.coerceIn(-dragOriginY.toFloat(), (maxY - dragOriginY).toFloat())
+                        if (!isOverTrash(event.rawX, event.rawY, dp)) {
+                            params.x = (dragOriginX - clampedDx).toInt()
+                            params.y = (dragOriginY + clampedDy).toInt()
+                            view.translationX = 0f
+                            view.translationY = 0f
+                            try {
+                                windowManager?.updateViewLayout(root, params)
+                            } catch (_: IllegalArgumentException) {
+                                // Ignore a release racing with overlay removal.
+                            }
                         }
+                    } else if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                        view.translationX = 0f
+                        view.translationY = 0f
                     }
                     dragging = false
                     if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP && isOverTrash(event.rawX, event.rawY, dp)) {
