@@ -1,6 +1,7 @@
 package com.culinary.core.domain.repository
 
 import com.culinary.core.common.Outcome
+import com.culinary.core.domain.model.EmployeeDirectoryEntry
 import com.culinary.core.domain.model.EmployeeInvitation
 import com.culinary.core.domain.model.IdentitySnapshot
 import com.culinary.core.domain.model.RemoteIdentitySession
@@ -32,5 +33,8 @@ interface IdentityRemoteGateway {
 
     suspend fun acceptInvitation(invitationToken: String, displayName: String): Outcome<RemoteIdentitySession>
     suspend fun revokeInvitation(invitationId: String): Outcome<Unit>
+    suspend fun listEmployees(organizationId: String, storeId: String?): Outcome<List<EmployeeDirectoryEntry>>
+    suspend fun updateMembershipRoles(membershipId: String, roleIds: Set<String>): Outcome<Unit>
+    suspend fun setMembershipStatus(membershipId: String, status: String): Outcome<Unit>
     suspend fun refreshAuthorization(): Outcome<IdentitySnapshot>
 }
