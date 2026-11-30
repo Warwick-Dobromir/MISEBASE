@@ -240,7 +240,7 @@ class TimerOverlayService : Service() {
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(118, 93, 69))
             setPadding(dp(10), 0, 0, 0)
-            setOnClickListener { collapseOverlay(root, icon, params, ::dp) }
+            setOnClickListener { collapseOverlay(root, icon, params) }
         }
         header.addView(collapse)
         root.addView(header)
@@ -273,8 +273,8 @@ class TimerOverlayService : Service() {
         root: LinearLayout,
         icon: TextView,
         params: WindowManager.LayoutParams,
-        dp: (Int) -> Int,
     ) {
+        fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
         expanded = false
         root.removeAllViews()
         root.orientation = LinearLayout.HORIZONTAL
