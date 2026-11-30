@@ -125,7 +125,7 @@ import com.culinary.core.database.entity.UnitEntity
 const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 21
 
 /**
- * CULINARY 数据库（schema v11）。
+ * CULINARY 数据库（schema v21）。
  *
  * `exportSchema = true`：每个版本必须提交 `schemas/` JSON，迁移测试依赖它。
  * v2 新增计算记录与 recipe_version.servings；v3 新增 kitchen_reference；
@@ -139,7 +139,8 @@ const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 21
  * v10 新增独立食材历史快照表，旧食材按当前档案回填为 v01。
  * v12 为库存档案补齐独立商品身份、计量、批次、保质期及采购字段。
  * v13 新增库存档案默认保质期的数值与单位，供后续批次保质期计算使用；
- * v20 为每个库存批次增加独立、永久且唯一的 8 位批次标签编码。
+ * v20 为每个库存批次增加独立、永久且唯一的 8 位批次标签编码；
+ * v21 新增账号身份、组织/门店成员关系、岗位权限、管理员邀请与本机离线授权租约缓存。
  */
 @Suppress("TooManyFunctions")
 @Database(

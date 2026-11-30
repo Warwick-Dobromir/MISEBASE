@@ -100,8 +100,9 @@ class IdentitySessionTest {
             session = IdentitySession(account.id, organization.id, selectedStore.id, "server-session", 1, 1, 10),
         )
 
-        assertThat(snapshot.hasPermission("inventory.read")).isTrue()
-        assertThat(snapshot.hasPermission("inventory.delete")).isFalse()
+        assertThat(snapshot.hasPermission("inventory.read", nowEpochMillis = 2)).isTrue()
+        assertThat(snapshot.hasPermission("inventory.delete", nowEpochMillis = 2)).isFalse()
+        assertThat(snapshot.hasPermission("inventory.read", nowEpochMillis = 10)).isFalse()
     }
 
 }

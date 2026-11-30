@@ -185,8 +185,9 @@ data class IdentitySnapshot(
     init { require(account.id == session.accountId) }
 
     /** Local permission projection for UI gating; server endpoints must still authorize every request. */
-    fun permissionsForCurrentWorkspace(): Set<String> {
+    fun permissionsForCurrentWorkspace(nowEpochMillis: Long): Set<String> {
         if (account.status != AccountStatus.ACTIVE) return emptySet()
+        if (!session.allowsOfflineAccess(nowEpochMillis)) return emptySet()
         val organizationId = session.organizationId ?: return emptySet()
         if (organizations.none { it.id == organizationId && it.status == OrganizationStatus.ACTIVE }) return emptySet()
         val storeId = session.storeId
@@ -227,8 +228,8 @@ data class IdentitySnapshot(
             .toSet()
     }
 
-    fun hasPermission(permissionCode: String): Boolean =
-        permissionCode in permissionsForCurrentWorkspace()
+    fun hasPermission(permissionCode: String, nowEpochMillis: Long): Boolean =
+        permissionCode in permissionsForCurrentWorkspace(nowEpochMillis)
 }
 
 /** Tokens are transient transport data and must only be persisted by CredentialVault. */
