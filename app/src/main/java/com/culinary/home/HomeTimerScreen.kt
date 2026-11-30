@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,14 +68,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.culinary.R
@@ -695,6 +694,7 @@ private fun TimerTextAction(
 }
 
 @Suppress("LongMethod", "ComplexCondition")
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun TimerPresetEditorDialog(
     initialPreset: TimerPreset?,
@@ -788,7 +788,7 @@ private fun TimerPresetEditorDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TimerWheelColumn(
-                    label = "Hours",
+                    label = "小时",
                     value = hours,
                     rangeSize = 100,
                     onValueChange = { hours = it },
@@ -796,7 +796,7 @@ private fun TimerPresetEditorDialog(
                 )
                 TimerWheelSeparator()
                 TimerWheelColumn(
-                    label = "Minutes",
+                    label = "分钟",
                     value = minutes,
                     rangeSize = 60,
                     onValueChange = { minutes = it },
@@ -804,7 +804,7 @@ private fun TimerPresetEditorDialog(
                 )
                 TimerWheelSeparator()
                 TimerWheelColumn(
-                    label = "Seconds",
+                    label = "秒",
                     value = seconds,
                     rangeSize = 60,
                     onValueChange = { seconds = it },
@@ -862,6 +862,7 @@ private fun TimerPresetEditorDialog(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimerWheelColumn(
     label: String,
