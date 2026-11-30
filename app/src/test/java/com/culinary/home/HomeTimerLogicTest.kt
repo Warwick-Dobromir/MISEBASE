@@ -10,6 +10,8 @@ class HomeTimerLogicTest {
         assertEquals("00:09", formatTimerDuration(9))
         assertEquals("05:00", formatTimerDuration(300))
         assertEquals("99:59", formatTimerDuration(5999))
+        assertEquals("01:00:00", formatTimerDuration(3600))
+        assertEquals("99:59:59", formatTimerDuration(359999))
     }
 
     @Test
