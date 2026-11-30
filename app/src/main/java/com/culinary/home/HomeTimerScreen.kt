@@ -191,7 +191,12 @@ fun HomeTimerRoute(
         if (restoredRunning) ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt().coerceAtLeast(0)
         else timerRuntime.getInt(TimerOverlayService.KEY_REMAINING, 0)
     }
-    var selectedSeconds by remember { mutableStateOf(timerRuntime.getInt(TimerOverlayService.KEY_DURATION, INITIAL_TIMER_SECONDS)) }
+    var selectedSeconds by remember {
+        mutableStateOf(
+            if (restoredRunning || restoredRemaining > 0) timerRuntime.getInt(TimerOverlayService.KEY_DURATION, INITIAL_TIMER_SECONDS)
+            else INITIAL_TIMER_SECONDS,
+        )
+    }
     var remainingSeconds by remember { mutableStateOf(restoredRemaining) }
     var hasStarted by remember { mutableStateOf(restoredRunning || restoredRemaining > 0) }
     var isRunning by remember { mutableStateOf(restoredRunning && restoredRemaining > 0) }
