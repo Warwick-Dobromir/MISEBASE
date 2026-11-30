@@ -108,6 +108,7 @@ import com.culinary.home.HomePlaceholderRoute
 import com.culinary.home.HomePlaceholderSection
 import com.culinary.home.HomePurchasePlaceholderRoute
 import com.culinary.home.HOME_TIMER_ROUTE
+import com.culinary.home.TimerOverlayService
 import com.culinary.home.HomeRoute
 import com.culinary.home.HomeTimerRoute
 import com.culinary.home.PurchaseCreateRoute
@@ -182,6 +183,9 @@ fun CulinaryNavHost(
             archiveSorting.value = false
             archiveBackLabel.value = "厨房"
         }
+        if (currentRoute == HOME_TIMER_ROUTE) {
+            TimerOverlayService.hideOverlay(context)
+        }
     }
     val detailContext =
         when (currentRoute) {
@@ -203,18 +207,18 @@ fun CulinaryNavHost(
         }
 
     // 冷启动（新进程）一律回到首页；同一进程内的旋转/重建仍保留用户当前路由。
-    LaunchedEffect(navController) {
+    val activity = context as? com.culinary.MainActivity
+    LaunchedEffect(navController, activity?.timerNavigationRequest) {
         if (NavigationProcessState.markStarted()) {
             navController.resetToHomeIfRestored()
         }
-        val activity = context as? com.culinary.MainActivity
         if (activity?.intent?.getBooleanExtra(
-                com.culinary.home.TimerOverlayService.EXTRA_OPEN_TIMER,
+                TimerOverlayService.EXTRA_OPEN_TIMER,
                 false,
             ) == true
         ) {
             navController.navigate(HOME_TIMER_ROUTE) { launchSingleTop = true }
-            activity.intent.removeExtra(com.culinary.home.TimerOverlayService.EXTRA_OPEN_TIMER)
+            activity.intent.removeExtra(TimerOverlayService.EXTRA_OPEN_TIMER)
         }
     }
 
