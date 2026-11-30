@@ -86,6 +86,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -343,6 +346,7 @@ fun HomeTimerRoute(
                             }
                             TimerTextAction(
                                 text = stringResource(R.string.home_timer_start),
+                                enabled = selectedSeconds > 0,
                                 onClick = {
                                     if (selectedSeconds > 0) {
                                         remainingSeconds = selectedSeconds
@@ -693,16 +697,19 @@ private fun TimerTextAction(
     text: String,
     onClick: () -> Unit,
     emphasized: Boolean = false,
+    enabled: Boolean = true,
 ) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = if (emphasized) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (!enabled) MaterialTheme.colorScheme.outline
+        else if (emphasized) MaterialTheme.colorScheme.secondary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
         modifier = Modifier
             .clip(CircleShape)
             .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.xs),
     )
 }
@@ -904,7 +911,10 @@ private fun TimerWheelColumn(
     }
 
     LaunchedEffect(listState, rangeSize) {
-        snapshotFlow { listState.firstVisibleItemIndex }
+        snapshotFlow { listState.isScrollInProgress to listState.firstVisibleItemIndex }
+            .filter { (isScrolling, _) -> !isScrolling }
+            .map { (_, index) -> index }
+            .distinctUntilChanged()
             .collect { index -> onValueChange(index % rangeSize) }
     }
 
