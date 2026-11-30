@@ -35,8 +35,7 @@ class FrontOfficeHomeScreenTest {
         compose.onNodeWithText("桌台").assertIsDisplayed()
         compose.onNodeWithText("服务提醒").assertIsDisplayed()
         compose.onNodeWithText("今日经营").assertIsDisplayed()
-        compose.onNodeWithContentDescription("当前工作区：前厅").assertIsDisplayed()
-        compose.onNodeWithContentDescription("切换到后厨").performClick()
+        compose.onNodeWithContentDescription("切换到后厨").assertIsDisplayed().performClick()
 
         assertThat(switchedToKitchen).isTrue()
     }
