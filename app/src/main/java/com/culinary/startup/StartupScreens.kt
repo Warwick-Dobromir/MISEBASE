@@ -79,8 +79,8 @@ fun StartupLoadingScreen(
                 )
             }
         }
-        // 留出短暂阅读时间；主页数据未就绪时由外层持续保留品牌画面。
-        delay(420)
+        // 留出更完整的阅读与交接缓冲时间；主页数据未就绪时由外层持续保留品牌画面。
+        delay(600)
         onAnimationFinished()
     }
 

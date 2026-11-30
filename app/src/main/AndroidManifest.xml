@@ -26,6 +26,10 @@
             android:enabled="true"
             android:exported="false" />
         <receiver
+            android:name=".startup.StartupCalendarRefreshReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".plans.PlanReminderReceiver"
             android:enabled="true"
             android:exported="false" />

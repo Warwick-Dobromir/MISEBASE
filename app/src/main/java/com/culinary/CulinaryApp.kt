@@ -24,8 +24,6 @@ import com.culinary.startup.RecoveryScreen
 import com.culinary.startup.StartupGreetingProvider
 import com.culinary.startup.StartupLoadingScreen
 import com.culinary.startup.StartupViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * 应用外壳：品牌动画、情境问候与数据检查并行；数据就绪后通过中心扩散揭幕进入主界面。
@@ -35,22 +33,18 @@ import kotlinx.coroutines.withContext
 fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val appContext = LocalContext.current.applicationContext
-    var greeting by remember(appContext) { mutableStateOf(DEFAULT_STARTUP_GREETING) }
+    val greeting = remember(appContext) {
+        runCatching { StartupGreetingProvider.choose(appContext) }
+            .getOrDefault(DEFAULT_STARTUP_GREETING)
+    }
     var brandSequenceFinished by remember { mutableStateOf(false) }
     val revealProgress = remember { Animatable(0f) }
-
-    LaunchedEffect(appContext) {
-        greeting = withContext(Dispatchers.IO) {
-            runCatching { StartupGreetingProvider.choose(appContext) }
-                .getOrDefault(DEFAULT_STARTUP_GREETING)
-        }
-    }
 
     LaunchedEffect(brandSequenceFinished, state) {
         if (brandSequenceFinished && state == StartupState.Ready) {
             revealProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 640, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 1_050, easing = FastOutSlowInEasing),
             )
         }
     }
@@ -71,14 +65,13 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
 
         when (val current = state) {
             StartupState.Ready -> {
-                if (brandSequenceFinished) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CenterRevealShape(revealProgress.value)),
-                    ) {
-                        CulinaryNavHost()
-                    }
+                // 提前组合主页并在品牌画面下方完成首帧准备，避免揭幕开始时才创建 NavHost。
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CenterRevealShape(revealProgress.value)),
+                ) {
+                    CulinaryNavHost()
                 }
             }
             is StartupState.Incompatible -> {

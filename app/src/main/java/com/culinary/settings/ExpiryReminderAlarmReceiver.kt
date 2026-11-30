@@ -363,6 +363,8 @@ class ExpiryReminderBootReceiver : BroadcastReceiver() {
             ExpiryReminderDiagnostics.record(context, "BOOT_OR_TIME_EVENT", "action=${intent?.action}")
             ExpiryReminderScheduler.ensureScheduled(context.applicationContext, intent.action ?: "boot_or_time_event")
             com.culinary.plans.PlanReminderScheduler.restoreAll(context.applicationContext)
+            com.culinary.startup.StartupCalendarScheduler.ensureScheduled(context.applicationContext)
+            com.culinary.startup.StartupCalendarScheduler.enqueueRefresh(context.applicationContext, force = true)
         }
     }
 }

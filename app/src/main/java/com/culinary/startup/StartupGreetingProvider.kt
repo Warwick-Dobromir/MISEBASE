@@ -26,7 +26,9 @@ object StartupGreetingProvider {
         now: ZonedDateTime = ZonedDateTime.now(),
         style: GreetingStyle = GreetingStyle.PROFESSIONAL,
     ): String {
-        val dayType = classifyDay(now.toLocalDate(), readCalendarEvents(context, now.toLocalDate()))
+        // 启动阶段只读取轻量本地缓存，不在开屏期间访问 Calendar Provider。
+        val date = now.toLocalDate()
+        val dayType = cachedDayType(context, date) ?: classifyDay(date, emptyList())
         val segment = GreetingTimeSegment.fromHour(now.hour)
         val options = optionsFor(dayType, segment, style)
         val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -34,6 +36,51 @@ object StartupGreetingProvider {
         preferences.edit().putString(KEY_LAST_GREETING, selected.id).apply()
         return selected.text
     }
+
+    internal fun hasCalendarPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED
+
+    internal fun hasCacheForToday(context: Context, date: LocalDate = LocalDate.now()): Boolean =
+        cachedDayType(context, date) != null
+
+    /** 由后台刷新任务调用；数据未变化时不写缓存，避免制造无意义更新。 */
+    internal fun refreshCache(context: Context, date: LocalDate = LocalDate.now()): Boolean {
+        if (!hasCalendarPermission(context)) return false
+
+        val events = readCalendarEvents(context, date)
+        val dayType = classifyDay(date, events)
+        val fingerprint = events
+            .map { it.title + "\u001f" + it.calendarName }
+            .sorted()
+            .joinToString("\n")
+        val preferences = context.getSharedPreferences(CALENDAR_CACHE_PREFERENCES, Context.MODE_PRIVATE)
+        val dateKey = date.toString()
+        val unchanged =
+            preferences.getString(KEY_CACHE_DATE, null) == dateKey &&
+                preferences.getString(KEY_CACHE_DAY_TYPE, null) == dayType.name &&
+                preferences.getString(KEY_CACHE_FINGERPRINT, null) == fingerprint
+        if (unchanged) return false
+
+        preferences.edit()
+            .putString(KEY_CACHE_DATE, dateKey)
+            .putString(KEY_CACHE_DAY_TYPE, dayType.name)
+            .putString(KEY_CACHE_FINGERPRINT, fingerprint)
+            .apply()
+        return true
+    }
+
+    private fun cachedDayType(context: Context, date: LocalDate): GreetingDayType? {
+        val preferences = context.getSharedPreferences(CALENDAR_CACHE_PREFERENCES, Context.MODE_PRIVATE)
+        if (preferences.getString(KEY_CACHE_DATE, null) != date.toString()) return null
+        return preferences.getString(KEY_CACHE_DAY_TYPE, null)
+            ?.let { runCatching { GreetingDayType.valueOf(it) }.getOrNull() }
+    }
+
+    private const val CALENDAR_CACHE_PREFERENCES = "startup_greeting_calendar_cache"
+    private const val KEY_CACHE_DATE = "cache_date"
+    private const val KEY_CACHE_DAY_TYPE = "cache_day_type"
+    private const val KEY_CACHE_FINGERPRINT = "cache_event_fingerprint"
     private fun readCalendarEvents(context: Context, date: LocalDate): List<GreetingCalendarEvent> {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) !=
             PackageManager.PERMISSION_GRANTED
