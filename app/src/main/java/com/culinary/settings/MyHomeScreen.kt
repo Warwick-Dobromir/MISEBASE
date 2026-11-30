@@ -41,6 +41,7 @@ internal fun MyHomeScreen(
     onOpenSoftwareSettings: () -> Unit,
     onOpenChat: () -> Unit = {},
     identity: MyHomeIdentityUiState,
+    onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -185,6 +186,12 @@ internal fun MyHomeScreen(
                 "关于 AVELOR",
                 "版本信息与软件说明",
                 onClick = onOpenSoftwareSettings,
+            )
+            MyEntryRow(
+                CulinaryIcons.Profile,
+                "退出登录",
+                "退出当前账号并清除本机登录凭据",
+                onClick = onSignOut,
             )
             Spacer(Modifier.height(CulinarySpacing.lg))
         }

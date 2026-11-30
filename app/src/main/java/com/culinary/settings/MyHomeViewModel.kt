@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.culinary.core.domain.model.IdentitySnapshot
 import com.culinary.core.domain.model.MembershipStatus
 import com.culinary.core.domain.repository.IdentityRepository
+import com.culinary.core.domain.usecase.identity.IdentitySessionCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,9 +27,14 @@ data class MyHomeIdentityUiState(
 @HiltViewModel
 class MyHomeViewModel @Inject constructor(
     private val identityRepository: IdentityRepository,
+    private val identityCoordinator: IdentitySessionCoordinator,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MyHomeIdentityUiState())
     val uiState: StateFlow<MyHomeIdentityUiState> = _uiState.asStateFlow()
+
+    fun signOut() {
+        viewModelScope.launch { identityCoordinator.signOut() }
+    }
 
     init {
         viewModelScope.launch {

@@ -24,13 +24,17 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
         secret: String, initialStoreName: String,
     ): Outcome<RemoteIdentitySession> = safe {
         require(loginIdentifier.contains("@")) { "请使用邮箱地址作为登录账号" }
-        val created = request("/auth/v1/signup", "POST", JSONObject()
-            .put("email", loginIdentifier.trim()).put("password", secret)
-            .put("data", JSONObject().put("display_name", administratorDisplayName)))
-        val auth = tokens(created) ?: tokens(request(
-            "/auth/v1/token?grant_type=password", "POST",
-            JSONObject().put("email", loginIdentifier.trim()).put("password", secret),
-        )) ?: error("账号已创建。请先完成邮箱验证，再使用该邮箱登录。")
+        val created = runCatching {
+            request("/auth/v1/signup", "POST", JSONObject()
+                .put("email", loginIdentifier.trim()).put("password", secret)
+                .put("data", JSONObject().put("display_name", administratorDisplayName)))
+        }.getOrNull()
+        val auth = created?.let(::tokens) ?: runCatching {
+            tokens(request(
+                "/auth/v1/token?grant_type=password", "POST",
+                JSONObject().put("email", loginIdentifier.trim()).put("password", secret),
+            ))
+        }.getOrNull() ?: error("账号已创建或邮箱尚未验证。请完成邮箱验证后，仍在此页面重新点击创建。")
         val snapshot = rpcSnapshot("initialize_organization", JSONObject()
             .put("p_organization_name", organizationName)
             .put("p_administrator_display_name", administratorDisplayName)

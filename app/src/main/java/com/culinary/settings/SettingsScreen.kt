@@ -169,6 +169,7 @@ fun SettingsRoute(
             onOpenSoftwareSettings = { showSoftwareSettings = true },
             onOpenChat = onOpenChat,
             identity = myHomeIdentity,
+            onSignOut = myHomeViewModel::signOut,
             modifier = modifier,
         )
     }
