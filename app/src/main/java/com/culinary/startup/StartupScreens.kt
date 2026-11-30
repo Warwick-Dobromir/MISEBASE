@@ -69,8 +69,8 @@ fun StartupLoadingScreen(
                 )
             }
         }
-        // 保留原版完整开屏时长；原第二句的切换时段改为第一句静态停留。
-        delay(900 + 720 + 900)
+        // 保留显现速度与同步关系，再缩短最后的静态停留 300ms。
+        delay(900 + 720 + 600)
         onAnimationFinished()
     }
 
