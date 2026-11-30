@@ -169,7 +169,7 @@ class TimerOverlayService : Service() {
         }
         root.setOnClickListener {
             if (!expanded) {
-                expandOverlay(root, icon, params, dp)
+                expandOverlay(root, icon, params, ::dp)
             } else {
                 val open = Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -379,7 +379,8 @@ class TimerOverlayService : Service() {
 
         private inline fun command(context: Context, action: String, extras: Intent.() -> Unit = {}) {
             val intent = Intent(context, TimerOverlayService::class.java).setAction(action).apply(extras)
-            if (action == ACTION_PAUSE || action == ACTION_STOP) context.startService(intent)\n            else ContextCompat.startForegroundService(context, intent)
+            if (action == ACTION_PAUSE || action == ACTION_STOP) context.startService(intent)
+            else ContextCompat.startForegroundService(context, intent)
         }
     }
 }
