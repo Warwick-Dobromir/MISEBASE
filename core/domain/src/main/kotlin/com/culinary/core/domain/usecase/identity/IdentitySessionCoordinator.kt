@@ -4,6 +4,12 @@ import com.culinary.core.common.Clock
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.EmployeeDirectoryEntry
 import com.culinary.core.domain.model.EmployeeInvitation
+import com.culinary.core.domain.model.InvitationId
+import com.culinary.core.domain.model.MembershipId
+import com.culinary.core.domain.model.MembershipStatus
+import com.culinary.core.domain.model.OrganizationId
+import com.culinary.core.domain.model.RoleId
+import com.culinary.core.domain.model.StoreId
 import com.culinary.core.domain.model.IdentitySnapshot
 import com.culinary.core.domain.model.RemoteIdentitySession
 import com.culinary.core.domain.platform.CredentialVault
@@ -79,24 +85,33 @@ class IdentitySessionCoordinator(
         repository.selectWorkspace(organizationId, storeId)
 
     suspend fun createInvitation(
-        organizationId: String,
-        storeId: String?,
+        organizationId: OrganizationId,
+        storeId: StoreId?,
         inviteeAddress: String,
-        roleIds: Set<String>,
+        roleIds: Set<RoleId>,
         expiresAt: Long,
     ): Outcome<EmployeeInvitation> =
         gateway.createInvitation(organizationId, storeId, inviteeAddress, roleIds, expiresAt)
 
-    suspend fun revokeInvitation(invitationId: String): Outcome<Unit> =
+    suspend fun revokeInvitation(invitationId: InvitationId): Outcome<Unit> =
         gateway.revokeInvitation(invitationId)
 
-    suspend fun listEmployees(organizationId: String, storeId: String?): Outcome<List<EmployeeDirectoryEntry>> =
+    suspend fun updateProfile(displayName: String, avatarUrl: String?): Outcome<IdentitySnapshot> =
+        when (val result = gateway.updateProfile(displayName, avatarUrl)) {
+            is Outcome.Success -> {
+                repository.replaceVerifiedSnapshot(result.value)
+                Outcome.success(result.value)
+            }
+            is Outcome.Failure -> result
+        }
+
+    suspend fun listEmployees(organizationId: OrganizationId, storeId: StoreId?): Outcome<List<EmployeeDirectoryEntry>> =
         gateway.listEmployees(organizationId, storeId)
 
-    suspend fun updateMembershipRoles(membershipId: String, roleIds: Set<String>): Outcome<Unit> =
+    suspend fun updateMembershipRoles(membershipId: MembershipId, roleIds: Set<RoleId>): Outcome<Unit> =
         gateway.updateMembershipRoles(membershipId, roleIds)
 
-    suspend fun setMembershipStatus(membershipId: String, status: String): Outcome<Unit> =
+    suspend fun setMembershipStatus(membershipId: MembershipId, status: MembershipStatus): Outcome<Unit> =
         gateway.setMembershipStatus(membershipId, status)
 
     /** Local sign-out always happens, even when the server cannot be reached. */
