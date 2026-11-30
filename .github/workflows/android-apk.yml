@@ -57,6 +57,20 @@ jobs:
           MISEBASE_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
         run: ./gradlew :app:assembleDebug -PdebugWithReleaseSigning=true --no-daemon --stacktrace --console=plain
 
+      - name: Regenerate Room v22 schema outside the Gradle build cache
+        run: |
+          set -euo pipefail
+          ./gradlew :core:database:kspDebugKotlin --rerun-tasks --no-daemon --stacktrace --console=plain
+          SCHEMA="core/database/schemas/com.culinary.core.database.CulinaryDatabase/22.json"
+          if [ ! -s "$SCHEMA" ]; then
+            echo "Room v22 schema was not generated at $SCHEMA"
+            echo "Generated schema files:"
+            find core/database/schemas -type f -maxdepth 5 -print | sort || true
+            exit 1
+          fi
+          echo "Generated Room schema:"
+          ls -lh "$SCHEMA"
+
       - name: Export Room v22 schema for migration review
         uses: actions/upload-artifact@v4
         with:
