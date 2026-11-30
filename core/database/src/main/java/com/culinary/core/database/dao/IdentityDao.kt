@@ -86,7 +86,10 @@ interface IdentityDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putSession(value: ActiveIdentitySessionEntity)
 
-    @Query("UPDATE active_identity_session SET organization_id = :organizationId, store_id = :storeId WHERE session_key = 'active'")
+    @Query(
+        "UPDATE active_identity_session SET organization_id = :organizationId, " +
+            "store_id = :storeId WHERE session_key = 'active'",
+    )
     suspend fun updateWorkspace(organizationId: String, storeId: String?)
 
     @Query("DELETE FROM active_identity_session WHERE session_key = 'active'")
