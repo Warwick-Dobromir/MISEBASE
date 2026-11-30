@@ -444,7 +444,7 @@ class TimerOverlayService : Service() {
     private fun completeTimer() {
         cancelCompletionAlarm()
         val label = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LABEL, "").orEmpty()
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, COMPLETE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle("计时已完成")
             .setContentText(if (label.isBlank()) "计时结束，请检查当前烹饪状态。" else "$label · 计时已结束")
