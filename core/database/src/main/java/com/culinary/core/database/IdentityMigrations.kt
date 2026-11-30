@@ -8,6 +8,7 @@ import com.culinary.core.database.schema.CulinarySchemaExtras
 internal object IdentityMigrations {
     val MIGRATION_20_21: Migration =
         object : Migration(20, 21) {
+            @Suppress("LongMethod")
             override fun migrate(db: SupportSQLiteDatabase) {
                 CulinarySchemaExtras.dropPartialIndexes(db)
                 db.execSQL("""CREATE TABLE IF NOT EXISTS `identity_account` (

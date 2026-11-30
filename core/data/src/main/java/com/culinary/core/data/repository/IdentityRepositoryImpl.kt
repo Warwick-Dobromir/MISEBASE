@@ -98,99 +98,109 @@ class IdentityRepositoryImpl @Inject constructor(
     }
 
     private suspend fun loadSnapshot(session: ActiveIdentitySessionEntity): IdentitySnapshot? {
-        val account = dao.account(session.accountId) ?: return null
-        val organizations = dao.organizations().map { entity ->
-            Organization(
-                id = OrganizationId(entity.organizationId),
-                name = entity.name,
-                slug = entity.slug,
-                status = OrganizationStatus.valueOf(entity.status),
-                createdAt = entity.createdAt,
-                updatedAt = entity.updatedAt,
-            )
-        }
-        val stores = dao.stores().map { entity ->
-            Store(
-                id = StoreId(entity.storeId),
-                organizationId = OrganizationId(entity.organizationId),
-                name = entity.name,
-                code = entity.storeCode,
-                status = StoreStatus.valueOf(entity.status),
-                createdAt = entity.createdAt,
-                updatedAt = entity.updatedAt,
-            )
-        }
-        val memberships = dao.memberships(session.accountId).map { entity ->
-            OrganizationMembership(
-                id = MembershipId(entity.membershipId),
-                accountId = AccountId(entity.accountId),
-                organizationId = OrganizationId(entity.organizationId),
-                storeId = entity.storeId?.let(::StoreId),
-                status = MembershipStatus.valueOf(entity.status),
-                joinedAt = entity.joinedAt,
-                updatedAt = entity.updatedAt,
-            )
-        }
-        val roles = dao.roles().map { entity ->
-            OrganizationRole(
-                id = RoleId(entity.roleId),
-                organizationId = OrganizationId(entity.organizationId),
-                storeId = entity.storeId?.let(::StoreId),
-                code = entity.roleCode,
-                name = entity.name,
-                active = entity.isActive,
-            )
-        }
-        val membershipRoles = dao.membershipRoles().map { entity ->
-            MembershipRole(MembershipId(entity.membershipId), RoleId(entity.roleId))
-        }
-        val grants = dao.rolePermissions().map { entity ->
-            PermissionGrant(RoleId(entity.roleId), entity.permissionCode)
-        }
-        val invitations = dao.invitations().map { entity ->
-            EmployeeInvitation(
-                id = InvitationId(entity.invitationId),
-                organizationId = OrganizationId(entity.organizationId),
-                storeId = entity.storeId?.let(::StoreId),
-                inviteeAddress = entity.inviteeAddress,
-                invitedBy = AccountId(entity.invitedByAccountId),
-                status = InvitationStatus.valueOf(entity.status),
-                createdAt = entity.createdAt,
-                expiresAt = entity.expiresAt,
-                acceptedAt = entity.acceptedAt,
-            )
-        }
-        val profile = AccountProfile(
-            id = AccountId(account.accountId),
-            displayName = account.displayName,
-            email = account.email,
-            phone = account.phone,
-            avatarUrl = account.avatarUrl,
-            status = AccountStatus.valueOf(account.status),
-            createdAt = account.createdAt,
-            updatedAt = account.updatedAt,
-        )
-        val activeSession = IdentitySession(
-            accountId = AccountId(session.accountId),
-            organizationId = session.organizationId?.let(::OrganizationId),
-            storeId = session.storeId?.let(::StoreId),
-            serverSessionId = session.serverSessionId,
-            issuedAt = session.issuedAt,
-            lastVerifiedAt = session.lastVerifiedAt,
-            leaseExpiresAt = session.leaseExpiresAt,
-        )
+        val account = dao.account(session.accountId)?.toDomain() ?: return null
         return IdentitySnapshot(
-            account = profile,
-            organizations = organizations,
-            stores = stores,
-            memberships = memberships,
-            roles = roles,
-            membershipRoles = membershipRoles,
-            permissionGrants = grants,
-            invitations = invitations,
-            session = activeSession,
+            account = account,
+            organizations = dao.organizations().map { it.toDomain() },
+            stores = dao.stores().map { it.toDomain() },
+            memberships = dao.memberships(session.accountId).map { it.toDomain() },
+            roles = dao.roles().map { it.toDomain() },
+            membershipRoles = dao.membershipRoles().map { it.toDomain() },
+            permissionGrants = dao.rolePermissions().map { it.toDomain() },
+            invitations = dao.invitations().map { it.toDomain() },
+            session = session.toDomain(),
         )
     }
+
+    private fun IdentityAccountEntity.toDomain() =
+        AccountProfile(
+            id = AccountId(accountId),
+            displayName = displayName,
+            email = email,
+            phone = phone,
+            avatarUrl = avatarUrl,
+            status = AccountStatus.valueOf(status),
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+        )
+
+    private fun IdentityOrganizationEntity.toDomain() =
+        Organization(
+            id = OrganizationId(organizationId),
+            name = name,
+            slug = slug,
+            status = OrganizationStatus.valueOf(status),
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+        )
+
+    private fun IdentityStoreEntity.toDomain() =
+        Store(
+            id = StoreId(storeId),
+            organizationId = OrganizationId(organizationId),
+            name = name,
+            code = storeCode,
+            status = StoreStatus.valueOf(status),
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+        )
+
+    private fun IdentityMembershipEntity.toDomain() =
+        OrganizationMembership(
+            id = MembershipId(membershipId),
+            accountId = AccountId(accountId),
+            organizationId = OrganizationId(organizationId),
+            storeId = storeId?.let(::StoreId),
+            status = MembershipStatus.valueOf(status),
+            joinedAt = joinedAt,
+            updatedAt = updatedAt,
+        )
+
+    private fun IdentityRoleEntity.toDomain() =
+        OrganizationRole(
+            id = RoleId(roleId),
+            organizationId = OrganizationId(organizationId),
+            storeId = storeId?.let(::StoreId),
+            code = roleCode,
+            name = name,
+            active = isActive,
+        )
+
+    private fun IdentityMembershipRoleEntity.toDomain() =
+        MembershipRole(
+            membershipId = MembershipId(membershipId),
+            roleId = RoleId(roleId),
+        )
+
+    private fun IdentityRolePermissionEntity.toDomain() =
+        PermissionGrant(
+            roleId = RoleId(roleId),
+            permissionCode = permissionCode,
+        )
+
+    private fun IdentityInvitationEntity.toDomain() =
+        EmployeeInvitation(
+            id = InvitationId(invitationId),
+            organizationId = OrganizationId(organizationId),
+            storeId = storeId?.let(::StoreId),
+            inviteeAddress = inviteeAddress,
+            invitedBy = AccountId(invitedByAccountId),
+            status = InvitationStatus.valueOf(status),
+            createdAt = createdAt,
+            expiresAt = expiresAt,
+            acceptedAt = acceptedAt,
+        )
+
+    private fun ActiveIdentitySessionEntity.toDomain() =
+        IdentitySession(
+            accountId = AccountId(accountId),
+            organizationId = organizationId?.let(::OrganizationId),
+            storeId = storeId?.let(::StoreId),
+            serverSessionId = serverSessionId,
+            issuedAt = issuedAt,
+            lastVerifiedAt = lastVerifiedAt,
+            leaseExpiresAt = leaseExpiresAt,
+        )
 
     private fun AccountProfile.toEntity() =
         IdentityAccountEntity(id.value, displayName, email, phone, avatarUrl, status.name, createdAt, updatedAt)

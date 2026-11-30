@@ -72,7 +72,10 @@ data class AccountProfile(
     val createdAt: Long,
     val updatedAt: Long,
 ) {
-    init { require(displayName.isNotBlank()); require(createdAt >= 0 && updatedAt >= createdAt) }
+    init {
+        require(displayName.isNotBlank())
+        require(createdAt >= 0 && updatedAt >= createdAt)
+    }
 }
 
 data class Organization(
@@ -83,7 +86,9 @@ data class Organization(
     val createdAt: Long,
     val updatedAt: Long,
 ) {
-    init { require(name.isNotBlank() && slug.isNotBlank()) }
+    init {
+        require(name.isNotBlank() && slug.isNotBlank())
+    }
 }
 
 data class Store(
@@ -95,7 +100,9 @@ data class Store(
     val createdAt: Long,
     val updatedAt: Long,
 ) {
-    init { require(name.isNotBlank() && code.isNotBlank()) }
+    init {
+        require(name.isNotBlank() && code.isNotBlank())
+    }
 }
 
 data class OrganizationMembership(
@@ -116,14 +123,18 @@ data class OrganizationRole(
     val name: String,
     val active: Boolean,
 ) {
-    init { require(code.isNotBlank() && name.isNotBlank()) }
+    init {
+        require(code.isNotBlank() && name.isNotBlank())
+    }
 }
 
 data class PermissionGrant(
     val roleId: RoleId,
     val permissionCode: String,
 ) {
-    init { require(permissionCode.isNotBlank()) }
+    init {
+        require(permissionCode.isNotBlank())
+    }
 }
 
 data class MembershipRole(
@@ -149,7 +160,10 @@ data class EmployeeInvitation(
     val expiresAt: Long,
     val acceptedAt: Long? = null,
 ) {
-    init { require(inviteeAddress.isNotBlank()); require(expiresAt > createdAt) }
+    init {
+        require(inviteeAddress.isNotBlank())
+        require(expiresAt > createdAt)
+    }
 }
 
 /** A bounded offline authorization lease; server-side authorization remains authoritative. */
@@ -182,7 +196,9 @@ data class IdentitySnapshot(
     val invitations: List<EmployeeInvitation>,
     val session: IdentitySession,
 ) {
-    init { require(account.id == session.accountId) }
+    init {
+        require(account.id == session.accountId)
+    }
 
     /** Local permission projection for UI gating; server endpoints must still authorize every request. */
     fun permissionsForCurrentWorkspace(nowEpochMillis: Long): Set<String> {
@@ -238,5 +254,7 @@ data class RemoteIdentitySession(
     val accessToken: String,
     val refreshToken: String,
 ) {
-    init { require(accessToken.isNotBlank() && refreshToken.isNotBlank()) }
+    init {
+        require(accessToken.isNotBlank() && refreshToken.isNotBlank())
+    }
 }
