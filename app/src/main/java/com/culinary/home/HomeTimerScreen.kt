@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -174,6 +175,7 @@ fun HomeTimerRoute(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val presetListState = rememberLazyListState()
@@ -196,6 +198,27 @@ fun HomeTimerRoute(
     var isRunning by remember { mutableStateOf(restoredRunning && restoredRemaining > 0) }
     var endAtElapsedRealtime by remember {
         mutableStateOf(if (restoredRunning && restoredRemaining > 0) SystemClock.elapsedRealtime() + restoredRemaining * 1000L else 0L)
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                TimerOverlayService.hideOverlay(context)
+            } else if (
+                event == androidx.lifecycle.Lifecycle.Event.ON_STOP &&
+                timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)
+            ) {
+                TimerOverlayService.showOverlay(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        TimerOverlayService.hideOverlay(context)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)) {
+                TimerOverlayService.showOverlay(context)
+            }
+        }
     }
 
     LaunchedEffect(presets) { TimerPresetStore.save(context, presets) }
