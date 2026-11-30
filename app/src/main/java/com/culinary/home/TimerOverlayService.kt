@@ -124,7 +124,7 @@ class TimerOverlayService : Service() {
         scheduleCompletionAlarm()
         val remaining = remainingSeconds()
         startForeground(NOTIFICATION_ID, buildNotification(remaining))
-        if (Settings.canDrawOverlays(this)) showOverlay()
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_OVERLAY_VISIBLE, false) && Settings.canDrawOverlays(this)) showOverlay()
         handler.removeCallbacks(tick)
         handler.post(tick)
         return START_STICKY
