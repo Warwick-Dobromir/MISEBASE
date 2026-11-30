@@ -76,6 +76,13 @@ data class PermissionGrant(val roleId: RoleId, val permissionCode: String) {
 
 data class MembershipRole(val membershipId: MembershipId, val roleId: RoleId)
 
+/** A directory row is scoped to a membership; the same person may appear in multiple stores. */
+data class EmployeeDirectoryEntry(
+    val account: AccountProfile,
+    val membership: OrganizationMembership,
+    val roles: List<OrganizationRole>,
+)
+
 data class EmployeeInvitation(
     val id: InvitationId,
     val organizationId: OrganizationId,
@@ -121,6 +128,47 @@ data class IdentitySnapshot(
     val session: IdentitySession,
 ) {
     init { require(account.id == session.accountId) }
+
+    /** Local permission projection for UI gating; server endpoints must still authorize every request. */
+    fun permissionsForCurrentWorkspace(): Set<String> {
+        if (account.status != AccountStatus.ACTIVE) return emptySet()
+        val organizationId = session.organizationId ?: return emptySet()
+        if (organizations.none { it.id == organizationId && it.status == OrganizationStatus.ACTIVE }) return emptySet()
+        val storeId = session.storeId
+        if (storeId != null && stores.none { it.id == storeId && it.organizationId == organizationId && it.status == StoreStatus.ACTIVE }) {
+            return emptySet()
+        }
+        val activeMembershipIds = memberships.asSequence()
+            .filter {
+                it.accountId == account.id &&
+                    it.organizationId == organizationId &&
+                    it.status == MembershipStatus.ACTIVE &&
+                    (it.storeId == null || it.storeId == storeId)
+            }
+            .map { it.id }
+            .toSet()
+        if (activeMembershipIds.isEmpty()) return emptySet()
+        val assignedRoleIds = membershipRoles.asSequence()
+            .filter { it.membershipId in activeMembershipIds }
+            .map { it.roleId }
+            .toSet()
+        val applicableRoleIds = roles.asSequence()
+            .filter {
+                it.id in assignedRoleIds &&
+                    it.organizationId == organizationId &&
+                    it.active &&
+                    (it.storeId == null || it.storeId == storeId)
+            }
+            .map { it.id }
+            .toSet()
+        return permissionGrants.asSequence()
+            .filter { it.roleId in applicableRoleIds }
+            .map { it.permissionCode }
+            .toSet()
+    }
+
+    fun hasPermission(permissionCode: String): Boolean =
+        permissionCode in permissionsForCurrentWorkspace()
 }
 
 /** Tokens are transient transport data and must only be persisted by CredentialVault. */
