@@ -153,16 +153,6 @@ fun CulinaryNavHost(
     navController: NavHostController = rememberNavController(),
 ) {
     val context = LocalContext.current
-    val timerReturnRequested = (context as? com.culinary.MainActivity)
-        ?.intent?.getBooleanExtra(com.culinary.home.TimerOverlayService.EXTRA_OPEN_TIMER, false) == true
-    LaunchedEffect(timerReturnRequested) {
-        if (timerReturnRequested) {
-            navController.navigate(HOME_TIMER_ROUTE) { launchSingleTop = true }
-            (context as? com.culinary.MainActivity)?.intent?.removeExtra(
-                com.culinary.home.TimerOverlayService.EXTRA_OPEN_TIMER,
-            )
-        }
-    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val topLevel = CulinaryDestination.forRoute(currentRoute)
@@ -216,6 +206,15 @@ fun CulinaryNavHost(
     LaunchedEffect(navController) {
         if (NavigationProcessState.markStarted()) {
             navController.resetToHomeIfRestored()
+        }
+        val activity = context as? com.culinary.MainActivity
+        if (activity?.intent?.getBooleanExtra(
+                com.culinary.home.TimerOverlayService.EXTRA_OPEN_TIMER,
+                false,
+            ) == true
+        ) {
+            navController.navigate(HOME_TIMER_ROUTE) { launchSingleTop = true }
+            activity.intent.removeExtra(com.culinary.home.TimerOverlayService.EXTRA_OPEN_TIMER)
         }
     }
 
