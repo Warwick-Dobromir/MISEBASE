@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,11 +25,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,8 +67,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.compose.LottieAnimation
@@ -94,7 +101,7 @@ import org.json.JSONObject
 const val HOME_TIMER_ROUTE = "home/timer"
 
 private const val INITIAL_TIMER_SECONDS = 5 * 60
-private const val MAX_TIMER_SECONDS = 99 * 60 + 59
+private const val MAX_TIMER_SECONDS = 99 * 60 * 60 + 59 * 60 + 59
 private const val PRESET_PAGE_SIZE = 6
 private const val TIMER_PREFERENCES = "home_timer_presets"
 private const val TIMER_PRESETS_KEY = "presets"
@@ -107,7 +114,14 @@ internal data class TimerPreset(
 
 internal fun formatTimerDuration(seconds: Int): String {
     val safeSeconds = seconds.coerceAtLeast(0)
-    return "%02d:%02d".format(Locale.ROOT, safeSeconds / 60, safeSeconds % 60)
+    val hours = safeSeconds / 3600
+    val minutes = (safeSeconds % 3600) / 60
+    val remainder = safeSeconds % 60
+    return if (hours > 0) {
+        "%02d:%02d:%02d".format(Locale.ROOT, hours, minutes, remainder)
+    } else {
+        "%02d:%02d".format(Locale.ROOT, minutes, remainder)
+    }
 }
 
 internal fun timerPresetSlotCount(presetCount: Int): Int =
@@ -689,36 +703,47 @@ private fun TimerPresetEditorDialog(
     onDelete: (TimerPreset) -> Unit,
 ) {
     var name by remember(initialPreset?.id) { mutableStateOf(initialPreset?.name.orEmpty()) }
+    var hours by remember(initialPreset?.id) {
+        mutableStateOf(initialPreset?.seconds?.div(3600) ?: 0)
+    }
     var minutes by remember(initialPreset?.id) {
-        mutableStateOf(initialPreset?.seconds?.div(60)?.toString() ?: "5")
+        mutableStateOf(initialPreset?.seconds?.rem(3600)?.div(60) ?: 0)
     }
     var seconds by remember(initialPreset?.id) {
-        mutableStateOf(initialPreset?.seconds?.rem(60)?.toString() ?: "0")
+        mutableStateOf(initialPreset?.seconds?.rem(60) ?: 0)
     }
-    val minuteValue = minutes.toIntOrNull()
-    val secondValue = seconds.toIntOrNull()
-    val total = if (minuteValue != null && secondValue != null && secondValue in 0..59) {
-        minuteValue * 60 + secondValue
-    } else {
-        0
-    }
-    val valid = name.isNotBlank() && minuteValue != null && minuteValue >= 0 &&
-        secondValue != null && secondValue in 0..59 && total in 1..MAX_TIMER_SECONDS
+    val total = hours * 3600 + minutes * 60 + seconds
+    val valid = name.isNotBlank() && total in 1..MAX_TIMER_SECONDS
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 0.dp,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 2.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+        },
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).widthIn(max = 380.dp),
-            color = MaterialTheme.colorScheme.background,
-            shape = androidx.compose.ui.graphics.RectangleShape,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            tonalElevation = 0.dp,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .padding(horizontal = CulinarySpacing.pageHorizontal)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = if (initialPreset == null) {
@@ -726,77 +751,186 @@ private fun TimerPresetEditorDialog(
                     } else {
                         stringResource(R.string.home_timer_edit_title)
                     },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                )
-                TimerEditorField(
-                    label = stringResource(R.string.home_timer_name),
-                    value = name,
-                    onValueChange = { name = it },
-                    hint = stringResource(R.string.home_timer_name_hint),
-                    keyboardType = KeyboardType.Text,
+                    modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = stringResource(R.string.home_timer_duration),
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "×",
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TimerEditorField(
-                        label = stringResource(R.string.home_timer_minutes),
-                        value = minutes,
-                        onValueChange = { minutes = it.filter(Char::isDigit).take(2) },
-                        hint = "05",
-                        keyboardType = KeyboardType.Number,
-                        modifier = Modifier.weight(1f),
+            }
+
+            TimerEditorField(
+                label = stringResource(R.string.home_timer_name),
+                value = name,
+                onValueChange = { name = it },
+                hint = stringResource(R.string.home_timer_name_hint),
+                keyboardType = KeyboardType.Text,
+            )
+
+            Text(
+                text = stringResource(R.string.home_timer_duration),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(166.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TimerWheelColumn(
+                    label = "Hours",
+                    value = hours,
+                    rangeSize = 100,
+                    onValueChange = { hours = it },
+                    modifier = Modifier.weight(1f),
+                )
+                TimerWheelSeparator()
+                TimerWheelColumn(
+                    label = "Minutes",
+                    value = minutes,
+                    rangeSize = 60,
+                    onValueChange = { minutes = it },
+                    modifier = Modifier.weight(1f),
+                )
+                TimerWheelSeparator()
+                TimerWheelColumn(
+                    label = "Seconds",
+                    value = seconds,
+                    rangeSize = 60,
+                    onValueChange = { seconds = it },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Text(
+                text = "%02d:%02d:%02d".format(Locale.ROOT, hours, minutes, seconds),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.sp,
+                ),
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (valid) MaterialTheme.colorScheme.secondary
+                        else MaterialTheme.colorScheme.surfaceVariant,
                     )
-                    TimerEditorField(
-                        label = stringResource(R.string.home_timer_seconds),
-                        value = seconds,
-                        onValueChange = { seconds = it.filter(Char::isDigit).take(2) },
-                        hint = "00",
-                        keyboardType = KeyboardType.Number,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (initialPreset != null) {
-                        TimerTextAction(
-                            text = stringResource(R.string.home_timer_delete),
-                            onClick = { onDelete(initialPreset) },
+                    .clickable(enabled = valid) {
+                        onSave(
+                            TimerPreset(
+                                id = initialPreset?.id ?: UUID.randomUUID().toString(),
+                                name = name.trim(),
+                                seconds = total,
+                            ),
                         )
-                    }
-                    Spacer(modifier = Modifier.width(CulinarySpacing.sm))
-                    TimerTextAction(
-                        text = stringResource(R.string.settings_cancel),
-                        onClick = onDismiss,
-                    )
-                    TimerTextAction(
-                        text = stringResource(R.string.home_timer_save),
-                        onClick = {
-                            if (valid) {
-                                onSave(
-                                    TimerPreset(
-                                        id = initialPreset?.id ?: UUID.randomUUID().toString(),
-                                        name = name.trim(),
-                                        seconds = total,
-                                    ),
-                                )
-                            }
-                        },
-                        emphasized = true,
-                    )
-                }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_timer_save),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (valid) MaterialTheme.colorScheme.onSecondary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (initialPreset != null) {
+                TimerTextAction(
+                    text = stringResource(R.string.home_timer_delete),
+                    onClick = { onDelete(initialPreset) },
+                    emphasized = false,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun TimerWheelColumn(
+    label: String,
+    value: Int,
+    rangeSize: Int,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val middleIndex = 50_000 + value
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = middleIndex)
+    val flingBehavior = rememberSnapFlingBehavior(
+        lazyListState = listState,
+        snapPosition = SnapPosition.Center,
+    )
+
+    LaunchedEffect(listState, rangeSize) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .collect { index -> onValueChange(index % rangeSize) }
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LazyColumn(
+            state = listState,
+            flingBehavior = flingBehavior,
+            contentPadding = PaddingValues(vertical = 44.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(132.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            items(100_000) { index ->
+                val number = index % rangeSize
+                val distance = kotlin.math.abs(index - listState.firstVisibleItemIndex)
+                val isSelected = distance == 0
+                Text(
+                    text = "%02d".format(Locale.ROOT, number),
+                    style = if (isSelected) {
+                        MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium)
+                    } else {
+                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal)
+                    },
+                    color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier
+                        .height(44.dp)
+                        .padding(top = 3.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerWheelSeparator() {
+    Text(
+        text = ":",
+        style = MaterialTheme.typography.headlineMedium,
+        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(top = 26.dp),
+    )
 }
 
 @Composable
