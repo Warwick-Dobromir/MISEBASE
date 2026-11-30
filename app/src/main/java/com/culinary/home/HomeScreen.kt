@@ -66,7 +66,7 @@ import java.time.ZoneId
 @Composable
 fun HomeRoute(
     onOpenTimer: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onSwitchToFrontOffice: () -> Unit,
     onOpenAllPlans: () -> Unit,
     onAddPlan: () -> Unit,
     onOpenPlan: (String) -> Unit = {},
@@ -95,7 +95,7 @@ fun HomeRoute(
             }
         },
         onOpenTimer = onOpenTimer,
-        onOpenSettings = onOpenSettings,
+        onSwitchToFrontOffice = onSwitchToFrontOffice,
         onOpenAllPlans = onOpenAllPlans,
         onAddPlan = onAddPlan,
         onOpenPlan = onOpenPlan,
@@ -118,7 +118,7 @@ internal fun HomeScreen(
     state: HomeUiState,
     onTogglePlan: (String) -> Unit,
     onOpenTimer: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onSwitchToFrontOffice: () -> Unit,
     onOpenAllPlans: () -> Unit,
     onAddPlan: () -> Unit,
     onOpenPlan: (String) -> Unit = {},
@@ -136,7 +136,7 @@ internal fun HomeScreen(
     ) {
         HomeMasthead(
             onOpenTimer = onOpenTimer,
-            onOpenSettings = onOpenSettings,
+            onSwitchToFrontOffice = onSwitchToFrontOffice,
         )
         CulinaryRule()
         Column(
@@ -201,11 +201,11 @@ private fun ExpiryAlertSection(alert: InventoryExpiryAlert, onClick: () -> Unit)
     }
 }
 
-/** 顶部软件标识：小字号字标 + 低对比副标题，右侧计时器与更多。 */
+/** 顶部软件标识：计时器与前厅/后厨工作区切换。 */
 @Composable
 private fun HomeMasthead(
     onOpenTimer: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onSwitchToFrontOffice: () -> Unit,
 ) {
     Row(
         modifier =
@@ -249,9 +249,15 @@ private fun HomeMasthead(
             onClick = onOpenTimer,
         )
         CulinaryIconButton(
-            icon = CulinaryIcons.More,
-            contentDescription = stringResource(R.string.home_more),
-            onClick = onOpenSettings,
+            icon = CulinaryIcons.Profile,
+            contentDescription = "切换到前厅",
+            onClick = onSwitchToFrontOffice,
+        )
+        CulinaryIconButton(
+            icon = CulinaryIcons.ChefHat,
+            contentDescription = "当前工作区：后厨",
+            onClick = {},
+            tint = MaterialTheme.colorScheme.secondary,
         )
     }
 }

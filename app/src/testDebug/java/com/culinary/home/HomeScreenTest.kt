@@ -81,7 +81,7 @@ class HomeScreenTest {
     @Test
     fun `all plan and purchase actions invoke their callbacks`() {
         var timer = false
-        var settings = false
+        var frontOffice = false
         var allPlans = false
         var addPlan = false
         var newPurchase = false
@@ -91,7 +91,7 @@ class HomeScreenTest {
         compose.setContent {
             HomeUnderTest(
                 onOpenTimer = { timer = true },
-                onOpenSettings = { settings = true },
+                onSwitchToFrontOffice = { frontOffice = true },
                 onOpenAllPlans = { allPlans = true },
                 onAddPlan = { addPlan = true },
                 onNewPurchase = { newPurchase = true },
@@ -101,7 +101,7 @@ class HomeScreenTest {
         }
 
         compose.onNodeWithContentDescription("计时器").performClick()
-        compose.onNodeWithContentDescription("设置与更多").performClick()
+        compose.onNodeWithContentDescription("切换到前厅").performClick()
         compose.onNodeWithText("查看全部").performClick()
         compose.onNodeWithText("＋ 添加计划").performClick()
         compose.onNodeWithText("＋ 新建").performClick()
@@ -109,7 +109,7 @@ class HomeScreenTest {
         compose.onNodeWithText("今日蔬菜采购").performScrollTo().performClick()
 
         assertThat(timer).isTrue()
-        assertThat(settings).isTrue()
+        assertThat(frontOffice).isTrue()
         assertThat(allPlans).isTrue()
         assertThat(addPlan).isTrue()
         assertThat(newPurchase).isTrue()
@@ -137,7 +137,7 @@ class HomeScreenSmallHeightTest {
 @Composable
 private fun HomeUnderTest(
     onOpenTimer: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
+    onSwitchToFrontOffice: () -> Unit = {},
     onOpenAllPlans: () -> Unit = {},
     onAddPlan: () -> Unit = {},
     onNewPurchase: () -> Unit = {},
@@ -168,7 +168,7 @@ private fun HomeUnderTest(
                     )
             },
             onOpenTimer = onOpenTimer,
-            onOpenSettings = onOpenSettings,
+            onSwitchToFrontOffice = onSwitchToFrontOffice,
             onOpenAllPlans = onOpenAllPlans,
             onAddPlan = onAddPlan,
             onNewPurchase = onNewPurchase,

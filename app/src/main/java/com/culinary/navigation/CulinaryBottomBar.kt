@@ -21,47 +21,80 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.culinary.core.designsystem.icon.CulinaryIcons
+import com.culinary.frontoffice.FrontOfficeDestination
 
 private val BarHeight: Dp = 68.dp
 
+private data class BottomBarEntry(
+    val route: String,
+    val label: String,
+    val icon: ImageVector,
+    val selected: Boolean,
+)
+
 /**
- * 底部导航：首页 / 厨房 / 扫码 / 库存 / 我的。
- *
- * 五项使用完全相同的列宽、图标尺寸、文字样式和整行点击区域；
- * 扫码不再是凸起主按钮。选中态仅使用香槟金下划线。
+ * 两个工作区共用固定五项底栏。
+ * 后厨：首页 / 厨房 / 扫码 / 库存 / 我的。
+ * 前厅：营业 / 桌台 / 订单 / 服务 / 我的。
+ * 第五项“我的”在两个工作区中始终指向同一入口。
  */
 @Composable
 fun CulinaryBottomBar(
     currentRoute: String?,
-    onSelect: (CulinaryDestination) -> Unit,
+    frontOfficeWorkspace: Boolean,
+    onSelect: (String) -> Unit,
 ) {
+    val entries = if (frontOfficeWorkspace) {
+        FrontOfficeDestination.entries.map { destination ->
+            BottomBarEntry(
+                route = destination.route,
+                label = destination.label,
+                icon = destination.icon,
+                selected = currentRoute == destination.route,
+            )
+        } + BottomBarEntry(
+            route = SETTINGS_ROUTE,
+            label = "我的",
+            icon = CulinaryIcons.Profile,
+            selected = currentRoute == SETTINGS_ROUTE,
+        )
+    } else {
+        CulinaryDestination.entries.map { destination ->
+            BottomBarEntry(
+                route = destination.route,
+                label = stringResource(destination.labelRes),
+                icon = destination.icon,
+                selected = destination.matches(currentRoute),
+            )
+        }
+    }
+
     Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .navigationBarsPadding(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .navigationBarsPadding(),
     ) {
         HorizontalDivider(
             thickness = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant,
         )
         Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(BarHeight),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(BarHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CulinaryDestination.entries.forEach { destination ->
+            entries.forEach { entry ->
                 BottomBarItem(
-                    destination = destination,
-                    selected = destination.matches(currentRoute),
-                    onClick = { onSelect(destination) },
+                    entry = entry,
+                    onClick = { onSelect(entry.route) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -71,54 +104,51 @@ fun CulinaryBottomBar(
 
 @Composable
 private fun BottomBarItem(
-    destination: CulinaryDestination,
-    selected: Boolean,
+    entry: BottomBarEntry,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val contentColor =
-        if (selected) {
-            MaterialTheme.colorScheme.onSurface
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        }
+    val contentColor = if (entry.selected) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .selectable(
-                    selected = selected,
-                    role = Role.Tab,
-                    onClick = onClick,
-                ).padding(top = 4.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .selectable(
+                selected = entry.selected,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = destination.icon,
+            imageVector = entry.icon,
             contentDescription = null,
             modifier = Modifier.size(22.dp),
             tint = contentColor,
         )
         Text(
-            text = stringResource(destination.labelRes),
+            text = entry.label,
             style = MaterialTheme.typography.labelSmall,
             color = contentColor,
             modifier = Modifier.padding(top = 4.dp),
         )
         Box(
-            modifier =
-                Modifier
-                    .padding(top = 4.dp)
-                    .width(16.dp)
-                    .height(2.dp)
-                    .background(
-                        if (selected) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            Color.Transparent
-                        },
-                    ),
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .width(16.dp)
+                .height(2.dp)
+                .background(
+                    if (entry.selected) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        Color.Transparent
+                    },
+                ),
         )
     }
 }

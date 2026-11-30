@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,6 +94,13 @@ import com.culinary.feature.recipes.RecipeDetailRoute
 import com.culinary.feature.recipes.RecipeEditorRoute
 import com.culinary.feature.recipes.RecipesRoute
 import com.culinary.feature.recipes.RecipesRoutes
+import com.culinary.frontoffice.FRONT_OFFICE_HOME_ROUTE
+import com.culinary.frontoffice.FRONT_OFFICE_ORDERS_ROUTE
+import com.culinary.frontoffice.FRONT_OFFICE_SERVICE_ROUTE
+import com.culinary.frontoffice.FRONT_OFFICE_TABLES_ROUTE
+import com.culinary.frontoffice.FrontOfficeHomeRoute
+import com.culinary.frontoffice.FrontOfficeModuleRoute
+import com.culinary.frontoffice.FrontOfficeRoutes
 import com.culinary.feature.sauces.SauceDetailRoute
 import com.culinary.feature.sauces.SauceEditorRoute
 import com.culinary.feature.sauces.SaucesRoute
@@ -175,10 +183,17 @@ fun CulinaryNavHost(
             currentRoute == "home/purchases/new" ||
             currentRoute == "home/purchases" ||
             currentRoute?.startsWith("home/purchases/") == true
-    val showBottomBar = topLevel != null
+    val isFrontOffice = FrontOfficeRoutes.matches(currentRoute)
+    val showBottomBar = topLevel != null || isFrontOffice
+    val frontOfficeWorkspace = rememberSaveable { mutableStateOf(false) }
     val archiveSorting = remember { mutableStateOf(false) }
     val archiveBackLabel = remember { mutableStateOf("厨房") }
     LaunchedEffect(currentRoute) {
+        when {
+            isFrontOffice -> frontOfficeWorkspace.value = true
+            currentRoute == SETTINGS_ROUTE || currentRoute?.startsWith("settings/") == true -> Unit
+            else -> frontOfficeWorkspace.value = false
+        }
         if (currentRoute != LIBRARY_TAB_ROUTE) {
             archiveSorting.value = false
             archiveBackLabel.value = "厨房"
@@ -263,7 +278,8 @@ fun CulinaryNavHost(
             if (showBottomBar && !(isKitchenArchive && archiveSorting.value)) {
                 CulinaryBottomBar(
                     currentRoute = currentRoute,
-                    onSelect = { destination -> navController.navigateToTopLevel(destination.route) },
+                    frontOfficeWorkspace = frontOfficeWorkspace.value,
+                    onSelect = { route -> navController.navigateToTopLevel(route) },
                 )
             }
         },
@@ -384,6 +400,7 @@ private fun AppNavGraph(
         },
     ) {
         homeGraph(navController)
+        frontOfficeGraph(navController)
         homeTimerGraph(navController)
         planGraph(navController)
         homePlaceholderGraph(navController)
@@ -403,7 +420,7 @@ private fun NavGraphBuilder.homeGraph(navController: NavHostController) {
     composable(HOME_ROUTE) {
         HomeRoute(
             onOpenTimer = { navController.navigate(HOME_TIMER_ROUTE) },
-            onOpenSettings = { navController.navigateToTopLevel(SETTINGS_ROUTE) },
+            onSwitchToFrontOffice = { navController.navigateToTopLevel(FRONT_OFFICE_HOME_ROUTE) },
             onOpenInventory = { navController.navigateToTopLevel(INVENTORY_ROUTE) },
             onOpenAllPlans = { navController.navigate(ALL_PLANS_ROUTE) },
             onAddPlan = { navController.navigate(PLAN_ADD_ROUTE) },
@@ -411,6 +428,35 @@ private fun NavGraphBuilder.homeGraph(navController: NavHostController) {
             onNewPurchase = { navController.navigate("home/purchases/new") },
             onOpenAllPurchases = { navController.navigate("home/purchases") },
             onOpenPurchase = { purchaseId -> navController.navigate(homePurchaseDetailRoute(purchaseId)) },
+        )
+    }
+}
+
+private fun NavGraphBuilder.frontOfficeGraph(navController: NavHostController) {
+    composable(FRONT_OFFICE_HOME_ROUTE) {
+        FrontOfficeHomeRoute(
+            onSwitchToKitchen = { navController.navigateToTopLevel(HOME_ROUTE) },
+        )
+    }
+    composable(FRONT_OFFICE_TABLES_ROUTE) {
+        FrontOfficeModuleRoute(
+            title = "桌台",
+            supporting = "TABLES",
+            description = "桌台状态、开台、并台与转台功能将在此工作区独立管理。",
+        )
+    }
+    composable(FRONT_OFFICE_ORDERS_ROUTE) {
+        FrontOfficeModuleRoute(
+            title = "订单",
+            supporting = "ORDERS",
+            description = "前厅订单创建、菜品明细与订单状态将在此工作区独立管理。",
+        )
+    }
+    composable(FRONT_OFFICE_SERVICE_ROUTE) {
+        FrontOfficeModuleRoute(
+            title = "服务",
+            supporting = "SERVICE",
+            description = "顾客需求、服务提醒与前厅协作将在此工作区独立管理。",
         )
     }
 }
