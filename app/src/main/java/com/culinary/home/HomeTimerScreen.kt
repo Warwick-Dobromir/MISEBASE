@@ -201,7 +201,10 @@ fun HomeTimerRoute(
 
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+            if (
+                event == androidx.lifecycle.Lifecycle.Event.ON_START &&
+                timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)
+            ) {
                 TimerOverlayService.hideOverlay(context)
             } else if (
                 event == androidx.lifecycle.Lifecycle.Event.ON_STOP &&
@@ -211,7 +214,9 @@ fun HomeTimerRoute(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        TimerOverlayService.hideOverlay(context)
+        if (timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)) {
+            TimerOverlayService.hideOverlay(context)
+        }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             if (timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)) {
