@@ -28,6 +28,7 @@ import com.culinary.core.database.dao.TemporaryBarcodeDao
 import com.culinary.core.database.dao.InventoryBatchDao
 import com.culinary.core.database.dao.InventoryCapacityDao
 import com.culinary.core.database.dao.InventoryIssueDao
+import com.culinary.core.database.dao.IdentityDao
 import com.culinary.core.database.dao.InventoryLedgerDao
 import com.culinary.core.database.dao.InventoryLifecycleDao
 import com.culinary.core.database.dao.InventoryReservationDao
@@ -80,6 +81,15 @@ import com.culinary.core.database.entity.InventoryCapacityCellEntity
 import com.culinary.core.database.entity.InventoryFreezeRecordEntity
 import com.culinary.core.database.entity.InventoryIssueSlipEntity
 import com.culinary.core.database.entity.InventoryIssueSlipLineEntity
+import com.culinary.core.database.entity.ActiveIdentitySessionEntity
+import com.culinary.core.database.entity.IdentityAccountEntity
+import com.culinary.core.database.entity.IdentityInvitationEntity
+import com.culinary.core.database.entity.IdentityMembershipEntity
+import com.culinary.core.database.entity.IdentityMembershipRoleEntity
+import com.culinary.core.database.entity.IdentityOrganizationEntity
+import com.culinary.core.database.entity.IdentityRoleEntity
+import com.culinary.core.database.entity.IdentityRolePermissionEntity
+import com.culinary.core.database.entity.IdentityStoreEntity
 import com.culinary.core.database.entity.InventoryLedgerEntity
 import com.culinary.core.database.entity.InventoryLocationTransferEntity
 import com.culinary.core.database.entity.InventoryPrintJobEntity
@@ -112,7 +122,7 @@ import com.culinary.core.database.entity.WorkPlanEntity
 import com.culinary.core.database.entity.UnitEntity
 
 /** Single source of truth for Room and startup compatibility checks. */
-const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 20
+const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 21
 
 /**
  * CULINARY 数据库（schema v11）。
@@ -189,6 +199,15 @@ const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 20
         TemporaryBarcodeEntity::class,
         TemporaryBarcodeHistoryEntity::class,
         WorkPlanEntity::class,
+        IdentityAccountEntity::class,
+        IdentityOrganizationEntity::class,
+        IdentityStoreEntity::class,
+        IdentityMembershipEntity::class,
+        IdentityRoleEntity::class,
+        IdentityMembershipRoleEntity::class,
+        IdentityRolePermissionEntity::class,
+        IdentityInvitationEntity::class,
+        ActiveIdentitySessionEntity::class,
     ],
     version = CULINARY_DATABASE_SCHEMA_VERSION,
     exportSchema = true,
@@ -201,6 +220,8 @@ const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 20
     CrossCuttingConverters::class,
 )
 abstract class CulinaryDatabase : RoomDatabase() {
+    abstract fun identityDao(): IdentityDao
+
     abstract fun unitDao(): UnitDao
 
     abstract fun ingredientDao(): IngredientDao
