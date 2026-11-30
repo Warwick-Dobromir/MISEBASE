@@ -13,7 +13,7 @@
 | 数据库 | **已创建**：schema v2（33 表），导出 `1.json`、`2.json`；`1→2` 迁移已落地；本次备份一致性修复未改 Schema/Entity/DAO |
 | 构建基线 | AGP 8.13.0 / Kotlin 2.2.20 / Gradle 8.14.3 / JDK 21 / minSdk 26 / compile & target 36 |
 | 依赖注入 | Hilt 2.57.2 + KSP（D-012 `ACCEPTED`，禁止 2.59+） |
-| 离线承诺 | 无 `INTERNET` 权限（manifest 移除 + `aapt2` 已验证） |
+| 网络边界 | 在线身份/组织/员工通讯；核心厨房业务仍由本地 Room 离线运行（ADR-011） |
 
 > 历史基线：G2 收档时为 **197 例 JVM 测试**、schema **v1 / 31 表**；这些数字仅用于追溯 G2 历史，当前口径以本表为准。
 
@@ -99,7 +99,7 @@ feature/
   `check-doc-consistency.ps1`。
 - Git：每个阶段打 `checkpoint/*` 与 `baseline/*` 标签，见 [E04](docs/03-engineering/E04-GIT-ROLLBACK.md)。
 
-## 决策状态（2026-11-05）
+## 决策状态（2026-12-01）
 
 已接受（15/18，负责人授权，见 [S0-05](docs/05-handover/S0-05-OWNER-SIGNOFF.md)）：
 
@@ -117,7 +117,8 @@ feature/
 - MB-D-015 可选配料缺料口径（默认不计缺口，详情可见）；
 - MB-D-016 采购清单形态（不落 `purchase_order*` 表）；
 - MB-D-017 计算记录快照（确认后不可变）；
-- MB-D-018 纯文档修正授权。
+- MB-D-018 纯文档修正授权；
+- MB-D-019 在线身份、组织与员工协作：首次安装联网初始化、管理员邀请制、多门店/多岗位、离线业务与聊天 outbox（ADR-011）。
 
 已全部 `ACCEPTED`（2026-11-05，Stage 6 签收）：MB-D-006 测试口径（JVM + 真机、结果清单）、
 MB-D-010 CI（不采用远端 CI，本地构建与验收）、MB-D-012 发布签名（独立 keystore + 仓库外双备份）。

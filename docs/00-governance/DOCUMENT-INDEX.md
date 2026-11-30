@@ -66,7 +66,8 @@
 | [ADR-007 备份格式](../adr/ADR-007-BACKUP-FORMAT.md) | 备份容器、校验、恢复与迁移 |
 | [ADR-008 Hilt](../adr/ADR-008-HILT.md) | 依赖注入 |
 | [ADR-009 扫码方案](../adr/ADR-009-BARCODE-SCANNING.md) | CameraX + ML Kit，本地优先 |
-| [ADR-010 暂不做同步](../adr/ADR-010-NO-SYNC-YET.md) | 离线单用户，保留同步缝 |
+| [ADR-010 暂不做同步](../adr/ADR-010-NO-SYNC-YET.md) | 历史决策；云身份与员工协作范围已由 ADR-011 局部取代 |
+| [ADR-011 在线身份与员工协作](../adr/ADR-011-IDENTITY-ORGANIZATION-CHAT.md) | 首次在线初始化、管理员邀请制、多门店/多岗位、离线授权与聊天 outbox |
 | [A-G2-001 G2 收档文件](A-G2-001-G2-ARCHIVE.md) | G2 基线、验收证据与遗留；§14 Errata 更正测试数 188→197 |
 | [MB-DECISIONS 决策登记册](../05-handover/MB-S0-07-DECISION-REGISTER.md) | MISEBASE 18 项决策；13 项 ACCEPTED、5 项 PROPOSED；G2-S1 测试口径 |
 
