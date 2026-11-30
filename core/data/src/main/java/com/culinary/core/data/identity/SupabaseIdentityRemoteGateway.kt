@@ -1,0 +1,214 @@
+package com.culinary.core.data.identity
+
+import com.culinary.core.common.CulinaryError
+import com.culinary.core.common.ErrorCode
+import com.culinary.core.common.Outcome
+import com.culinary.core.domain.model.*
+import com.culinary.core.domain.platform.CredentialVault
+import com.culinary.core.domain.repository.IdentityRemoteGateway
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class SupabaseIdentityRemoteGateway @Inject constructor(
+    private val vault: CredentialVault,
+) : IdentityRemoteGateway {
+    override suspend fun initializeOrganization(
+        organizationName: String, administratorDisplayName: String, loginIdentifier: String,
+        secret: String, initialStoreName: String,
+    ): Outcome<RemoteIdentitySession> = safe {
+        require(loginIdentifier.contains("@")) { "请使用邮箱地址作为登录账号" }
+        val created = request("/auth/v1/signup", "POST", JSONObject()
+            .put("email", loginIdentifier.trim()).put("password", secret)
+            .put("data", JSONObject().put("display_name", administratorDisplayName)))
+        val auth = tokens(created) ?: tokens(request(
+            "/auth/v1/token?grant_type=password", "POST",
+            JSONObject().put("email", loginIdentifier.trim()).put("password", secret),
+        )) ?: error("账号已创建。请先完成邮箱验证，再使用该邮箱登录。")
+        val snapshot = rpcSnapshot("initialize_organization", JSONObject()
+            .put("p_organization_name", organizationName)
+            .put("p_administrator_display_name", administratorDisplayName)
+            .put("p_initial_store_name", initialStoreName), auth.first)
+        RemoteIdentitySession(snapshot, auth.first, auth.second)
+    }
+
+    override suspend fun signIn(loginIdentifier: String, secret: String, deviceId: String) = safe {
+        val auth = tokens(request("/auth/v1/token?grant_type=password", "POST",
+            JSONObject().put("email", loginIdentifier.trim()).put("password", secret)))
+            ?: error("登录服务没有返回有效会话")
+        RemoteIdentitySession(rpcSnapshot("get_identity_snapshot", JSONObject(), auth.first), auth.first, auth.second)
+    }
+
+    override suspend fun refreshSession(refreshToken: String, deviceId: String) = safe {
+        val auth = tokens(request("/auth/v1/token?grant_type=refresh_token", "POST",
+            JSONObject().put("refresh_token", refreshToken))) ?: error("会话刷新失败")
+        RemoteIdentitySession(rpcSnapshot("get_identity_snapshot", JSONObject(), auth.first), auth.first, auth.second)
+    }
+
+    override suspend fun signOut(serverSessionId: String): Outcome<Unit> = safe {
+        request("/auth/v1/logout", "POST", JSONObject(), vault.accessToken() ?: error("会话不存在"))
+        Unit
+    }
+
+    override suspend fun createInvitation(
+        organizationId: OrganizationId, storeId: StoreId?, inviteeAddress: String,
+        roleIds: Set<RoleId>, expiresAt: Long,
+    ): Outcome<EmployeeInvitation> = safe {
+        val result = request("/rest/v1/rpc/create_identity_invitation", "POST", JSONObject()
+            .put("p_organization_id", organizationId.value)
+            .put("p_store_id", storeId?.value ?: JSONObject.NULL)
+            .put("p_invitee_address", inviteeAddress)
+            .put("p_role_ids", JSONArray(roleIds.map { it.value }))
+            .put("p_expires_at", java.time.Instant.ofEpochMilli(expiresAt).toString()),
+            vault.accessToken() ?: error("请先登录"))
+        invitation(result)
+    }
+
+    override suspend fun acceptInvitation(invitationToken: String, displayName: String): Outcome<RemoteIdentitySession> = safe {
+        val access = vault.accessToken() ?: error("请先登录受邀邮箱账号")
+        val snapshot = rpcSnapshot("accept_identity_invitation", JSONObject()
+            .put("p_token", invitationToken).put("p_display_name", displayName), access)
+        RemoteIdentitySession(snapshot, access, vault.refreshToken() ?: error("刷新令牌不存在"))
+    }
+
+    override suspend fun revokeInvitation(invitationId: InvitationId) =
+        unsupported<Unit>("撤销邀请接口尚未部署")
+
+    override suspend fun listEmployees(organizationId: OrganizationId, storeId: StoreId?) =
+        unsupported<List<EmployeeDirectoryEntry>>("员工目录接口尚未部署")
+
+    override suspend fun updateMembershipRoles(membershipId: MembershipId, roleIds: Set<RoleId>) =
+        unsupported<Unit>("岗位分配接口尚未部署")
+
+    override suspend fun setMembershipStatus(membershipId: MembershipId, status: MembershipStatus) =
+        unsupported<Unit>("成员状态管理接口尚未部署")
+
+    override suspend fun updateProfile(displayName: String, avatarUrl: String?): Outcome<IdentitySnapshot> = safe {
+        rpcSnapshot("update_identity_profile", JSONObject()
+            .put("p_display_name", displayName)
+            .put("p_avatar_url", avatarUrl ?: JSONObject.NULL), vault.accessToken() ?: error("请先登录"))
+    }
+
+    override suspend fun refreshAuthorization(): Outcome<IdentitySnapshot> = safe {
+        rpcSnapshot("get_identity_snapshot", JSONObject(), vault.accessToken() ?: error("请先登录"))
+    }
+
+    private suspend fun rpcSnapshot(name: String, body: JSONObject, token: String): IdentitySnapshot =
+        snapshot(request("/rest/v1/rpc/" + name, "POST", body, token))
+
+    private suspend fun request(
+        path: String, method: String, body: JSONObject? = null, token: String? = null,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val connection = (URL(PROJECT_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("apikey", PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer " + (token ?: PUBLISHABLE_KEY))
+            setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+        }
+        try {
+            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                val message = runCatching {
+                    val error = JSONObject(text)
+                    error.optString("msg").ifBlank { error.optString("message").ifBlank { error.optString("error_description") } }
+                }.getOrDefault("")
+                error(message.ifBlank { "云端请求失败（HTTP " + status + "）" })
+            }
+            if (text.isBlank()) JSONObject() else JSONObject(text)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun tokens(json: JSONObject): Pair<String, String>? {
+        val access = json.optString("access_token").takeIf { it.isNotBlank() } ?: return null
+        val refresh = json.optString("refresh_token").takeIf { it.isNotBlank() } ?: return null
+        return access to refresh
+    }
+
+    private fun snapshot(json: JSONObject): IdentitySnapshot {
+        val a = json.getJSONObject("account")
+        val s = json.getJSONObject("session")
+        return IdentitySnapshot(
+            account = AccountProfile(
+                AccountId(a.getString("id")), a.getString("displayName"), a.nullString("email"),
+                a.nullString("phone"), a.nullString("avatarUrl"),
+                AccountStatus.valueOf(a.optString("status", "ACTIVE")),
+                a.getLong("createdAt"), a.getLong("updatedAt"),
+            ),
+            organizations = json.items("organizations").map {
+                Organization(OrganizationId(it.getString("id")), it.getString("name"), it.getString("slug"),
+                    OrganizationStatus.valueOf(it.getString("status")), it.getLong("createdAt"), it.getLong("updatedAt"))
+            },
+            stores = json.items("stores").map {
+                Store(StoreId(it.getString("id")), OrganizationId(it.getString("organizationId")), it.getString("name"),
+                    it.getString("code"), StoreStatus.valueOf(it.getString("status")), it.getLong("createdAt"), it.getLong("updatedAt"))
+            },
+            memberships = json.items("memberships").map {
+                OrganizationMembership(MembershipId(it.getString("id")), AccountId(it.getString("accountId")),
+                    OrganizationId(it.getString("organizationId")), it.nullString("storeId")?.let(::StoreId),
+                    MembershipStatus.valueOf(it.getString("status")), it.nullLong("joinedAt"), it.getLong("updatedAt"))
+            },
+            roles = json.items("roles").map {
+                OrganizationRole(RoleId(it.getString("id")), OrganizationId(it.getString("organizationId")),
+                    it.nullString("storeId")?.let(::StoreId), it.getString("code"), it.getString("name"), it.optBoolean("active"))
+            },
+            membershipRoles = json.items("membershipRoles").map {
+                MembershipRole(MembershipId(it.getString("membershipId")), RoleId(it.getString("roleId")))
+            },
+            permissionGrants = json.items("permissionGrants").map {
+                PermissionGrant(RoleId(it.getString("roleId")), it.getString("permissionCode"))
+            },
+            invitations = json.items("invitations").map(::invitation),
+            session = IdentitySession(AccountId(s.getString("accountId")), s.nullString("organizationId")?.let(::OrganizationId),
+                s.nullString("storeId")?.let(::StoreId), s.getString("serverSessionId"),
+                s.getLong("issuedAt"), s.getLong("lastVerifiedAt"), s.getLong("leaseExpiresAt")),
+        )
+    }
+
+    private fun invitation(j: JSONObject) = EmployeeInvitation(
+        InvitationId(j.getString("id")), OrganizationId(j.getString("organizationId")),
+        j.nullString("storeId")?.let(::StoreId), j.getString("inviteeAddress"), AccountId(j.getString("invitedBy")),
+        InvitationStatus.valueOf(j.getString("status")), j.getLong("createdAt"), j.getLong("expiresAt"), j.nullLong("acceptedAt"),
+    )
+
+    private fun JSONObject.items(key: String): List<JSONObject> {
+        val array = optJSONArray(key) ?: JSONArray()
+        return (0 until array.length()).map { array.getJSONObject(it) }
+    }
+    private fun JSONObject.nullString(key: String): String? =
+        if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() && it != "null" }
+    private fun JSONObject.nullLong(key: String): Long? = if (isNull(key)) null else optLong(key)
+
+    private suspend fun <T> safe(block: suspend () -> T): Outcome<T> = try {
+        Outcome.success(block())
+    } catch (error: Throwable) {
+        Outcome.failure(CulinaryError.Data(
+            error.message ?: "身份服务暂时不可用", ErrorCode.DB_001,
+            retryable = error is java.io.IOException, cause = error,
+        ))
+    }
+
+    private fun <T> unsupported(message: String): Outcome<T> =
+        Outcome.failure(CulinaryError.Data(message, ErrorCode.DB_002, retryable = false))
+
+    private companion object {
+        const val PROJECT_URL = "https://ugixnlvkisfpngucvilr.supabase.co"
+        const val PUBLISHABLE_KEY = "sb_publishable_urouB0mcRoBvmBHLJlgJRw_mjswgydI"
+    }
+}
