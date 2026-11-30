@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import com.culinary.R
 import com.culinary.core.data.startup.RecoveryReason
@@ -50,7 +50,7 @@ import kotlin.math.sqrt
  * AVELOR 品牌启动序列。
  *
  * 字标通过中心向两侧的裁切揭示，字形本身不移动、不拆分，也不绘制扫描线。
- * 中文问候语由上至下显现。品牌显现结束后短暂停留，再由调用方执行中心圆形揭幕。
+ * 英文品牌字标与中文问候语同步开始、同步结束；品牌显现结束后短暂停留，再由调用方执行中心圆形揭幕。
  * 此动画与 StartupViewModel 的数据检查并行执行。
  */
 @Composable
@@ -67,15 +67,14 @@ fun StartupLoadingScreen(
             launch {
                 wordmarkReveal.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1_450, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 1_450, easing = LinearEasing),
                 )
             }
             launch {
-                // 字标展开到一半时启动中文揭示，二者在同一时刻完成。
-                delay(725)
+                // 与英文品牌字标同一时刻开始，保持完整且连续的展开节奏。
                 firstMessageReveal.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 725, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 1_450, easing = LinearEasing),
                 )
             }
         }
