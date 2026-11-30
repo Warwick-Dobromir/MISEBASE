@@ -233,6 +233,37 @@ class CulinaryDatabaseMigrationTest {
         }
     }
 
+
+    @Test
+    fun migratesFullDatabaseHistoryToV21AndCreatesIdentitySchema() {
+        helper.createDatabase(DATABASE_NAME, 1).close()
+
+        val migrated = helper.runMigrationsAndValidate(
+            DATABASE_NAME,
+            21,
+            true,
+            *CulinaryMigrations.ALL,
+        )
+        migrated.use { db ->
+            listOf(
+                "identity_account",
+                "identity_organization",
+                "identity_store",
+                "identity_membership",
+                "identity_role",
+                "identity_membership_role",
+                "identity_role_permission",
+                "identity_invitation",
+                "active_identity_session",
+            ).forEach { table ->
+                db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '$table'").use { cursor ->
+                    assertTrue("$table must exist after migration", cursor.moveToFirst())
+                }
+            }
+            assertIntegrity(db)
+        }
+    }
+
     private fun seedV1(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL(
             "INSERT INTO unit (id, code, name, symbol, dimension, base_factor, is_base, " +
