@@ -1,7 +1,6 @@
 package com.culinary.home
 
 import android.app.AlarmManager
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -522,7 +521,7 @@ class TimerOverlayService : Service() {
             overlay == null
         ) {
             showOverlay()
-        } else if (!prefs.getBoolean(KEY_OVERLAY_VISIBLE, false)) {
+        } else if (overlay == null) {
             stopSelf()
         }
     }
@@ -557,30 +556,9 @@ class TimerOverlayService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun buildNotification(): Notification =
-        NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_notification)
-            .setContentTitle("AVELOR 烹饪计时")
-            .setContentText("计时任务正在运行")
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    this, 720, Intent(this, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        .putExtra(EXTRA_OPEN_TIMER, true),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                ),
-            ).build()
-
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "计时器", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "计时运行期间保持后台任务；结束时发送完成提醒"
-                },
-            )
             manager.createNotificationChannel(
                 NotificationChannel(COMPLETE_CHANNEL_ID, "计时完成", NotificationManager.IMPORTANCE_HIGH),
             )
@@ -632,9 +610,7 @@ class TimerOverlayService : Service() {
         private const val EXTRA_DURATION = "duration_seconds"
         private const val EXTRA_LABEL = "timer_label"
         private const val EXTRA_END_AT = "end_at_millis"
-        private const val CHANNEL_ID = "avelor_timer_running"
         private const val COMPLETE_CHANNEL_ID = "avelor_timer_complete"
-        private const val NOTIFICATION_ID = 721
         private const val COMPLETE_NOTIFICATION_ID = 722
         private const val ACTION_SHOW_OVERLAY = "com.culinary.timer.SHOW_OVERLAY"
         private const val ACTION_HIDE_OVERLAY = "com.culinary.timer.HIDE_OVERLAY"
