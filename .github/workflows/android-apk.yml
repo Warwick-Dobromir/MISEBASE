@@ -20,6 +20,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       MISEBASE_RELEASE_STORE_PASSWORD: ${{ secrets.MISEBASE_RELEASE_STORE_PASSWORD }}
       MISEBASE_RELEASE_KEY_ALIAS: ${{ secrets.MISEBASE_RELEASE_KEY_ALIAS }}
@@ -54,7 +55,7 @@ jobs:
       - name: Build APK with original MISEBASE release key
         env:
           MISEBASE_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
-        run: ./gradlew :app:assembleDebug -PdebugWithReleaseSigning=true --no-daemon
+        run: ./gradlew :app:assembleDebug -PdebugWithReleaseSigning=true --no-daemon --stacktrace --console=plain
 
       - name: Export Room v22 schema for migration review
         uses: actions/upload-artifact@v4
