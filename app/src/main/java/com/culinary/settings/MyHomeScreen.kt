@@ -37,6 +37,7 @@ import com.culinary.core.designsystem.theme.CulinarySpacing
 @Composable
 internal fun MyHomeScreen(
     onOpenSoftwareSettings: () -> Unit,
+    identity: MyHomeIdentityUiState,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -97,18 +98,18 @@ internal fun MyHomeScreen(
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
-                    text = "个人姓名",
+                    text = identity.displayName,
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
-                    text = "岗位信息尚未设置",
+                    text = identity.roleNames,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "AVELOR / MAIN WORKSPACE",
+                    text = identity.workspaceName,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -121,7 +122,7 @@ internal fun MyHomeScreen(
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(
-                        text = "工作状态待设置",
+                        text = identity.accountStatus,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.secondary,
                     )
@@ -135,9 +136,9 @@ internal fun MyHomeScreen(
                 .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.lg),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            ProfileMetric("入职时间", "—")
-            ProfileMetric("当前岗位", "—")
-            ProfileMetric("工作状态", "待设置")
+            ProfileMetric("入职时间", identity.joinedAt)
+            ProfileMetric("当前岗位", identity.roleNames)
+            ProfileMetric("工作状态", identity.accountStatus)
         }
         MyDivider()
         Column(
