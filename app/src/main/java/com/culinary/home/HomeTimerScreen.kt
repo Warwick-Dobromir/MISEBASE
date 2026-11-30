@@ -941,7 +941,7 @@ private fun TimerWheelColumn(
             .filter { (isScrolling, index) -> !isScrolling && index != null }
             .map { (_, index) -> index!! % rangeSize }
             .distinctUntilChanged()
-            .collect(onValueChange)
+            .collect { selected -> onValueChange(selected) }
     }
 
     Column(
