@@ -135,7 +135,12 @@ data class IdentitySnapshot(
         val organizationId = session.organizationId ?: return emptySet()
         if (organizations.none { it.id == organizationId && it.status == OrganizationStatus.ACTIVE }) return emptySet()
         val storeId = session.storeId
-        if (storeId != null && stores.none { it.id == storeId && it.organizationId == organizationId && it.status == StoreStatus.ACTIVE }) {
+        if (
+            storeId != null &&
+            stores.none {
+                it.id == storeId && it.organizationId == organizationId && it.status == StoreStatus.ACTIVE
+            }
+        ) {
             return emptySet()
         }
         val activeMembershipIds = memberships.asSequence()
