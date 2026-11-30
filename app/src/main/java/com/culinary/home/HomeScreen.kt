@@ -253,12 +253,6 @@ private fun HomeMasthead(
             contentDescription = "切换到前厅",
             onClick = onSwitchToFrontOffice,
         )
-        CulinaryIconButton(
-            icon = CulinaryIcons.ChefHat,
-            contentDescription = "当前工作区：后厨",
-            onClick = {},
-            tint = MaterialTheme.colorScheme.secondary,
-        )
     }
 }
 
