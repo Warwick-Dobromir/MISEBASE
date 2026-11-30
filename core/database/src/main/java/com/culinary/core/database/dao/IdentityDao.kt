@@ -54,10 +54,15 @@ interface IdentityDao {
             LEFT JOIN identity_store s ON s.store_id = m.store_id
             WHERE m.account_id = :accountId
               AND m.organization_id = :organizationId
-              AND m.store_id IS :storeId
+              AND (m.store_id IS :storeId OR m.store_id IS NULL)
               AND m.status = 'ACTIVE'
               AND o.status = 'ACTIVE'
-              AND (:storeId IS NULL OR s.status = 'ACTIVE')
+              AND (:storeId IS NULL OR EXISTS(
+                  SELECT 1 FROM identity_store selected_store
+                  WHERE selected_store.store_id = :storeId
+                    AND selected_store.organization_id = :organizationId
+                    AND selected_store.status = 'ACTIVE'
+              ))
         )
     """)
     suspend fun hasActiveMembership(accountId: String, organizationId: String, storeId: String?): Boolean
