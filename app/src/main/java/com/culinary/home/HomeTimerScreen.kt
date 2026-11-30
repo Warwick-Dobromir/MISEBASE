@@ -213,7 +213,8 @@ fun HomeTimerRoute(
                 TimerOverlayService.hideOverlay(context)
             } else if (
                 event == androidx.lifecycle.Lifecycle.Event.ON_STOP &&
-                timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)
+                timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false) &&
+                !timerRuntime.getBoolean(TimerOverlayService.KEY_OVERLAY_DISMISSED, false)
             ) {
                 TimerOverlayService.showOverlay(context)
             }
@@ -224,7 +225,10 @@ fun HomeTimerRoute(
         }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            if (timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)) {
+            if (
+                timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false) &&
+                !timerRuntime.getBoolean(TimerOverlayService.KEY_OVERLAY_DISMISSED, false)
+            ) {
                 TimerOverlayService.showOverlay(context)
             }
         }
