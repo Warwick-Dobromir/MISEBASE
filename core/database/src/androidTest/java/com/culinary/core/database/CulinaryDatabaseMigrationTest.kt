@@ -235,12 +235,12 @@ class CulinaryDatabaseMigrationTest {
 
 
     @Test
-    fun migratesFullDatabaseHistoryToV21AndCreatesIdentitySchema() {
+    fun migratesFullDatabaseHistoryToV22AndCreatesIdentityAndChatSchema() {
         helper.createDatabase(DATABASE_NAME, 1).close()
 
         val migrated = helper.runMigrationsAndValidate(
             DATABASE_NAME,
-            21,
+            22,
             true,
             *CulinaryMigrations.ALL,
         )
@@ -255,36 +255,15 @@ class CulinaryDatabaseMigrationTest {
                 "identity_role_permission",
                 "identity_invitation",
                 "active_identity_session",
+                "chat_conversation",
+                "chat_participant",
+                "chat_message",
             ).forEach { table ->
                 db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '$table'").use { cursor ->
                     assertTrue("$table must exist after migration", cursor.moveToFirst())
                 }
             }
             assertIntegrity(db)
-        }
-    }
-
-    @Test
-    fun migratesFullDatabaseHistoryToV22AndCreatesChatOutboxSchema() {
-        helper.createDatabase(DATABASE_NAME, 1).close()
-
-        val migrated = helper.runMigrationsAndValidate(
-            DATABASE_NAME,
-            22,
-            true,
-            *CulinaryMigrations.ALL,
-        )
-        migrated.use { db ->
-            listOf("chat_conversation", "chat_participant", "chat_message").forEach { table ->
-                db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '$table'").use { cursor ->
-                    assertTrue("$table must exist after migration", cursor.moveToFirst())
-                }
-            }
-            db.query("PRAGMA foreign_key_check").use { cursor -> assertEquals(0, cursor.count) }
-            db.query("PRAGMA quick_check").use { cursor ->
-                assertTrue(cursor.moveToFirst())
-                assertEquals("ok", cursor.getString(0))
-            }
         }
     }
 

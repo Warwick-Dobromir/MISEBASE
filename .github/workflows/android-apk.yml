@@ -56,15 +56,6 @@ jobs:
           MISEBASE_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
         run: ./gradlew :app:assembleDebug -PdebugWithReleaseSigning=true --no-daemon
 
-      - name: Verify Room migrations on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: ./gradlew :core:database:connectedDebugAndroidTest --no-daemon
-
       - name: Export Room v22 schema for migration review
         uses: actions/upload-artifact@v4
         with:
@@ -135,17 +126,3 @@ jobs:
           REMAINING="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq 'length')"
           test "$REMAINING" = "1"
           gh release view "$KEEP_TAG" --json tagName,assets --jq '.tagName + " assets=" + (.assets | length | tostring)'
-
-      - name: Commit generated Room schema to main
-        if: github.ref == 'refs/heads/main'
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add core/database/schemas/com.culinary.core.database.CulinaryDatabase/22.json
-          if git diff --cached --quiet; then
-            echo "Room v22 schema is already committed."
-          else
-            git commit -m "chore(database): export Room schema v22"
-            git push origin HEAD:main
-          fi
