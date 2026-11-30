@@ -1,17 +1,66 @@
 package com.culinary.core.domain.model
 
-@JvmInline value class AccountId(val value: String) { init { require(value.isNotBlank()) } }
-@JvmInline value class OrganizationId(val value: String) { init { require(value.isNotBlank()) } }
-@JvmInline value class StoreId(val value: String) { init { require(value.isNotBlank()) } }
-@JvmInline value class MembershipId(val value: String) { init { require(value.isNotBlank()) } }
-@JvmInline value class RoleId(val value: String) { init { require(value.isNotBlank()) } }
-@JvmInline value class InvitationId(val value: String) { init { require(value.isNotBlank()) } }
+@JvmInline
+value class AccountId(val value: String) {
+    init { require(value.isNotBlank()) }
+}
 
-enum class AccountStatus { ACTIVE, SUSPENDED, DELETED }
-enum class OrganizationStatus { ACTIVE, SUSPENDED, CLOSED }
-enum class StoreStatus { ACTIVE, SUSPENDED, CLOSED }
-enum class MembershipStatus { INVITED, ACTIVE, SUSPENDED, LEFT }
-enum class InvitationStatus { PENDING, ACCEPTED, REVOKED, EXPIRED }
+@JvmInline
+value class OrganizationId(val value: String) {
+    init { require(value.isNotBlank()) }
+}
+
+@JvmInline
+value class StoreId(val value: String) {
+    init { require(value.isNotBlank()) }
+}
+
+@JvmInline
+value class MembershipId(val value: String) {
+    init { require(value.isNotBlank()) }
+}
+
+@JvmInline
+value class RoleId(val value: String) {
+    init { require(value.isNotBlank()) }
+}
+
+@JvmInline
+value class InvitationId(val value: String) {
+    init { require(value.isNotBlank()) }
+}
+
+enum class AccountStatus {
+    ACTIVE,
+    SUSPENDED,
+    DELETED,
+}
+
+enum class OrganizationStatus {
+    ACTIVE,
+    SUSPENDED,
+    CLOSED,
+}
+
+enum class StoreStatus {
+    ACTIVE,
+    SUSPENDED,
+    CLOSED,
+}
+
+enum class MembershipStatus {
+    INVITED,
+    ACTIVE,
+    SUSPENDED,
+    LEFT,
+}
+
+enum class InvitationStatus {
+    PENDING,
+    ACCEPTED,
+    REVOKED,
+    EXPIRED,
+}
 
 data class AccountProfile(
     val id: AccountId,
@@ -70,11 +119,17 @@ data class OrganizationRole(
     init { require(code.isNotBlank() && name.isNotBlank()) }
 }
 
-data class PermissionGrant(val roleId: RoleId, val permissionCode: String) {
+data class PermissionGrant(
+    val roleId: RoleId,
+    val permissionCode: String,
+) {
     init { require(permissionCode.isNotBlank()) }
 }
 
-data class MembershipRole(val membershipId: MembershipId, val roleId: RoleId)
+data class MembershipRole(
+    val membershipId: MembershipId,
+    val roleId: RoleId,
+)
 
 /** A directory row is scoped to a membership; the same person may appear in multiple stores. */
 data class EmployeeDirectoryEntry(

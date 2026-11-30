@@ -3,14 +3,14 @@ package com.culinary.core.domain.repository
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.EmployeeDirectoryEntry
 import com.culinary.core.domain.model.EmployeeInvitation
+import com.culinary.core.domain.model.IdentitySnapshot
 import com.culinary.core.domain.model.InvitationId
 import com.culinary.core.domain.model.MembershipId
 import com.culinary.core.domain.model.MembershipStatus
 import com.culinary.core.domain.model.OrganizationId
+import com.culinary.core.domain.model.RemoteIdentitySession
 import com.culinary.core.domain.model.RoleId
 import com.culinary.core.domain.model.StoreId
-import com.culinary.core.domain.model.IdentitySnapshot
-import com.culinary.core.domain.model.RemoteIdentitySession
 
 /**
  * Provider-neutral hosted identity contract. A concrete adapter is intentionally not supplied

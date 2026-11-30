@@ -202,7 +202,15 @@ class IdentityRepositoryImpl @Inject constructor(
         IdentityStoreEntity(id.value, organizationId.value, name, code, status.name, createdAt, updatedAt)
 
     private fun OrganizationMembership.toEntity() =
-        IdentityMembershipEntity(id.value, accountId.value, organizationId.value, storeId?.value, status.name, joinedAt, updatedAt)
+        IdentityMembershipEntity(
+            id.value,
+            accountId.value,
+            organizationId.value,
+            storeId?.value,
+            status.name,
+            joinedAt,
+            updatedAt,
+        )
 
     private fun OrganizationRole.toEntity() =
         IdentityRoleEntity(id.value, organizationId.value, storeId?.value, code, name, active)
