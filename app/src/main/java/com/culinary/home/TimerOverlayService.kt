@@ -103,7 +103,7 @@ class TimerOverlayService : Service() {
                 }
             }
             ACTION_COMPLETE -> {
-                startForeground(NOTIFICATION_ID, buildNotification(0))
+                startForeground(NOTIFICATION_ID, buildNotification())
                 completeTimer()
                 return START_NOT_STICKY
             }
@@ -157,7 +157,7 @@ class TimerOverlayService : Service() {
 
         scheduleCompletionAlarm()
         val remaining = remainingSeconds()
-        startForeground(NOTIFICATION_ID, buildNotification(remaining))
+        startForeground(NOTIFICATION_ID, buildNotification())
         if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_OVERLAY_VISIBLE, false) && Settings.canDrawOverlays(this)) showOverlay()
         handler.removeCallbacks(tick)
         handler.post(tick)
@@ -485,6 +485,7 @@ class TimerOverlayService : Service() {
             .setContentTitle("计时已完成")
             .setContentText(if (label.isBlank()) "计时结束，请检查当前烹饪状态。" else "$label · 计时已结束")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(
                 PendingIntent.getActivity(
@@ -543,7 +544,7 @@ class TimerOverlayService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun buildNotification(seconds: Int): Notification =
+    private fun buildNotification(): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle("AVELOR 烹饪计时")
