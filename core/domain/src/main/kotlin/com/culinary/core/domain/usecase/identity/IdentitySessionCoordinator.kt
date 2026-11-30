@@ -2,6 +2,7 @@ package com.culinary.core.domain.usecase.identity
 
 import com.culinary.core.common.Clock
 import com.culinary.core.common.Outcome
+import com.culinary.core.domain.model.EmployeeDirectoryEntry
 import com.culinary.core.domain.model.EmployeeInvitation
 import com.culinary.core.domain.model.IdentitySnapshot
 import com.culinary.core.domain.model.RemoteIdentitySession
@@ -47,7 +48,10 @@ class IdentitySessionCoordinator(
         if (refreshToken.isNullOrBlank()) return cachedIfLeaseValid()
 
         return when (val result = gateway.refreshSession(refreshToken, deviceId)) {
-            is Outcome.Success -> persistSession(result.value).value
+            is Outcome.Success -> {
+                persistSession(result.value)
+                result.value.snapshot
+            }
             is Outcome.Failure -> {
                 if (result.error.retryable && repository.allowsOfflineAccess(clock.now().toEpochMilli())) {
                     repository.getActiveSnapshot()
@@ -85,6 +89,15 @@ class IdentitySessionCoordinator(
 
     suspend fun revokeInvitation(invitationId: String): Outcome<Unit> =
         gateway.revokeInvitation(invitationId)
+
+    suspend fun listEmployees(organizationId: String, storeId: String?): Outcome<List<EmployeeDirectoryEntry>> =
+        gateway.listEmployees(organizationId, storeId)
+
+    suspend fun updateMembershipRoles(membershipId: String, roleIds: Set<String>): Outcome<Unit> =
+        gateway.updateMembershipRoles(membershipId, roleIds)
+
+    suspend fun setMembershipStatus(membershipId: String, status: String): Outcome<Unit> =
+        gateway.setMembershipStatus(membershipId, status)
 
     /** Local sign-out always happens, even when the server cannot be reached. */
     suspend fun signOut(): Outcome<Unit> {
