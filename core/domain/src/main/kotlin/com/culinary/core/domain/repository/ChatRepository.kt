@@ -1,0 +1,23 @@
+package com.culinary.core.domain.repository
+
+import com.culinary.core.common.Outcome
+import com.culinary.core.domain.model.ChatConversation
+import com.culinary.core.domain.model.ChatMessage
+import com.culinary.core.domain.model.ConversationId
+import com.culinary.core.domain.model.MessageId
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Conversation/message port. Implementations cache history locally and enqueue offline sends.
+ * Server authorization and delivery/read receipts remain authoritative.
+ */
+interface ChatRepository {
+    fun observeConversations(accountId: String, organizationId: String?, storeId: String?): Flow<List<ChatConversation>>
+    fun observeMessages(conversationId: ConversationId): Flow<List<ChatMessage>>
+    suspend fun getCachedMessages(conversationId: ConversationId, beforeCreatedAt: Long? = null, limit: Int = 50): List<ChatMessage>
+    suspend fun enqueueMessage(message: ChatMessage): Outcome<ChatMessage>
+    suspend fun retryPendingMessages(): Outcome<Int>
+    suspend fun refreshConversation(conversationId: ConversationId): Outcome<Unit>
+    suspend fun markConversationRead(conversationId: ConversationId): Outcome<Unit>
+    suspend fun findMessage(messageId: MessageId): ChatMessage?
+}
