@@ -244,6 +244,15 @@ fun HomeTimerRoute(
         }
     }
 
+    fun returnToSetup() {
+        isRunning = false
+        TimerOverlayService.stop(context)
+        selectedSeconds = INITIAL_TIMER_SECONDS
+        remainingSeconds = INITIAL_TIMER_SECONDS
+        endAtTimestamp = 0L
+        hasStarted = false
+    }
+
     fun selectPreset(preset: TimerPreset) {
         selectedSeconds = preset.seconds
         remainingSeconds = preset.seconds
@@ -310,7 +319,7 @@ fun HomeTimerRoute(
                             TimerCookingScene(
                                 remainingSeconds = remainingSeconds,
                                 isRunning = isRunning,
-                                onReturn = onBack,
+                                onReturn = ::returnToSetup,
                             )
                             if (remainingSeconds > 0) {
                                 Row(
