@@ -37,7 +37,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
-private data class DemoShift(
+internal data class DemoShift(
     val id: String,
     val dateIndex: Int,
     val employee: String,
@@ -48,7 +48,7 @@ private data class DemoShift(
     val end: String,
 )
 
-private val demoShifts = listOf(
+internal val demoShifts = listOf(
     DemoShift("fo-01", 0, "陈晓", "前厅服务员", "前厅", "早班", "09:30", "17:30"),
     DemoShift("kt-01", 0, "周宁", "热厨", "后厨", "早班", "09:00", "17:00"),
     DemoShift("mg-01", 0, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "22:00"),
