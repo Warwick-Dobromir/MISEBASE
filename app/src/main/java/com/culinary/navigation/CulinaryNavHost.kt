@@ -156,6 +156,7 @@ import com.culinary.kitchen.archive.toReferenceType
 import com.culinary.settings.SettingsRoute
 import com.culinary.settings.WorkNotificationsRoute
 import com.culinary.settings.PendingTasksRoute
+import com.culinary.settings.ScheduleManagementRoute
 import com.culinary.settings.UnitManagementRoute
 
 /**
@@ -183,13 +184,14 @@ fun CulinaryNavHost(
     val isSauceEditor = currentRoute == SaucesRoutes.EDIT
     val isRecipeEditor = currentRoute == RecipesRoutes.EDIT
     val isCooking = currentRoute == CookingRoute.ROUTE
-    val isIdentitySubroute = IdentityRoutes.matches(currentRoute)
+    val isIdentitySubroute = IdentityRoutes.matches(currentRoute) || currentRoute == SCHEDULE_MANAGEMENT_ROUTE
     val ownsTopBar =
         currentRoute == SaucesRoutes.DETAIL ||
             currentRoute == IngredientsRoutes.DETAIL ||
             currentRoute == IngredientsRoutes.EDIT ||
             currentRoute == RecipesRoutes.DETAIL ||
             currentRoute == InventoryRoutes.ARCHIVE ||
+            currentRoute == SCHEDULE_MANAGEMENT_ROUTE ||
             currentRoute == "home/purchases/new" ||
             currentRoute == "home/purchases" ||
             currentRoute?.startsWith("home/purchases/") == true
@@ -1120,6 +1122,7 @@ private const val PLAN_RECYCLE_BIN_ROUTE = "settings/plan-recycle-bin"
 
 private const val CHAT_ROUTE = "settings/chat"
 private const val CHAT_DETAIL_ROUTE = "settings/chat/{conversationId}"
+private const val SCHEDULE_MANAGEMENT_ROUTE = "settings/schedule-management"
 
 private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
     composable(IdentityRoutes.NOTIFICATIONS) {
@@ -1153,7 +1156,11 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenContacts = { navController.navigate(IdentityRoutes.CONTACTS) },
             onOpenNotifications = { navController.navigate(IdentityRoutes.NOTIFICATIONS) },
             onOpenTasks = { navController.navigate(IdentityRoutes.TASKS) },
+            onOpenScheduleManagement = { navController.navigate(SCHEDULE_MANAGEMENT_ROUTE) },
         )
+    }
+    composable(SCHEDULE_MANAGEMENT_ROUTE) {
+        ScheduleManagementRoute(onBack = { navController.popBackStack() })
     }
     composable(CHAT_ROUTE) {
         ChatRoute(
