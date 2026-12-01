@@ -671,7 +671,7 @@ internal fun IssueScreen(
                         if (state.plan == null) {
                             SectionHeader(
                                 title = "出库单",
-                                subtitle = "生成后，小票从顶部落下；从右向左撕开底部虚线，确认出库。",
+                                subtitle = "向下撕拉纸张，裂口从右侧向左侧推进，完成后确认出库。",
                             )
                             EmptyState(
                                 title = "尚未生成出库单",
@@ -899,7 +899,7 @@ private fun ArchiveIssueScreen(
                             val stroke = 1.dp.toPx()
                             val edge = frameColor
                             drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
-                            val tearY = 56.dp.toPx()
+                            val tearY = 60.dp.toPx()
                             val progress = animatedTearProgress.coerceIn(0f, 1f)
                             drawLine(edge, Offset(size.width, 0f), Offset(size.width, if (progress > 0f) tearY else size.height), stroke)
                             drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
@@ -1218,7 +1218,7 @@ private fun IssueSlip(
                 val stroke = 1.dp.toPx()
                 val edge = frameColor
                 drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
-                val tearY = 56.dp.toPx()
+                val tearY = 60.dp.toPx()
                 drawLine(edge, Offset(size.width, 0f), Offset(size.width, if (tearProgress > 0f) tearY else size.height), stroke)
                 drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
             }
@@ -1336,7 +1336,7 @@ private fun TearEdge(
     val tearColor = MaterialTheme.colorScheme.secondary
     val shadowColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
     Column(
-        modifier = Modifier.fillMaxWidth().height(56.dp).pointerInput(canTear) {
+        modifier = Modifier.fillMaxWidth().height(84.dp).pointerInput(canTear) {
             detectVerticalDragGestures(
                 onDragStart = { onDragStart() },
                 onVerticalDrag = { change, dragAmount ->
@@ -1350,9 +1350,9 @@ private fun TearEdge(
             )
         },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
     ) {
-        Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+        Canvas(Modifier.fillMaxWidth().padding(top = 52.dp).height(16.dp)) {
             val centerY = size.height / 2f
             val progress = tearProgress.coerceIn(0f, 1f)
             val tearStartX = size.width * (1f - progress)
