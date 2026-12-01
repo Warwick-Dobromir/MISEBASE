@@ -126,7 +126,7 @@ fun ScheduleManagementRoute(
             Column {
                 Text(
                     text = "排班管理",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp),
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                 )
