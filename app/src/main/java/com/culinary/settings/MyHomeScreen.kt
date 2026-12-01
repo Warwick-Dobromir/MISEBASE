@@ -90,7 +90,8 @@ internal fun MyHomeScreen(
                 modifier = Modifier
                     .size(112.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(onClick = onOpenProfile),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!identity.avatarUrl.isNullOrBlank()) {
