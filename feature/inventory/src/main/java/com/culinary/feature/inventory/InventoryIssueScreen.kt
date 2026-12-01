@@ -683,6 +683,23 @@ internal fun IssueScreen(
             }
         }
 
+        if (state.plan != null && !state.submitted) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .height(2.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
+                )
+            }
+        }
+
         AnimatedVisibility(
             visible = state.plan != null && !state.submitted,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -695,21 +712,10 @@ internal fun IssueScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.sm),
+                        .padding(horizontal = CulinarySpacing.sm)
+                        .padding(top = 8.dp, bottom = CulinarySpacing.sm),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // 固定出票口：纸票从这条槽口向下吐出，槽口不随纸票移动。
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.88f)
-                                .height(2.dp)
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
-                        )
-                    }
                     IssueSlip(
                         plan = plan,
                         offsetY = animatedOffset,
@@ -876,19 +882,6 @@ private fun ArchiveIssueScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(bottom = CulinarySpacing.sm),
-                )
-            }
-
-            // 酱汁关联出库沿用同一出票口与纸票边界。
-            Box(
-                modifier = Modifier.fillMaxWidth().height(8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.88f)
-                        .height(2.dp)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
                 )
             }
 
@@ -1143,6 +1136,22 @@ private fun ArchiveIssueScreen(
             if (state.plan?.isCovered == false) {
                 ShortfallPanel(shortfalls = state.shortfalls)
             }
+        }
+        // 固定在内容视口顶部，纸票滚动/拖拽时出票口不移动。
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(top = 48.dp)
+                .height(8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.88f)
+                    .height(2.dp)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
+            )
         }
     }
 }
