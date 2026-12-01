@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -840,6 +839,7 @@ private fun ArchiveIssueScreen(
     val density = LocalDensity.current
     val thresholdPx = with(density) { IssueTearThreshold.toPx() }
     val maxOffsetPx = with(density) { 520.dp.toPx() }
+    val frameColor = MaterialTheme.colorScheme.outline
     var offsetY by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var tearing by remember { mutableStateOf(false) }
@@ -898,7 +898,7 @@ private fun ArchiveIssueScreen(
                         .background(MaterialTheme.colorScheme.surface)
                         .drawBehind {
                             val stroke = 1.dp.toPx()
-                            val edge = MaterialTheme.colorScheme.outline
+                            val edge = frameColor
                             drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
                             drawLine(edge, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
                             drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
@@ -906,13 +906,6 @@ private fun ArchiveIssueScreen(
                         .offset { IntOffset(0, animatedOffset.roundToInt()) }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
-                    // 顶边由固定出票口覆盖，不保留纸张自身的顶部边框。
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(MaterialTheme.colorScheme.surface),
-                    )
                     Text(
                         text = "MISEBASE",
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
@@ -1246,6 +1239,7 @@ private fun IssueSlip(
     val ink = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val accent = MaterialTheme.colorScheme.secondary
+    val frameColor = MaterialTheme.colorScheme.outline
     val slipTime = remember(plan) {
         LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd  HH:mm"))
     }
@@ -1258,7 +1252,7 @@ private fun IssueSlip(
             .background(MaterialTheme.colorScheme.surface)
             .drawBehind {
                 val stroke = 1.dp.toPx()
-                val edge = MaterialTheme.colorScheme.outline
+                val edge = frameColor
                 drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
                 drawLine(edge, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
                 drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
@@ -1266,13 +1260,6 @@ private fun IssueSlip(
             .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 遮住边框顶边：小票顶部由固定出票口承担，不绘制独立纸张上边框。
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.surface),
-        )
         Text(
             text = "MISEBASE  /  INVENTORY",
             style = MaterialTheme.typography.labelSmall,
