@@ -900,10 +900,8 @@ private fun ArchiveIssueScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth(0.80f)
-                        .wrapContentHeight()
-                        .heightIn(max = 720.dp)
                         .background(MaterialTheme.colorScheme.surface)
-                        .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.FillBounds)
+                        .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.Crop)
                         .drawBehind {
                             val stroke = 1.dp.toPx()
                             val edge = frameColor
@@ -1255,10 +1253,8 @@ private fun IssueSlip(
         modifier = Modifier
             .widthIn(max = 460.dp)
             .fillMaxWidth(0.80f)
-            .wrapContentHeight()
-            .heightIn(max = 720.dp)
             .background(MaterialTheme.colorScheme.surface)
-            .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.FillBounds)
+            .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.Crop)
             .drawBehind {
                 val stroke = 1.dp.toPx()
                 val edge = frameColor
@@ -1293,8 +1289,8 @@ private fun IssueSlip(
         )
         Column(
             modifier = Modifier
-                .weight(1f, fill = false)
                 .fillMaxWidth()
+                .heightIn(max = 360.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
             SlipLine(
