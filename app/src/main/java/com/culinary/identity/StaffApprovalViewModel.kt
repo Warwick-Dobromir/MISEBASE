@@ -24,6 +24,8 @@ data class StaffApprovalState(
     val selectedStoreId: String? = null,
     val organizationId: String? = null,
     val currentAccountId: String? = null,
+    val canReviewLeave: Boolean = false,
+    val canReviewShift: Boolean = false,
     val busy: Boolean = false,
     val message: String? = null,
 )
@@ -46,6 +48,8 @@ class StaffApprovalViewModel @Inject constructor(
                     organizationId = orgId,
                     selectedStoreId = storeId,
                     currentAccountId = snapshot?.account?.id?.value,
+                    canReviewLeave = snapshot?.hasPermission("leave.approve", System.currentTimeMillis()) == true,
+                    canReviewShift = snapshot?.hasPermission("shift.approve", System.currentTimeMillis()) == true,
                 )
                 if (orgId != null) {
                     val employees = coordinator.listEmployees(snapshot.session.organizationId!!, snapshot.session.storeId)
