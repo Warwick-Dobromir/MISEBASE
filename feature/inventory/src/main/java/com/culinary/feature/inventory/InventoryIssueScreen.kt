@@ -13,7 +13,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,12 +43,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -544,32 +541,31 @@ internal fun IssueScreen(
     var picker by remember { mutableStateOf<IssuePicker?>(null) }
     val density = LocalDensity.current
     val thresholdPx = with(density) { IssueTearThreshold.toPx() }
-    val maxOffsetPx = with(density) { 220.dp.toPx() }
-    val minOffsetPx = with(density) { (-96).dp.toPx() }
+    val maxDragPx = with(density) { 220.dp.toPx() }
 
-    var offsetY by remember { mutableFloatStateOf(0f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var tearing by remember { mutableStateOf(false) }
 
-    val animatedOffset by animateFloatAsState(
-        targetValue = offsetY,
+    val animatedOffsetX by animateFloatAsState(
+        targetValue = offsetX,
         animationSpec =
             when {
                 dragging -> snap()
                 tearing -> tween(durationMillis = 220)
                 else -> spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)
             },
-        label = "issueSlipOffset",
+        label = "issueTearProgress",
     )
 
     // 计划变化或出错时复位，避免小票停在半撕状态。
     LaunchedEffect(state.plan) {
-        offsetY = 0f
+        offsetX = 0f
         tearing = false
     }
     LaunchedEffect(state.error) {
         if (state.error != null) {
-            offsetY = 0f
+            offsetX = 0f
             tearing = false
         }
     }
@@ -674,7 +670,7 @@ internal fun IssueScreen(
                         if (state.plan == null) {
                             SectionHeader(
                                 title = "出库单",
-                                subtitle = "生成后，小票会从顶部落下；向下拖动纸张下缘完成出库。",
+                                subtitle = "生成后，小票从顶部落下；从右向左撕开底部虚线，确认出库。",
                             )
                             EmptyState(
                                 title = "尚未生成出库单",
@@ -705,23 +701,21 @@ internal fun IssueScreen(
                 ) {
                     IssueSlip(
                         plan = plan,
-                        offsetY = animatedOffset,
+                        offsetX = animatedOffsetX,
                         canTear = state.canTear,
                         onDragStart = {
                             dragging = true
                             tearing = false
                         },
-                        onDrag = { delta ->
-                            offsetY = (offsetY + delta).coerceIn(minOffsetPx, maxOffsetPx)
-                        },
+                        onDrag = { delta -> offsetX = (offsetX + delta).coerceIn(-maxDragPx, 0f) },
                         onDragEnd = {
                             dragging = false
-                            if (offsetY >= thresholdPx && state.canTear) {
+                            if (-offsetX >= thresholdPx && state.canTear) {
                                 tearing = true
-                                offsetY = maxOffsetPx
+                                offsetX = -maxDragPx
                             } else {
                                 tearing = false
-                                offsetY = 0f
+                                offsetX = 0f
                             }
                         },
                     )
@@ -842,15 +836,15 @@ private fun ArchiveIssueScreen(
 ) {
     val density = LocalDensity.current
     val thresholdPx = with(density) { IssueTearThreshold.toPx() }
-    val maxOffsetPx = with(density) { 220.dp.toPx() }
+    val maxDragPx = with(density) { 220.dp.toPx() }
     val frameColor = MaterialTheme.colorScheme.outline
-    var offsetY by remember { mutableFloatStateOf(0f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var tearing by remember { mutableStateOf(false) }
-    val animatedOffset by animateFloatAsState(
-        targetValue = offsetY,
+    val animatedOffsetX by animateFloatAsState(
+        targetValue = offsetX,
         animationSpec = if (dragging) snap() else if (tearing) tween(220) else spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
-        label = "archiveIssueSlipOffset",
+        label = "archiveIssueTearProgress",
     )
 
     // 份数/用量变化后自动重算，不再要求用户点击“生成出库单”。
@@ -866,8 +860,8 @@ private fun ArchiveIssueScreen(
             onBuildPlan()
         }
     }
-    LaunchedEffect(state.plan) { offsetY = 0f; tearing = false }
-    LaunchedEffect(state.error) { if (state.error != null) { offsetY = 0f; tearing = false } }
+    LaunchedEffect(state.plan) { offsetX = 0f; tearing = false }
+    LaunchedEffect(state.error) { if (state.error != null) { offsetX = 0f; tearing = false } }
     LaunchedEffect(tearing) { if (tearing) { delay(220); onTear() } }
 
     Box(modifier = modifier.fillMaxSize().background(Color(0x66000000))) {
@@ -900,8 +894,7 @@ private fun ArchiveIssueScreen(
                     modifier = Modifier
                         .fillMaxWidth(0.80f)
                         .background(MaterialTheme.colorScheme.surface)
-                        .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.Crop)
-                        .drawBehind {
+                                        .drawBehind {
                             val stroke = 1.dp.toPx()
                             val edge = frameColor
                             drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
@@ -1091,59 +1084,26 @@ private fun ArchiveIssueScreen(
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = CulinarySpacing.sm),
                     )
                     if (state.canTear) {
-                        Text("向下拖动撕下出库单", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs, bottom = CulinarySpacing.sm))
+                        Text("从右向左撕开底部虚线，确认出库", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs, bottom = CulinarySpacing.sm))
                     } else if (statusPlan?.isCovered == false) {
                         Text("请补充库存或减少出库数量后重新计算", style = MaterialTheme.typography.bodySmall, color = CulinaryColorScheme.current.danger, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = CulinarySpacing.sm))
                     }
-                    Spacer(modifier = Modifier.height(with(density) { animatedOffset.coerceAtLeast(0f).toDp() }))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .pointerInput(state.canTear) {
-                                detectVerticalDragGestures(
-                                    onDragStart = { dragging = true; tearing = false },
-                                    onVerticalDrag = { change, dragAmount ->
-                                        if (state.canTear) {
-                                            change.consume()
-                                            offsetY = (offsetY + dragAmount).coerceIn(with(density) { (-96).dp.toPx() }, maxOffsetPx)
-                                        }
-                                    },
-                                    onDragEnd = {
-                                        dragging = false
-                                        if (offsetY >= thresholdPx && state.canTear) {
-                                            tearing = true
-                                            offsetY = maxOffsetPx
-                                        } else {
-                                            tearing = false
-                                            offsetY = 0f
-                                        }
-                                    },
-                                    onDragCancel = { dragging = false; offsetY = 0f },
-                                )
-                            },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            text = "· · · · · · · · · · · · · · · · · · · · · ·",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 5.dp)
-                                .width(36.dp)
-                                .height(2.dp)
-                                .background(MaterialTheme.colorScheme.outline),
-                        )
-                        Text(
-                            text = if (state.canTear) "向下拖动此处，确认出库" else "库存不足，暂不可出库",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
+                    TearEdge(
+                        canTear = state.canTear,
+                        offsetX = animatedOffsetX,
+                        onDragStart = { dragging = true; tearing = false },
+                        onDrag = { delta -> offsetX = (offsetX + delta).coerceIn(-maxDragPx, 0f) },
+                        onDragEnd = {
+                            dragging = false
+                            if (-offsetX >= thresholdPx && state.canTear) {
+                                tearing = true
+                                offsetX = -maxDragPx
+                            } else {
+                                tearing = false
+                                offsetX = 0f
+                            }
+                        },
+                    )
                 }
             }
             if (state.plan?.isCovered == false) {
@@ -1235,7 +1195,7 @@ private fun RecipeIssueFields(
 @Composable
 private fun IssueSlip(
     plan: IssuePlan,
-    offsetY: Float,
+    offsetX: Float,
     canTear: Boolean,
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
@@ -1253,8 +1213,7 @@ private fun IssueSlip(
             .widthIn(max = 460.dp)
             .fillMaxWidth(0.80f)
             .background(MaterialTheme.colorScheme.surface)
-            .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.Crop)
-            .drawBehind {
+                .drawBehind {
                 val stroke = 1.dp.toPx()
                 val edge = frameColor
                 drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
@@ -1353,46 +1312,51 @@ private fun IssueSlip(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(with(LocalDensity.current) { offsetY.coerceAtLeast(0f).toDp() }))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .pointerInput(canTear) {
-                    detectVerticalDragGestures(
-                        onDragStart = { onDragStart() },
-                        onVerticalDrag = { change, dragAmount ->
-                            if (canTear) {
-                                change.consume()
-                                onDrag(dragAmount)
-                            }
-                        },
-                        onDragEnd = { onDragEnd() },
-                        onDragCancel = { onDragEnd() },
-                    )
+        TearEdge(
+            canTear = canTear,
+            offsetX = offsetX,
+            onDragStart = onDragStart,
+            onDrag = onDrag,
+            onDragEnd = onDragEnd,
+        )
+    }
+}
+
+@Composable
+private fun TearEdge(
+    canTear: Boolean,
+    offsetX: Float,
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().height(56.dp).pointerInput(canTear) {
+            detectHorizontalDragGestures(
+                onDragStart = { onDragStart() },
+                onHorizontalDrag = { change, dragAmount ->
+                    if (canTear) { change.consume(); onDrag(dragAmount) }
                 },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = "· · · · · · · · · · · · · · · · · · · · · ·",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
+                onDragEnd = onDragEnd,
+                onDragCancel = onDragEnd,
             )
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("· · · · · · · · · · · · · · · · · · · · · ·", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.CenterEnd) {
             Box(
-                modifier = Modifier
-                    .padding(top = 5.dp)
-                    .width(36.dp)
-                    .height(2.dp)
-                    .background(MaterialTheme.colorScheme.outline),
-            )
-            Text(
-                text = if (canTear) "向下拖动纸票下缘，确认出库" else "库存不足，暂不可出库",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (canTear) accent else CulinaryColorScheme.current.danger,
-                modifier = Modifier.padding(top = 4.dp),
+                Modifier.offset(x = with(LocalDensity.current) { offsetX.toDp() })
+                    .width(36.dp).height(2.dp).background(MaterialTheme.colorScheme.outline),
             )
         }
+        Text(
+            text = if (canTear) "从右向左撕开，确认出库" else "库存不足，暂不可出库",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (canTear) MaterialTheme.colorScheme.secondary else CulinaryColorScheme.current.danger,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 
