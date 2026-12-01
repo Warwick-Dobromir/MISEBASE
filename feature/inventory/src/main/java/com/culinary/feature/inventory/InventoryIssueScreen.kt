@@ -879,6 +879,19 @@ private fun ArchiveIssueScreen(
                 )
             }
 
+            // 酱汁关联出库沿用同一出票口与纸票边界。
+            Box(
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .height(2.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
+                )
+            }
+
             // 整张纸票先落下；计算期间保留票面，不显示空白页面或普通表单。
             AnimatedVisibility(
                 visible = true,
@@ -888,6 +901,7 @@ private fun ArchiveIssueScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f))
                         .offset { IntOffset(0, animatedOffset.roundToInt()) }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
