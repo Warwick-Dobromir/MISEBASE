@@ -6,6 +6,7 @@ import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.*
 import com.culinary.core.domain.platform.CredentialVault
 import com.culinary.core.domain.repository.IdentityRemoteGateway
+import com.culinary.core.domain.repository.StaffRequestRemoteGateway
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -18,7 +19,7 @@ import javax.inject.Singleton
 @Singleton
 class SupabaseIdentityRemoteGateway @Inject constructor(
     private val vault: CredentialVault,
-) : IdentityRemoteGateway {
+) : IdentityRemoteGateway, StaffRequestRemoteGateway {
     override suspend fun initializeOrganization(
         organizationName: String, administratorDisplayName: String, loginIdentifier: String,
         secret: String, initialStoreName: String,
@@ -206,6 +207,95 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
     override suspend fun setMembershipStatus(membershipId: MembershipId, status: MembershipStatus): Outcome<Unit> = safe {
         request("/rest/v1/rpc/set_identity_membership_status", "POST",
             JSONObject().put("p_membership_id", membershipId.value).put("p_status", status.name),
+            vault.accessToken() ?: error("请先登录"))
+        Unit
+    }
+
+
+    override suspend fun listStaffRequests(
+        organizationId: String, storeId: String?, status: String?, kind: String?,
+    ): Outcome<List<StaffRequest>> = safe {
+        val result = request("/rest/v1/rpc/list_staff_requests", "POST", JSONObject()
+            .put("p_organization_id", organizationId)
+            .put("p_store_id", storeId ?: JSONObject.NULL)
+            .put("p_status", status ?: JSONObject.NULL)
+            .put("p_kind", kind ?: JSONObject.NULL), vault.accessToken() ?: error("请先登录"))
+        val rows = result.optJSONArray("_array") ?: JSONArray()
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            StaffRequest(
+                id = row.getString("id"), kind = row.getString("kind"),
+                storeId = row.getString("storeId"), applicantAccountId = row.getString("applicantAccountId"),
+                applicantName = row.optString("applicantName", "员工"),
+                counterpartyAccountId = row.nullString("counterpartyAccountId"),
+                counterpartyName = row.nullString("counterpartyName"),
+                leaveType = row.nullString("leaveType"), startDate = row.nullString("startDate"),
+                endDate = row.nullString("endDate"), shiftDate = row.nullString("shiftDate"),
+                applicantShift = row.optJSONObject("applicantShift")?.toString(),
+                counterpartyShift = row.optJSONObject("counterpartyShift")?.toString(),
+                reason = row.optString("reason"), counterpartyResponse = row.nullString("counterpartyResponse"),
+                status = row.getString("status"), reviewNote = row.nullString("reviewNote"),
+                createdAt = row.optLong("createdAt"), reviewedAt = row.nullLong("reviewedAt"),
+            )
+        }
+    }
+
+    override suspend fun getStaffRequestSummary(
+        organizationId: String, storeId: String?,
+    ): Outcome<StaffRequestSummary> = safe {
+        val row = request("/rest/v1/rpc/get_staff_request_summary", "POST", JSONObject()
+            .put("p_organization_id", organizationId)
+            .put("p_store_id", storeId ?: JSONObject.NULL), vault.accessToken() ?: error("请先登录"))
+        StaffRequestSummary(row.optInt("pending"), row.optInt("leavePending"),
+            row.optInt("shiftPending"), row.optInt("processed"))
+    }
+
+    override suspend fun submitLeaveRequest(
+        storeId: String, leaveType: String, startDate: String, endDate: String, reason: String,
+    ): Outcome<String> = safe {
+        val row = request("/rest/v1/rpc/submit_leave_request", "POST", JSONObject()
+            .put("p_store_id", storeId).put("p_leave_type", leaveType)
+            .put("p_start_date", startDate).put("p_end_date", endDate).put("p_reason", reason),
+            vault.accessToken() ?: error("请先登录"))
+        row.getString("id")
+    }
+
+    override suspend fun submitShiftChangeRequest(
+        storeId: String, counterpartyAccountId: String, shiftDate: String,
+        applicantShift: String, counterpartyShift: String, reason: String,
+    ): Outcome<String> = safe {
+        val row = request("/rest/v1/rpc/submit_shift_change_request", "POST", JSONObject()
+            .put("p_store_id", storeId).put("p_counterparty_account_id", counterpartyAccountId)
+            .put("p_shift_date", shiftDate).put("p_applicant_shift", JSONObject(applicantShift))
+            .put("p_counterparty_shift", JSONObject(counterpartyShift)).put("p_reason", reason),
+            vault.accessToken() ?: error("请先登录"))
+        row.getString("id")
+    }
+
+    override suspend fun respondShiftChangeRequest(requestId: String, accept: Boolean): Outcome<Unit> = safe {
+        request("/rest/v1/rpc/respond_shift_change_request", "POST",
+            JSONObject().put("p_request_id", requestId).put("p_accept", accept),
+            vault.accessToken() ?: error("请先登录"))
+        Unit
+    }
+
+    override suspend fun reviewLeaveRequest(requestId: String, approve: Boolean, note: String?): Outcome<Unit> = safe {
+        request("/rest/v1/rpc/review_leave_request", "POST", JSONObject()
+            .put("p_request_id", requestId).put("p_approve", approve)
+            .put("p_note", note ?: JSONObject.NULL), vault.accessToken() ?: error("请先登录"))
+        Unit
+    }
+
+    override suspend fun reviewShiftChangeRequest(requestId: String, approve: Boolean, note: String?): Outcome<Unit> = safe {
+        request("/rest/v1/rpc/review_shift_change_request", "POST", JSONObject()
+            .put("p_request_id", requestId).put("p_approve", approve)
+            .put("p_note", note ?: JSONObject.NULL), vault.accessToken() ?: error("请先登录"))
+        Unit
+    }
+
+    override suspend fun cancelStaffRequest(kind: String, requestId: String): Outcome<Unit> = safe {
+        request("/rest/v1/rpc/cancel_staff_request", "POST",
+            JSONObject().put("p_request_kind", kind).put("p_request_id", requestId),
             vault.accessToken() ?: error("请先登录"))
         Unit
     }
