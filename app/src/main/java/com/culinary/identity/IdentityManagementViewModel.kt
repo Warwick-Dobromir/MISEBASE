@@ -44,9 +44,15 @@ class IdentityManagementViewModel @Inject constructor(
         }
     }
 
-    fun saveProfile(name: String) = runAction {
-        val current = _state.value.snapshot ?: return@runAction
-        coordinator.updateProfile(name.trim(), current.account.avatarUrl)
+    fun saveProfile(name: String) {
+        val current = _state.value.snapshot
+        if (current == null) {
+            fail("账户资料尚未加载，请稍后重试。")
+            return
+        }
+        runAction {
+            coordinator.updateProfile(name.trim(), current.account.avatarUrl)
+        }
     }
 
     fun uploadAvatar(uri: Uri?) {
