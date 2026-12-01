@@ -104,7 +104,7 @@ private fun IdentityOrganizationScreen(state: IdentityManagementState, onBack: (
     var firstStore by remember { mutableStateOf("") }
     var newStore by remember { mutableStateOf("") }
     IdentityAdminPage("组织与门店", "ORGANIZATION & STORES", onBack, current?.name ?: "组织管理", state) {
-        if (snapshot == null) IdentityLoadingText("正在读取组织资料") else {
+        if (snapshot == null) Text("正在读取组织资料", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) else {
             IdentitySectionTitle("当前组织", "ORGANIZATION")
             if (current != null) {
                 Text(current.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
