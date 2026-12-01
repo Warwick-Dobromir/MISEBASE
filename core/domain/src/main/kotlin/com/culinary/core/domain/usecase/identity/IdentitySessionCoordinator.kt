@@ -4,14 +4,18 @@ import com.culinary.core.common.Clock
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.EmployeeDirectoryEntry
 import com.culinary.core.domain.model.EmployeeInvitation
+import com.culinary.core.domain.model.AccountId
+import com.culinary.core.domain.model.InvitationStatus
 import com.culinary.core.domain.model.IdentitySnapshot
 import com.culinary.core.domain.model.InvitationId
 import com.culinary.core.domain.model.MembershipId
 import com.culinary.core.domain.model.MembershipStatus
 import com.culinary.core.domain.model.OrganizationId
 import com.culinary.core.domain.model.RemoteIdentitySession
+import com.culinary.core.domain.model.RoleDefinition
 import com.culinary.core.domain.model.RoleId
 import com.culinary.core.domain.model.StoreId
+import com.culinary.core.domain.model.StoreStatus
 import com.culinary.core.domain.platform.CredentialVault
 import com.culinary.core.domain.repository.IdentityRemoteGateway
 import com.culinary.core.domain.repository.IdentityRepository
@@ -46,6 +50,18 @@ class IdentitySessionCoordinator(
     suspend fun signIn(loginIdentifier: String, secret: String, deviceId: String): Outcome<IdentitySnapshot> =
         persist(gateway.signIn(loginIdentifier, secret, deviceId))
 
+    suspend fun createOrganization(organizationName: String, initialStoreName: String): Outcome<IdentitySnapshot> =
+        persistSnapshot(gateway.createOrganization(organizationName, initialStoreName))
+
+    suspend fun updateOrganization(organizationId: OrganizationId, name: String): Outcome<IdentitySnapshot> =
+        persistSnapshot(gateway.updateOrganization(organizationId, name))
+
+    suspend fun createStore(organizationId: OrganizationId, name: String): Outcome<IdentitySnapshot> =
+        persistSnapshot(gateway.createStore(organizationId, name))
+
+    suspend fun updateStore(storeId: StoreId, name: String, status: StoreStatus): Outcome<IdentitySnapshot> =
+        persistSnapshot(gateway.updateStore(storeId, name, status))
+
     suspend fun acceptInvitation(invitationToken: String, displayName: String): Outcome<IdentitySnapshot> =
         persist(gateway.acceptInvitation(invitationToken, displayName))
 
@@ -56,7 +72,7 @@ class IdentitySessionCoordinator(
         return when (val result = gateway.refreshSession(refreshToken, deviceId)) {
             is Outcome.Success -> {
                 persistSession(result.value)
-                result.value.snapshot
+                repository.getActiveSnapshot()
             }
             is Outcome.Failure -> {
                 if (result.error.retryable && repository.allowsOfflineAccess(clock.now().toEpochMilli())) {
@@ -73,13 +89,7 @@ class IdentitySessionCoordinator(
     }
 
     suspend fun refreshAuthorization(): Outcome<IdentitySnapshot> =
-        when (val result = gateway.refreshAuthorization()) {
-            is Outcome.Success -> {
-                repository.replaceVerifiedSnapshot(result.value)
-                Outcome.success(result.value)
-            }
-            is Outcome.Failure -> result
-        }
+        persistSnapshot(gateway.refreshAuthorization())
 
     suspend fun selectWorkspace(organizationId: String, storeId: String?): Boolean =
         repository.selectWorkspace(organizationId, storeId)
@@ -96,14 +106,30 @@ class IdentitySessionCoordinator(
     suspend fun revokeInvitation(invitationId: InvitationId): Outcome<Unit> =
         gateway.revokeInvitation(invitationId)
 
+    suspend fun listInvitations(
+        organizationId: OrganizationId, status: InvitationStatus? = null,
+    ): Outcome<List<EmployeeInvitation>> = gateway.listInvitations(organizationId, status)
+
+    suspend fun addEmployeeToStore(
+        organizationId: OrganizationId, storeId: StoreId, accountId: AccountId, roleIds: Set<RoleId>,
+    ): Outcome<Unit> = gateway.addEmployeeToStore(organizationId, storeId, accountId, roleIds)
+
+    suspend fun listRoles(organizationId: OrganizationId, storeId: StoreId?): Outcome<List<RoleDefinition>> =
+        gateway.listRoles(organizationId, storeId)
+
+    suspend fun createRole(
+        organizationId: OrganizationId, storeId: StoreId?, code: String, name: String,
+        permissionCodes: Set<String>,
+    ): Outcome<RoleDefinition> = gateway.createRole(organizationId, storeId, code, name, permissionCodes)
+
+    suspend fun updateRolePermissions(roleId: RoleId, permissionCodes: Set<String>): Outcome<Unit> =
+        gateway.updateRolePermissions(roleId, permissionCodes)
+
+    suspend fun uploadAvatar(fileExtension: String, contentType: String, bytes: ByteArray): Outcome<String> =
+        gateway.uploadAvatar(fileExtension, contentType, bytes)
+
     suspend fun updateProfile(displayName: String, avatarUrl: String?): Outcome<IdentitySnapshot> =
-        when (val result = gateway.updateProfile(displayName, avatarUrl)) {
-            is Outcome.Success -> {
-                repository.replaceVerifiedSnapshot(result.value)
-                Outcome.success(result.value)
-            }
-            is Outcome.Failure -> result
-        }
+        persistSnapshot(gateway.updateProfile(displayName, avatarUrl))
 
     suspend fun listEmployees(
         organizationId: OrganizationId,
@@ -133,6 +159,15 @@ class IdentitySessionCoordinator(
     private suspend fun cachedIfLeaseValid(): IdentitySnapshot? =
         if (repository.allowsOfflineAccess(clock.now().toEpochMilli())) repository.getActiveSnapshot() else null
 
+    private suspend fun persistSnapshot(result: Outcome<IdentitySnapshot>): Outcome<IdentitySnapshot> =
+        when (result) {
+            is Outcome.Success -> {
+                repository.replaceVerifiedSnapshot(result.value)
+                Outcome.success(repository.getActiveSnapshot() ?: result.value)
+            }
+            is Outcome.Failure -> result
+        }
+
     private suspend fun persist(
         result: Outcome<RemoteIdentitySession>,
     ): Outcome<IdentitySnapshot> =
@@ -144,6 +179,6 @@ class IdentitySessionCoordinator(
     private suspend fun persistSession(remote: RemoteIdentitySession): Outcome<IdentitySnapshot> {
         credentialVault.save(remote.accessToken, remote.refreshToken)
         repository.replaceVerifiedSnapshot(remote.snapshot)
-        return Outcome.success(remote.snapshot)
+        return Outcome.success(repository.getActiveSnapshot() ?: remote.snapshot)
     }
 }
