@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,15 +43,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -738,7 +741,8 @@ internal fun IssueScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(3.dp),
+                    .height(3.dp)
+                    .offset(y = (-2).dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -896,6 +900,7 @@ private fun ArchiveIssueScreen(
                     modifier = Modifier
                         .fillMaxWidth(0.80f)
                         .background(MaterialTheme.colorScheme.surface)
+                        .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.FillBounds)
                         .drawBehind {
                             val stroke = 1.dp.toPx()
                             val edge = frameColor
@@ -903,7 +908,6 @@ private fun ArchiveIssueScreen(
                             drawLine(edge, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
                             drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
                         }
-                        .offset { IntOffset(0, animatedOffset.roundToInt()) }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
                     Text(
@@ -1091,6 +1095,7 @@ private fun ArchiveIssueScreen(
                     } else if (statusPlan?.isCovered == false) {
                         Text("请补充库存或减少出库数量后重新计算", style = MaterialTheme.typography.bodySmall, color = CulinaryColorScheme.current.danger, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = CulinarySpacing.sm))
                     }
+                    Spacer(modifier = Modifier.height(with(density) { animatedOffset.coerceAtLeast(0f).toDp() }))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1150,7 +1155,8 @@ private fun ArchiveIssueScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .height(3.dp),
+                .height(3.dp)
+                .offset(y = (-2).dp),
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -1246,9 +1252,8 @@ private fun IssueSlip(
         modifier = Modifier
             .widthIn(max = 460.dp)
             .fillMaxWidth(0.80f)
-            .heightIn(max = 620.dp)
-            .offset { IntOffset(0, offsetY.roundToInt()) }
             .background(MaterialTheme.colorScheme.surface)
+            .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.FillBounds)
             .drawBehind {
                 val stroke = 1.dp.toPx()
                 val edge = frameColor
@@ -1348,6 +1353,7 @@ private fun IssueSlip(
                 )
             }
         }
+        Spacer(modifier = Modifier.height(with(LocalDensity.current) { offsetY.coerceAtLeast(0f).toDp() }))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
