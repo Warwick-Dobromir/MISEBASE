@@ -898,11 +898,11 @@ private fun ArchiveIssueScreen(
                                         .drawBehind {
                             val stroke = 1.dp.toPx()
                             val edge = frameColor
-                            drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
                             val tearY = 60.dp.toPx()
                             val progress = animatedTearProgress.coerceIn(0f, 1f)
+                            drawLine(edge, Offset(0f, 0f), Offset(0f, if (progress >= 1f) tearY else size.height), stroke)
                             drawLine(edge, Offset(size.width, 0f), Offset(size.width, if (progress > 0f) tearY else size.height), stroke)
-                            drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
+                            if (progress < 1f) drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
                         }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
@@ -1217,10 +1217,11 @@ private fun IssueSlip(
                 .drawBehind {
                 val stroke = 1.dp.toPx()
                 val edge = frameColor
-                drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
                 val tearY = 60.dp.toPx()
-                drawLine(edge, Offset(size.width, 0f), Offset(size.width, if (tearProgress > 0f) tearY else size.height), stroke)
-                drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
+                val progress = tearProgress.coerceIn(0f, 1f)
+                drawLine(edge, Offset(0f, 0f), Offset(0f, if (progress >= 1f) tearY else size.height), stroke)
+                drawLine(edge, Offset(size.width, 0f), Offset(size.width, if (progress > 0f) tearY else size.height), stroke)
+                if (progress < 1f) drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
             }
             .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
