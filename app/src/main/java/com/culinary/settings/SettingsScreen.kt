@@ -81,6 +81,8 @@ fun SettingsRoute(
     onOpenOrganization: () -> Unit = {},
     onOpenWorkspace: () -> Unit = {},
     onOpenContacts: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenTasks: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -176,6 +178,8 @@ fun SettingsRoute(
             onOpenOrganization = onOpenOrganization,
             onOpenWorkspace = onOpenWorkspace,
             onOpenContacts = onOpenContacts,
+            onOpenNotifications = onOpenNotifications,
+            onOpenTasks = onOpenTasks,
             identity = myHomeIdentity,
             onSignOut = myHomeViewModel::signOut,
             modifier = modifier,
