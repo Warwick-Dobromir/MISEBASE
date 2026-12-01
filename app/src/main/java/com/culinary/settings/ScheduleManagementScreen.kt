@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
+import com.culinary.identity.StaffApprovalViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
 private data class DemoShift(
@@ -90,8 +94,27 @@ private val demoShifts = listOf(
 fun ScheduleManagementRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: StaffApprovalViewModel = hiltViewModel(),
 ) {
-    val shifts = remember { mutableStateListOf<DemoShift>().apply { addAll(demoShifts) } }
+    val approvalState by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(approvalState.organizationId, approvalState.selectedStoreId) {
+        if (approvalState.organizationId != null && approvalState.selectedStoreId != null) viewModel.reloadSchedule()
+    }
+    val shifts = remember { mutableStateListOf<DemoShift>() }
+    LaunchedEffect(approvalState.schedule) {
+        if (approvalState.schedule.isNotEmpty()) {
+            shifts.clear()
+            approvalState.schedule.forEach { item ->
+                val index = runCatching { java.time.temporal.ChronoUnit.DAYS.between(
+                    LocalDate.of(2026, 12, 1), LocalDate.parse(item.date)
+                ).toInt() }.getOrDefault(-1)
+                if (index in 0..6) shifts.add(
+                    DemoShift(item.id, index, item.employeeName, item.position, item.department,
+                        if (item.status == "LEAVE") "请假" else item.shiftName, item.start, item.end)
+                )
+            }
+        }
+    }
     var selectedDay by rememberSaveable { mutableStateOf(0) }
     var department by rememberSaveable { mutableStateOf("全部") }
     var selectedShiftId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -403,7 +426,7 @@ fun ScheduleManagementRoute(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text(
-            "SAMPLE DATA　/　演示数据仅保存在当前页面内存中",
+            if (approvalState.schedule.any { it.isDemo }) "DEMO SEED　/　测试种子已写入云端排班数据" else "CLOUD ROSTER　/　云端正式排班数据",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = CulinarySpacing.lg),
