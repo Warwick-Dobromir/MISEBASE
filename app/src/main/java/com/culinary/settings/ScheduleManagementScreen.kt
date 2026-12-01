@@ -169,13 +169,17 @@ fun ScheduleManagementRoute(
                     "‹",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { selectedDay = (selectedDay - 1).coerceAtLeast(0) }.padding(horizontal = 10.dp),
+                    modifier = Modifier
+                        .clickable { selectedDay = (selectedDay - 1).coerceAtLeast(0) }
+                        .padding(horizontal = 10.dp),
                 )
                 Text(
                     "›",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { selectedDay = (selectedDay + 1).coerceAtMost(6) }.padding(horizontal = 10.dp),
+                    modifier = Modifier
+                        .clickable { selectedDay = (selectedDay + 1).coerceAtMost(6) }
+                        .padding(horizontal = 10.dp),
                 )
             }
         }
@@ -190,7 +194,10 @@ fun ScheduleManagementRoute(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { selectedDay = index; selectedShiftId = null; editing = false }
-                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.background,
+                        )
                         .padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -198,7 +205,11 @@ fun ScheduleManagementRoute(
                     Text(
                         label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                     Text(
                         date.dayOfMonth.toString(),
@@ -281,8 +292,16 @@ fun ScheduleManagementRoute(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(shift.employee, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text(shift.position, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            shift.employee,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            shift.position,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(shift.shiftName, style = MaterialTheme.typography.labelMedium, color = burgundy)
@@ -373,7 +392,11 @@ fun ScheduleManagementRoute(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("调班申请", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("SHIFT CHANGE REQUESTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "SHIFT CHANGE REQUESTS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Text("02 项待处理", style = MaterialTheme.typography.bodyMedium, color = burgundy)
         }
@@ -416,6 +439,11 @@ private fun TimeEditField(
 private fun SummaryValue(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+        Text(
+            value,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
