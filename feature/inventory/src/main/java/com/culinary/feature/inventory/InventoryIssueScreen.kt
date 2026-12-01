@@ -10,10 +10,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -541,14 +542,14 @@ internal fun IssueScreen(
     var picker by remember { mutableStateOf<IssuePicker?>(null) }
     val density = LocalDensity.current
     val thresholdPx = with(density) { IssueTearThreshold.toPx() }
-    val maxDragPx = with(density) { 220.dp.toPx() }
+    
 
-    var offsetX by remember { mutableFloatStateOf(0f) }
+    var tearProgress by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var tearing by remember { mutableStateOf(false) }
 
-    val animatedOffsetX by animateFloatAsState(
-        targetValue = offsetX,
+    val animatedTearProgress by animateFloatAsState(
+        targetValue = tearProgress,
         animationSpec =
             when {
                 dragging -> snap()
@@ -560,12 +561,12 @@ internal fun IssueScreen(
 
     // 计划变化或出错时复位，避免小票停在半撕状态。
     LaunchedEffect(state.plan) {
-        offsetX = 0f
+        tearProgress = 0f
         tearing = false
     }
     LaunchedEffect(state.error) {
         if (state.error != null) {
-            offsetX = 0f
+            tearProgress = 0f
             tearing = false
         }
     }
@@ -701,21 +702,21 @@ internal fun IssueScreen(
                 ) {
                     IssueSlip(
                         plan = plan,
-                        offsetX = animatedOffsetX,
+                        tearProgress = animatedTearProgress,
                         canTear = state.canTear,
                         onDragStart = {
                             dragging = true
                             tearing = false
                         },
-                        onDrag = { delta -> offsetX = (offsetX + delta).coerceIn(-maxDragPx, 0f) },
+                        onDrag = { delta -> tearProgress = (tearProgress + delta / thresholdPx).coerceIn(0f, 1f) },
                         onDragEnd = {
                             dragging = false
-                            if (-offsetX >= thresholdPx && state.canTear) {
+                            if (tearProgress >= 1f && state.canTear) {
                                 tearing = true
-                                offsetX = -maxDragPx
+                                tearProgress = 1f
                             } else {
                                 tearing = false
-                                offsetX = 0f
+                                tearProgress = 0f
                             }
                         },
                     )
@@ -836,13 +837,13 @@ private fun ArchiveIssueScreen(
 ) {
     val density = LocalDensity.current
     val thresholdPx = with(density) { IssueTearThreshold.toPx() }
-    val maxDragPx = with(density) { 220.dp.toPx() }
+    
     val frameColor = MaterialTheme.colorScheme.outline
-    var offsetX by remember { mutableFloatStateOf(0f) }
+    var tearProgress by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var tearing by remember { mutableStateOf(false) }
-    val animatedOffsetX by animateFloatAsState(
-        targetValue = offsetX,
+    val animatedTearProgress by animateFloatAsState(
+        targetValue = tearProgress,
         animationSpec = if (dragging) snap() else if (tearing) tween(220) else spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
         label = "archiveIssueTearProgress",
     )
@@ -860,8 +861,8 @@ private fun ArchiveIssueScreen(
             onBuildPlan()
         }
     }
-    LaunchedEffect(state.plan) { offsetX = 0f; tearing = false }
-    LaunchedEffect(state.error) { if (state.error != null) { offsetX = 0f; tearing = false } }
+    LaunchedEffect(state.plan) { tearProgress = 0f; tearing = false }
+    LaunchedEffect(state.error) { if (state.error != null) { tearProgress = 0f; tearing = false } }
     LaunchedEffect(tearing) { if (tearing) { delay(220); onTear() } }
 
     Box(modifier = modifier.fillMaxSize().background(Color(0x66000000))) {
@@ -1090,17 +1091,17 @@ private fun ArchiveIssueScreen(
                     }
                     TearEdge(
                         canTear = state.canTear,
-                        offsetX = animatedOffsetX,
+                        tearProgress = animatedTearProgress,
                         onDragStart = { dragging = true; tearing = false },
-                        onDrag = { delta -> offsetX = (offsetX + delta).coerceIn(-maxDragPx, 0f) },
+                        onDrag = { delta -> tearProgress = (tearProgress + delta / thresholdPx).coerceIn(0f, 1f) },
                         onDragEnd = {
                             dragging = false
-                            if (-offsetX >= thresholdPx && state.canTear) {
+                            if (tearProgress >= 1f && state.canTear) {
                                 tearing = true
-                                offsetX = -maxDragPx
+                                tearProgress = 1f
                             } else {
                                 tearing = false
-                                offsetX = 0f
+                                tearProgress = 0f
                             }
                         },
                     )
@@ -1195,7 +1196,7 @@ private fun RecipeIssueFields(
 @Composable
 private fun IssueSlip(
     plan: IssuePlan,
-    offsetX: Float,
+    tearProgress: Float,
     canTear: Boolean,
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
@@ -1314,7 +1315,7 @@ private fun IssueSlip(
         }
         TearEdge(
             canTear = canTear,
-            offsetX = offsetX,
+            tearProgress = tearProgress,
             onDragStart = onDragStart,
             onDrag = onDrag,
             onDragEnd = onDragEnd,
@@ -1325,17 +1326,23 @@ private fun IssueSlip(
 @Composable
 private fun TearEdge(
     canTear: Boolean,
-    offsetX: Float,
+    tearProgress: Float,
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
+    val dashColor = MaterialTheme.colorScheme.outlineVariant
+    val tearColor = MaterialTheme.colorScheme.secondary
+    val shadowColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
     Column(
         modifier = Modifier.fillMaxWidth().height(56.dp).pointerInput(canTear) {
-            detectHorizontalDragGestures(
+            detectVerticalDragGestures(
                 onDragStart = { onDragStart() },
-                onHorizontalDrag = { change, dragAmount ->
-                    if (canTear) { change.consume(); onDrag(dragAmount) }
+                onVerticalDrag = { change, dragAmount ->
+                    if (canTear && dragAmount > 0f) {
+                        change.consume()
+                        onDrag(dragAmount)
+                    }
                 },
                 onDragEnd = onDragEnd,
                 onDragCancel = onDragEnd,
@@ -1344,15 +1351,52 @@ private fun TearEdge(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("· · · · · · · · · · · · · · · · · · · · · ·", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-        Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.CenterEnd) {
-            Box(
-                Modifier.offset(x = with(LocalDensity.current) { offsetX.toDp() })
-                    .width(36.dp).height(2.dp).background(MaterialTheme.colorScheme.outline),
-            )
+        Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+            val centerY = size.height / 2f
+            val progress = tearProgress.coerceIn(0f, 1f)
+            val tearStartX = size.width * (1f - progress)
+            val dashWidth = 3.dp.toPx()
+            val dashGap = 7.dp.toPx()
+            var x = 0f
+            while (x < tearStartX) {
+                drawLine(
+                    color = dashColor,
+                    start = Offset(x, centerY),
+                    end = Offset((x + dashWidth).coerceAtMost(tearStartX), centerY),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                x += dashWidth + dashGap
+            }
+            if (progress > 0f) {
+                val amplitude = 2.dp.toPx() + 5.dp.toPx() * progress
+                val step = 5.dp.toPx()
+                var currentX = size.width
+                var previous = Offset(currentX, centerY)
+                var index = 0
+                while (currentX > tearStartX) {
+                    currentX = (currentX - step).coerceAtLeast(tearStartX)
+                    val direction = if (index++ % 2 == 0) 1f else -1f
+                    val next = Offset(currentX, centerY + amplitude * direction)
+                    drawLine(
+                        color = shadowColor,
+                        start = Offset(previous.x, previous.y + 2.dp.toPx()),
+                        end = Offset(next.x, next.y + 2.dp.toPx()),
+                        strokeWidth = 3.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = tearColor,
+                        start = previous,
+                        end = next,
+                        strokeWidth = 1.4.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    )
+                    previous = next
+                }
+            }
         }
         Text(
-            text = if (canTear) "从右向左撕开，确认出库" else "库存不足，暂不可出库",
+            text = if (canTear) "向下撕拉纸张，撕裂从右向左推进" else "库存不足，暂不可出库",
             style = MaterialTheme.typography.labelSmall,
             color = if (canTear) MaterialTheme.colorScheme.secondary else CulinaryColorScheme.current.danger,
             modifier = Modifier.padding(top = 2.dp),
