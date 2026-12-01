@@ -13,6 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -339,7 +340,7 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
         val token = vault.accessToken() ?: error("请先登录")
         val accountId = rpcSnapshot("get_identity_snapshot", JSONObject(), token).account.id.value
         val storedExtension = if (extension == "jpeg") "jpg" else extension
-        val path = "$accountId/avatar.$storedExtension"
+        val path = "$accountId/avatar-${UUID.randomUUID()}.$storedExtension"
         val connection = (URL(PROJECT_URL + "/storage/v1/object/avatars/" + path)
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "PUT"
