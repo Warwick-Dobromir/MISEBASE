@@ -1018,7 +1018,6 @@ private fun ReceiptFields(
             onClick = { onOpenPicker(ReceiptPicker.UNIT) },
         )
     }
-    CulinaryRule()
 
     SectionHeader(title = if (state.isPurchase) "批次信息" else "批次信息")
     InventoryValueRow("入库日期", LocalDate.now().toString())
@@ -1034,7 +1033,6 @@ private fun ReceiptFields(
             modifier = Modifier.weight(1f).padding(start = CulinarySpacing.lg),
         )
     }
-    CulinaryRule()
     val selectedArchive = state.selectedArchive
     val shelfLifeValue = selectedArchive?.defaultShelfLifeValue
     val shelfLifeUnit = selectedArchive?.defaultShelfLifeUnit?.name
