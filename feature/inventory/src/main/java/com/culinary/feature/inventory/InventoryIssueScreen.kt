@@ -49,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -894,6 +896,7 @@ private fun ArchiveIssueScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth(0.80f)
+                        .offset(y = (animatedTearProgress * 6f).dp)
                         .background(MaterialTheme.colorScheme.surface)
                                         .drawBehind {
                             val stroke = 1.dp.toPx()
@@ -906,22 +909,7 @@ private fun ArchiveIssueScreen(
                         }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
-                    TearEdge(
-                        canTear = state.canTear,
-                        tearProgress = animatedTearProgress,
-                        onDragStart = { dragging = true; tearing = false },
-                        onDrag = { delta -> tearProgress = (tearProgress + delta / thresholdPx).coerceIn(0f, 1f) },
-                        onDragEnd = {
-                            dragging = false
-                            if (tearProgress >= 1f && state.canTear) {
-                                tearing = true
-                                tearProgress = 1f
-                            } else {
-                                tearing = false
-                                tearProgress = 0f
-                            }
-                        },
-                    )
+                    TearEdge(tearProgress = animatedTearProgress)
                     Text(
                         text = "MISEBASE",
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
@@ -1107,6 +1095,22 @@ private fun ArchiveIssueScreen(
                     }
                 }
             }
+            TearHandle(
+                canTear = state.canTear,
+                tearProgress = animatedTearProgress,
+                onDragStart = { dragging = true; tearing = false },
+                onDrag = { delta -> tearProgress = (tearProgress + delta / thresholdPx).coerceIn(0f, 1f) },
+                onDragEnd = {
+                    dragging = false
+                    if (tearProgress >= 1f && state.canTear) {
+                        tearing = true
+                        tearProgress = 1f
+                    } else {
+                        tearing = false
+                        tearProgress = 0f
+                    }
+                },
+            )
             if (state.plan?.isCovered == false) {
                 ShortfallPanel(shortfalls = state.shortfalls)
             }
@@ -1213,6 +1217,7 @@ private fun IssueSlip(
         modifier = Modifier
             .widthIn(max = 460.dp)
             .fillMaxWidth(0.80f)
+            .offset(y = (tearProgress * 6f).dp)
             .background(MaterialTheme.colorScheme.surface)
                 .drawBehind {
                 val stroke = 1.dp.toPx()
@@ -1226,13 +1231,7 @@ private fun IssueSlip(
             .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        TearEdge(
-            canTear = canTear,
-            tearProgress = tearProgress,
-            onDragStart = onDragStart,
-            onDrag = onDrag,
-            onDragEnd = onDragEnd,
-        )
+        TearEdge(tearProgress = tearProgress)
         Text(
             text = "MISEBASE  /  INVENTORY",
             style = MaterialTheme.typography.labelSmall,
@@ -1322,90 +1321,118 @@ private fun IssueSlip(
                 )
             }
         }
+        TearHandle(
+            canTear = canTear,
+            tearProgress = tearProgress,
+            onDragStart = onDragStart,
+            onDrag = onDrag,
+            onDragEnd = onDragEnd,
+        )
     }
 }
 
 @Composable
-private fun TearEdge(
+private fun TearEdge(tearProgress: Float) {
+    val dashColor = MaterialTheme.colorScheme.outlineVariant
+    val tearColor = MaterialTheme.colorScheme.secondary
+    val shadowColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+    Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+        val centerY = size.height / 2f
+        val progress = tearProgress.coerceIn(0f, 1f)
+        val tearStartX = size.width * (1f - progress)
+        val dashWidth = 3.dp.toPx()
+        val dashGap = 7.dp.toPx()
+        var x = 0f
+        while (x < tearStartX) {
+            drawLine(
+                color = dashColor,
+                start = Offset(x, centerY),
+                end = Offset((x + dashWidth).coerceAtMost(tearStartX), centerY),
+                strokeWidth = 1.dp.toPx(),
+            )
+            x += dashWidth + dashGap
+        }
+        if (progress > 0f) {
+            val amplitude = 2.dp.toPx() + 5.dp.toPx() * progress
+            val step = 5.dp.toPx()
+            var currentX = size.width
+            var previous = Offset(currentX, centerY)
+            var index = 0
+            while (currentX > tearStartX) {
+                currentX = (currentX - step).coerceAtLeast(tearStartX)
+                val direction = if (index++ % 2 == 0) 1f else -1f
+                val next = Offset(currentX, centerY + amplitude * direction)
+                drawLine(
+                    color = shadowColor,
+                    start = Offset(previous.x, previous.y + 2.dp.toPx()),
+                    end = Offset(next.x, next.y + 2.dp.toPx()),
+                    strokeWidth = 3.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                )
+                drawLine(
+                    color = tearColor,
+                    start = previous,
+                    end = next,
+                    strokeWidth = 1.4.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                )
+                previous = next
+            }
+        }
+    }
+}
+
+@Composable
+private fun TearHandle(
     canTear: Boolean,
     tearProgress: Float,
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
-    val dashColor = MaterialTheme.colorScheme.outlineVariant
-    val tearColor = MaterialTheme.colorScheme.secondary
-    val shadowColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-    Column(
-        modifier = Modifier.fillMaxWidth().height(84.dp).pointerInput(canTear) {
-            detectVerticalDragGestures(
-                onDragStart = { onDragStart() },
-                onVerticalDrag = { change, dragAmount ->
-                    if (canTear && dragAmount > 0f) {
-                        change.consume()
-                        onDrag(dragAmount)
-                    }
-                },
-                onDragEnd = onDragEnd,
-                onDragCancel = onDragEnd,
-            )
-        },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top,
-    ) {
-        Canvas(Modifier.fillMaxWidth().padding(top = 52.dp).height(16.dp)) {
-            val centerY = size.height / 2f
-            val progress = tearProgress.coerceIn(0f, 1f)
-            val tearStartX = size.width * (1f - progress)
-            val dashWidth = 3.dp.toPx()
-            val dashGap = 7.dp.toPx()
-            var x = 0f
-            while (x < tearStartX) {
-                drawLine(
-                    color = dashColor,
-                    start = Offset(x, centerY),
-                    end = Offset((x + dashWidth).coerceAtMost(tearStartX), centerY),
-                    strokeWidth = 1.dp.toPx(),
-                )
-                x += dashWidth + dashGap
+    val haptics = LocalHapticFeedback.current
+    var lastTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tearProgress) {
+        val tick = (tearProgress.coerceIn(0f, 1f) * 10f).toInt()
+        if (tick > lastTick) {
+            repeat((tick - lastTick).coerceAtMost(3)) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
-            if (progress > 0f) {
-                val amplitude = 2.dp.toPx() + 5.dp.toPx() * progress
-                val step = 5.dp.toPx()
-                var currentX = size.width
-                var previous = Offset(currentX, centerY)
-                var index = 0
-                while (currentX > tearStartX) {
-                    currentX = (currentX - step).coerceAtLeast(tearStartX)
-                    val direction = if (index++ % 2 == 0) 1f else -1f
-                    val next = Offset(currentX, centerY + amplitude * direction)
-                    drawLine(
-                        color = shadowColor,
-                        start = Offset(previous.x, previous.y + 2.dp.toPx()),
-                        end = Offset(next.x, next.y + 2.dp.toPx()),
-                        strokeWidth = 3.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                    )
-                    drawLine(
-                        color = tearColor,
-                        start = previous,
-                        end = next,
-                        strokeWidth = 1.4.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                    )
-                    previous = next
-                }
-            }
+            lastTick = tick
+        } else if (tick < lastTick) {
+            lastTick = tick
         }
+        if (tearProgress >= 1f) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .pointerInput(canTear) {
+                detectVerticalDragGestures(
+                    onDragStart = { onDragStart() },
+                    onVerticalDrag = { change, dragAmount ->
+                        if (canTear && dragAmount > 0f) {
+                            change.consume()
+                            onDrag(dragAmount)
+                        }
+                    },
+                    onDragEnd = onDragEnd,
+                    onDragCancel = onDragEnd,
+                )
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
         Text(
-            text = if (canTear) "向下撕拉纸张，撕裂从右向左推进" else "库存不足，暂不可出库",
+            text = if (canTear) "向下拉动撕纸" else "库存不足，暂不可出库",
             style = MaterialTheme.typography.labelSmall,
             color = if (canTear) MaterialTheme.colorScheme.secondary else CulinaryColorScheme.current.danger,
-            modifier = Modifier.padding(top = 2.dp),
         )
     }
 }
-
 @Composable
 private fun SlipRule(ink: Color) {
     Box(
