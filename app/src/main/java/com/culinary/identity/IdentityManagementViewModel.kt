@@ -65,6 +65,53 @@ class IdentityManagementViewModel @Inject constructor(
         }
     }
 
+    fun uploadAvatar(cropped: Bitmap) {
+        if (_state.value.busy) {
+            cropped.recycle()
+            return
+        }
+        viewModelScope.launch {
+            val current = _state.value.snapshot
+            if (current == null) {
+                cropped.recycle()
+                fail("账户资料尚未加载，暂时无法更换头像。")
+                return@launch
+            }
+            _state.value = _state.value.copy(busy = true, message = "正在保存头像")
+            val bytes = runCatching {
+                withContext(Dispatchers.IO) {
+                    try {
+                        val side = minOf(cropped.width, cropped.height)
+                        val square = if (cropped.width == side && cropped.height == side) cropped
+                            else Bitmap.createBitmap(cropped, 0, 0, side, side)
+                        val outputBitmap = if (side > 1024) Bitmap.createScaledBitmap(square, 1024, 1024, true) else square
+                        val output = ByteArrayOutputStream()
+                        var quality = 90
+                        do {
+                            output.reset()
+                            outputBitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)
+                            quality -= 5
+                        } while (output.size() > 5 * 1024 * 1024 && quality >= 65)
+                        require(output.size() <= 5 * 1024 * 1024) { "图片无法压缩到 5 MB 以内。" }
+                        output.toByteArray()
+                    } finally {
+                        cropped.recycle()
+                    }
+                }
+            }.getOrElse {
+                fail(it.message ?: "头像图片处理失败，请重新选择。")
+                return@launch
+            }
+            when (val uploaded = coordinator.uploadAvatar("jpg", "image/jpeg", bytes)) {
+                is Outcome.Success -> {
+                    val freshUrl = uploaded.value + "?v=" + System.currentTimeMillis()
+                    complete(coordinator.updateProfile(current.account.displayName, freshUrl))
+                }
+                is Outcome.Failure -> fail(uploaded.error.toString())
+            }
+        }
+    }
+
     fun uploadAvatar(uri: Uri?) {
         if (uri == null || _state.value.busy) return
         viewModelScope.launch {
