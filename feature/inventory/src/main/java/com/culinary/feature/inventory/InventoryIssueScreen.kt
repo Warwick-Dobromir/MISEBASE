@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -24,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -43,8 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -692,48 +690,44 @@ internal fun IssueScreen(
         ) {
             val plan = state.plan
             if (plan != null) {
-                Box(
+                Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(onClick = {}),
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.sm),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.sm),
-                    ) {
-                        IssueSlip(
-                            plan = plan,
-                            offsetY = animatedOffset,
-                            canTear = state.canTear,
-                            onDragStart = {
-                                dragging = true
+                    IssueSlip(
+                        plan = plan,
+                        offsetY = animatedOffset,
+                        canTear = state.canTear,
+                        onDragStart = {
+                            dragging = true
+                            tearing = false
+                        },
+                        onDrag = { delta ->
+                            offsetY = (offsetY + delta).coerceIn(minOffsetPx, maxOffsetPx)
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            if (offsetY >= thresholdPx && state.canTear) {
+                                tearing = true
+                                offsetY = maxOffsetPx
+                            } else {
                                 tearing = false
-                            },
-                            onDrag = { delta ->
-                                offsetY = (offsetY + delta).coerceIn(minOffsetPx, maxOffsetPx)
-                            },
-                            onDragEnd = {
-                                dragging = false
-                                if (offsetY >= thresholdPx && state.canTear) {
-                                    tearing = true
-                                    offsetY = maxOffsetPx
-                                } else {
-                                    tearing = false
-                                    offsetY = 0f
-                                }
-                            },
+                                offsetY = 0f
+                            }
+                        },
+                    )
+                    val versionId = plan.recipeVersionId
+                    if (plan.type == IssueType.RECIPE && versionId != null && onOpenRecipe != null) {
+                        CulinaryTextButton(
+                            text = "查看该菜谱",
+                            onClick = { onOpenRecipe.invoke(versionId) },
                         )
-                        val versionId = plan.recipeVersionId
-                        if (plan.type == IssueType.RECIPE && versionId != null && onOpenRecipe != null) {
-                            CulinaryTextButton(
-                                text = "查看该菜谱",
-                                onClick = { onOpenRecipe.invoke(versionId) },
-                            )
-                        }
                     }
                 }
+            }
             }
         }
 
@@ -1070,14 +1064,10 @@ private fun ArchiveIssueScreen(
                     } else if (statusPlan?.isCovered == false) {
                         Text("请补充库存或减少出库数量后重新计算", style = MaterialTheme.typography.bodySmall, color = CulinaryColorScheme.current.danger, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = CulinarySpacing.sm))
                     }
-                    Image(
-                        painter = painterResource(R.drawable.torn_paper_sheet_white_01),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.BottomCenter,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(36.dp)
+                            .height(52.dp)
                             .pointerInput(state.canTear) {
                                 detectVerticalDragGestures(
                                     onDragStart = { dragging = true; tearing = false },
@@ -1100,7 +1090,28 @@ private fun ArchiveIssueScreen(
                                     onDragCancel = { dragging = false; offsetY = 0f },
                                 )
                             },
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = "· · · · · · · · · · · · · · · · · · · · · ·",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFB8B1A5),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 5.dp)
+                                .width(36.dp)
+                                .height(2.dp)
+                                .background(Color(0xFFB8B1A5)),
+                        )
+                        Text(
+                            text = if (state.canTear) "向下拖动此处，确认出库" else "库存不足，暂不可出库",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF8A6A2B),
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                 }
             }
             if (state.plan?.isCovered == false) {
@@ -1182,165 +1193,151 @@ private fun IssueSlip(
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
-    val mono = TextStyle(fontFamily = FontFamily.Monospace)
-    val ink = Color(0xFF1F1F1F)
-    val muted = Color(0xFF5C5C5C)
+    val ink = Color(0xFF282723)
+    val muted = Color(0xFF77736B)
+    val accent = Color(0xFF8A6A2B)
     val slipTime = remember(plan) {
-        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd  HH:mm"))
     }
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
+            .widthIn(max = 460.dp)
             .heightIn(max = 620.dp)
-            .offset { IntOffset(0, offsetY.roundToInt()) },
+            .offset { IntOffset(0, offsetY.roundToInt()) }
+            .background(Color(0xFFFFFEFC))
+            .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(
-            painter = painterResource(R.drawable.torn_paper_sheet_white_01),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier.matchParentSize(),
+        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(accent))
+        Text(
+            text = "MISEBASE  /  INVENTORY",
+            style = MaterialTheme.typography.labelSmall,
+            color = muted,
+            modifier = Modifier.padding(top = CulinarySpacing.md),
         )
+        Text(
+            text = when (plan.type) {
+                IssueType.RECIPE -> "菜谱制作出库"
+                IssueType.SAUCE -> "酱汁出库"
+                IssueType.MANUAL -> "库存出库"
+            },
+            style = MaterialTheme.typography.titleLarge,
+            color = ink,
+            modifier = Modifier.padding(top = CulinarySpacing.xs),
+        )
+        Text(
+            text = slipTime,
+            style = MaterialTheme.typography.labelSmall,
+            color = muted,
+            modifier = Modifier.padding(top = CulinarySpacing.xxs),
+        )
+        SlipRule(Color(0xFFD8D3C9))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            SlipLine(
+                label = if (plan.type == IssueType.SAUCE) "关联酱汁" else "关联菜谱",
+                value = plan.recipeName ?: plan.lines.firstOrNull()?.archiveName ?: "—",
+                ink = ink,
+                muted = muted,
+            )
+            SlipRule(Color(0xFFE6E1D8))
+            plan.lines.forEachIndexed { index, line ->
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(
+                            text = (index + 1).toString().padStart(2, '0'),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = muted,
+                            modifier = Modifier.padding(end = CulinarySpacing.sm),
+                        )
+                        Text(
+                            text = line.archiveName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${formatAmount(line.required)} ${line.unit.symbol}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                            color = ink,
+                        )
+                    }
+                    line.allocations.forEach { allocation ->
+                        Text(
+                            text = "${allocation.batchCode ?: allocation.batchId.take(8)}   ·   ${formatAmount(allocation.quantity)} ${line.unit.symbol}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = muted,
+                            modifier = Modifier.padding(start = CulinarySpacing.xl, top = 2.dp),
+                        )
+                    }
+                    if (line.shortfall > IssuePlanLine.EPSILON) {
+                        Text(
+                            text = "缺少 ${formatAmount(line.shortfall)} ${line.unit.symbol}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CulinaryColorScheme.current.danger,
+                            modifier = Modifier.padding(start = CulinarySpacing.xl, top = 2.dp),
+                        )
+                    }
+                }
+            }
+            plan.sauceGaps.forEach { gap ->
+                SlipLine(label = "酱汁缺口", value = gap.sauceName, ink = ink, muted = muted)
+                SlipLine(label = "需补制作", value = "${formatAmount(gap.productionQty)} ${gap.unit.symbol}", ink = ink, muted = muted)
+            }
+            SlipRule(Color(0xFFD8D3C9))
+            SlipLine(label = "物料档案", value = "${plan.totalLines} 项", ink = ink, muted = muted)
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs)) {
+                Text(text = "库存校验", style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
+                Text(
+                    text = if (plan.isCovered) "通过" else "不足",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (plan.isCovered) accent else CulinaryColorScheme.current.danger,
+                )
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ink))
-                Text(
-                    text = "MISEBASE",
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    color = muted,
-                    modifier = Modifier.padding(top = CulinarySpacing.sm),
-                )
-                Text(
-                    text = when (plan.type) {
-                        IssueType.RECIPE -> "菜谱制作出库单"
-                        IssueType.SAUCE -> "酱汁出库单"
-                        IssueType.MANUAL -> "库存出库单"
-                    },
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = ink,
-                    modifier = Modifier.padding(top = CulinarySpacing.xxs),
-                )
-                Text(
-                    text = when (plan.type) {
-                        IssueType.RECIPE -> "RECIPE PRODUCTION ISSUE"
-                        IssueType.SAUCE -> "SAUCE ISSUE"
-                        IssueType.MANUAL -> "INVENTORY ISSUE SLIP"
-                    },
-                    style = mono.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
-                    color = muted,
-                )
-                SlipRule(ink)
-                SlipLine(label = "单号", value = "待生成", ink = ink, muted = muted)
-                SlipLine(label = "时间", value = slipTime, ink = ink, muted = muted)
-                SlipLine(
-                    label = "出库类型",
-                    value = when (plan.type) {
-                        IssueType.RECIPE -> "菜谱制作"
-                        IssueType.SAUCE -> "酱汁使用"
-                        IssueType.MANUAL -> "手工出库"
-                    },
-                    ink = ink,
-                    muted = muted,
-                )
-                SlipLine(
-                    label = if (plan.type == IssueType.SAUCE) "关联酱汁" else "关联菜谱",
-                    value = plan.recipeName ?: plan.lines.firstOrNull()?.archiveName ?: "—",
-                    ink = ink,
-                    muted = muted,
-                )
-                SlipRule(ink)
-                if (plan.lines.isEmpty()) {
-                    Text(text = "明细为空", style = mono, color = muted)
-                } else {
-                    plan.lines.forEachIndexed { index, line ->
-                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xxs)) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                Text(
-                                    text = "${index + 1}",
-                                    style = mono,
-                                    color = muted,
-                                    modifier = Modifier.padding(end = CulinarySpacing.xs),
-                                )
-                                Text(
-                                    text = line.archiveName,
-                                    style = mono,
-                                    color = ink,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = "${formatAmount(line.required)} ${line.unit.symbol}",
-                                    style = mono,
-                                    color = ink,
-                                )
+                .height(56.dp)
+                .pointerInput(canTear) {
+                    detectVerticalDragGestures(
+                        onDragStart = { onDragStart() },
+                        onVerticalDrag = { change, dragAmount ->
+                            if (canTear) {
+                                change.consume()
+                                onDrag(dragAmount)
                             }
-                            line.allocations.forEach { allocation ->
-                                Text(
-                                    text = "  ${allocation.batchCode ?: allocation.batchId.take(8)} · ${formatAmount(allocation.quantity)} ${line.unit.symbol}",
-                                    style = mono.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
-                                    color = muted,
-                                    modifier = Modifier.padding(start = CulinarySpacing.md),
-                                )
-                            }
-                            if (line.shortfall > IssuePlanLine.EPSILON) {
-                                Text(
-                                    text = "  缺少 ${formatAmount(line.shortfall)} ${line.unit.symbol}",
-                                    style = mono.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
-                                    color = CulinaryColorScheme.current.danger,
-                                    modifier = Modifier.padding(start = CulinarySpacing.md),
-                                )
-                            }
-                        }
-                    }
-                }
-                plan.sauceGaps.forEach { gap ->
-                    SlipRule(ink)
-                    SlipLine(label = "酱汁缺口", value = gap.sauceName, ink = ink, muted = muted)
-                    SlipLine(label = "需补制作", value = "${formatAmount(gap.productionQty)} ${gap.unit.symbol}", ink = ink, muted = muted)
-                }
-                SlipRule(ink)
-                SlipLine(label = "物料档案数", value = "${plan.totalLines}", ink = ink, muted = muted)
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                    Text(text = "库存校验", style = mono, color = muted, modifier = Modifier.weight(1f))
-                    Text(
-                        text = if (plan.isCovered) "通过" else "不足",
-                        style = mono,
-                        color = if (plan.isCovered) ink else CulinaryColorScheme.current.danger,
+                        },
+                        onDragEnd = { onDragEnd() },
+                        onDragCancel = { onDragEnd() },
                     )
-                }
-                SlipRule(ink)
-            }
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = "· · · · · · · · · · · · · · · · · · · · · ·",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFFB8B1A5),
+            )
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .pointerInput(canTear) {
-                        detectVerticalDragGestures(
-                            onDragStart = { onDragStart() },
-                            onVerticalDrag = { change, dragAmount ->
-                                if (canTear) {
-                                    change.consume()
-                                    onDrag(dragAmount)
-                                }
-                            },
-                            onDragEnd = { onDragEnd() },
-                            onDragCancel = { onDragEnd() },
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (canTear) "向下拖动纸张下缘，撕下即出库" else "库存不足或正在提交，暂不可撕单",
-                    style = mono,
-                    color = muted,
-                )
-            }
+                    .padding(top = 5.dp)
+                    .width(36.dp)
+                    .height(2.dp)
+                    .background(Color(0xFFB8B1A5)),
+            )
+            Text(
+                text = if (canTear) "向下拖动纸票下缘，确认出库" else "库存不足，暂不可出库",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (canTear) accent else CulinaryColorScheme.current.danger,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
