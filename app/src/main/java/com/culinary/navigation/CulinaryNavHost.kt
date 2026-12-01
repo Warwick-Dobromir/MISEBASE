@@ -158,6 +158,7 @@ import com.culinary.kitchen.archive.toReferenceType
 import com.culinary.settings.SettingsRoute
 import com.culinary.settings.WorkNotificationsRoute
 import com.culinary.settings.PendingTasksRoute
+import com.culinary.settings.LeaveShiftApprovalRoute
 import com.culinary.settings.ScheduleManagementRoute
 import com.culinary.settings.UnitManagementRoute
 
@@ -1133,6 +1134,9 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
     composable(IdentityRoutes.TASKS) {
         PendingTasksRoute(onBack = { navController.popBackStack() })
     }
+    composable(IdentityRoutes.LEAVE_SHIFT_APPROVALS) {
+        LeaveShiftApprovalRoute(onBack = { navController.popBackStack() })
+    }
     composable(IdentityRoutes.PROFILE) {
         IdentityProfileRoute(onBack = { navController.popBackStack() })
     }
@@ -1166,6 +1170,7 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenContacts = { navController.navigate(IdentityRoutes.CONTACTS) },
             onOpenNotifications = { navController.navigate(IdentityRoutes.NOTIFICATIONS) },
             onOpenTasks = { navController.navigate(IdentityRoutes.TASKS) },
+            onOpenLeaveShiftApprovals = { navController.navigate(IdentityRoutes.LEAVE_SHIFT_APPROVALS) },
             onOpenScheduleManagement = { navController.navigate(SCHEDULE_MANAGEMENT_ROUTE) },
         )
     }
