@@ -33,6 +33,7 @@ import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.domain.model.StaffRequest
 import com.culinary.identity.StaffApprovalViewModel
+import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -182,8 +183,10 @@ fun LeaveShiftApprovalRoute(
                     enabled = !state.busy && counterpart.isNotBlank() &&
                         shiftDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && reason.isNotBlank(),
                     onClick = {
-                        val own = """{"shiftName":"$ownShiftName","start":"$ownStart","end":"$ownEnd"}"""
-                        val other = """{"shiftName":"$otherShiftName","start":"$otherStart","end":"$otherEnd"}"""
+                        val own = JSONObject().put("shiftName", ownShiftName)
+                            .put("start", ownStart).put("end", ownEnd).toString()
+                        val other = JSONObject().put("shiftName", otherShiftName)
+                            .put("start", otherStart).put("end", otherEnd).toString()
                         viewModel.submitShift(counterpart, shiftDate, own, other, reason)
                         showSubmit = false; reason = ""
                     },
