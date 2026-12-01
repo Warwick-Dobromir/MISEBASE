@@ -686,7 +686,7 @@ internal fun IssueScreen(
 
         AnimatedVisibility(
             visible = state.plan != null && !state.submitted,
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 48.dp),
             enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
         ) {
@@ -738,6 +738,7 @@ internal fun IssueScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .padding(top = 48.dp)
                     .height(0.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1151,7 +1152,7 @@ private fun ArchiveIssueScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .padding(top = 48.dp)
-                .height(8.dp),
+                .height(0.dp),
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -1282,7 +1283,6 @@ private fun IssueSlip(
             color = muted,
             modifier = Modifier.padding(top = CulinarySpacing.xxs),
         )
-        SlipRule(MaterialTheme.colorScheme.outlineVariant)
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
