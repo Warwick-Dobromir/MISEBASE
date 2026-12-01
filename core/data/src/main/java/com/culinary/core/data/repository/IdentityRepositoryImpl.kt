@@ -72,7 +72,7 @@ class IdentityRepositoryImpl @Inject constructor(
                     it.accountId == snapshot.account.id &&
                         it.organizationId.value == selectedOrganizationId &&
                         it.status == MembershipStatus.ACTIVE &&
-                        (it.storeId == null || it.storeId.value == selectedStoreId)
+                        (it.storeId?.value == null || it.storeId.value == selectedStoreId)
                 }
             val verifiedSession = if (preserveWorkspace) {
                 snapshot.session.copy(
