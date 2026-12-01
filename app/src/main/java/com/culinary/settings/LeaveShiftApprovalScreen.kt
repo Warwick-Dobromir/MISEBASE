@@ -93,7 +93,9 @@ fun LeaveShiftApprovalRoute(
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    if (selected == null) "请假与调班审批" else if (selected.kind == "LEAVE") "请假申请详情" else "调班申请详情",
+                    if (selected != null) {
+                        if (selected.kind == "LEAVE") "请假申请详情" else "调班申请详情"
+                    } else if (state.canReviewLeave || state.canReviewShift) "请假与调班审批" else "请假与调班申请",
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp),
                     color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold,
                 )
@@ -122,6 +124,7 @@ fun LeaveShiftApprovalRoute(
                 onDecline = { viewModel.respond(selected.id, false); selectedId = null },
                 onCancel = { viewModel.cancel(selected); selectedId = null },
                 currentAccountId = state.currentAccountId,
+                canReview = if (selected.kind == "LEAVE") state.canReviewLeave else state.canReviewShift,
             )
         } else if (showSubmit) {
             Spacer(Modifier.height(CulinarySpacing.lg))
@@ -194,14 +197,19 @@ fun LeaveShiftApprovalRoute(
             }
         } else {
             Spacer(Modifier.height(CulinarySpacing.lg))
-            Text("申请概况　/　APPLICATION OVERVIEW", style = MaterialTheme.typography.labelSmall,
-                color = burgundy, letterSpacing = 0.8.sp)
-            Spacer(Modifier.height(CulinarySpacing.md))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ApprovalMetric("待处理", state.summary.pending.toString())
-                ApprovalMetric("请假申请", state.summary.leavePending.toString())
-                ApprovalMetric("调班申请", state.summary.shiftPending.toString())
-                ApprovalMetric("已处理", state.summary.processed.toString())
+            if (state.canReviewLeave || state.canReviewShift) {
+                Text("申请概况　/　APPLICATION OVERVIEW", style = MaterialTheme.typography.labelSmall,
+                    color = burgundy, letterSpacing = 0.8.sp)
+                Spacer(Modifier.height(CulinarySpacing.md))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ApprovalMetric("待处理", state.summary.pending.toString())
+                    ApprovalMetric("请假申请", state.summary.leavePending.toString())
+                    ApprovalMetric("调班申请", state.summary.shiftPending.toString())
+                    ApprovalMetric("已处理", state.summary.processed.toString())
+                }
+            } else {
+                Text("我的申请　/　MY APPLICATIONS", style = MaterialTheme.typography.labelSmall,
+                    color = burgundy, letterSpacing = 0.8.sp)
             }
             Spacer(Modifier.height(CulinarySpacing.lg))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -302,6 +310,7 @@ private fun StaffRequestDetail(
     onDecline: () -> Unit,
     onCancel: () -> Unit,
     currentAccountId: String?,
+    canReview: Boolean,
 ) {
     val burgundy = MaterialTheme.colorScheme.secondary
     Column(Modifier.fillMaxWidth().padding(top = CulinarySpacing.lg)) {
@@ -338,7 +347,7 @@ private fun StaffRequestDetail(
             isApplicant && request.status in setOf("PENDING", "WAITING_COUNTERPARTY", "PENDING_APPROVAL") -> {
                 TextButton(enabled = !busy, onClick = onCancel) { Text("撤回申请", color = MaterialTheme.colorScheme.error) }
             }
-            request.status == "PENDING" || request.status == "PENDING_APPROVAL" -> {
+            canReview && (request.status == "PENDING" || request.status == "PENDING_APPROVAL") -> {
                 OutlinedTextField(reviewNote, onReviewNote, Modifier.fillMaxWidth(),
                     label = { Text("审批意见（驳回时必填）") }, minLines = 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg)) {
