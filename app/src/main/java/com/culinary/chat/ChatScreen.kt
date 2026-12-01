@@ -39,6 +39,7 @@ import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.component.CulinarySearchField
 import com.culinary.core.designsystem.component.CulinaryTextField
+import com.culinary.settings.demoShifts
 import com.culinary.core.domain.model.ChatConversation
 import com.culinary.core.domain.model.ChatMessage
 import com.culinary.core.domain.model.ConversationKind
@@ -156,19 +157,25 @@ fun ChatRoute(
     }
 }
 
+private val demoChatEmployees = demoShifts
+    .filter { it.dateIndex == 0 && it.employee != "林在川" && it.shiftName != "休息" }
+    .distinctBy { it.employee }
+    .map { shift ->
+        DemoChatEmployee(
+            id = "demo:${shift.id}",
+            name = shift.employee,
+            position = shift.position,
+            department = shift.department,
+            shift = if (shift.start == "—") shift.shiftName else "${shift.shiftName} · ${shift.start}–${shift.end}",
+        )
+    }
+
 private data class DemoChatEmployee(
     val id: String,
     val name: String,
     val position: String,
     val department: String,
     val shift: String,
-)
-
-private val demoChatEmployees = listOf(
-    DemoChatEmployee("demo:chen-xiao", "陈晓", "前厅服务员", "前厅", "早班 · 09:30–17:30"),
-    DemoChatEmployee("demo:zhou-ning", "周宁", "热厨", "后厨", "早班 · 09:00–17:00"),
-    DemoChatEmployee("demo:xu-an", "许安", "前厅领班", "前厅", "晚班 · 14:00–22:00"),
-    DemoChatEmployee("demo:gu-yan", "顾言", "冷厨", "后厨", "晚班 · 14:00–22:00"),
 )
 
 @Composable
@@ -310,7 +317,7 @@ private fun NewConversationScreen(
                     modifier = Modifier.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.xs),
                 )
                 Text(
-                    "演示数据 · 对应排班管理中的人员与班次，不会写入正式员工档案",
+                    "演示数据 · 与排班管理共用样例；林在川为当前账号样例",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = CulinarySpacing.xs),
