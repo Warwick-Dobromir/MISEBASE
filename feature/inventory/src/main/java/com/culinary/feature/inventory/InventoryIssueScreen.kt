@@ -685,7 +685,7 @@ internal fun IssueScreen(
         }
 
         AnimatedVisibility(
-            visible = state.plan != null,
+            visible = state.plan != null && !state.submitted,
             modifier = Modifier.align(Alignment.TopCenter),
             enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
@@ -697,7 +697,7 @@ internal fun IssueScreen(
                         .fillMaxSize()
                         .clickable(onClick = {}),
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
@@ -725,6 +725,13 @@ internal fun IssueScreen(
                                 }
                             },
                         )
+                        val versionId = plan.recipeVersionId
+                        if (plan.type == IssueType.RECIPE && versionId != null && onOpenRecipe != null) {
+                            CulinaryTextButton(
+                                text = "查看该菜谱",
+                                onClick = { onOpenRecipe.invoke(versionId) },
+                            )
+                        }
                     }
                 }
             }
