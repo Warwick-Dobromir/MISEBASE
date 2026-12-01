@@ -60,6 +60,30 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
         Unit
     }
 
+    override suspend fun createOrganization(organizationName: String, initialStoreName: String): Outcome<IdentitySnapshot> = safe {
+        rpcSnapshot("create_identity_organization", JSONObject()
+            .put("p_organization_name", organizationName)
+            .put("p_initial_store_name", initialStoreName), vault.accessToken() ?: error("请先登录"))
+    }
+
+    override suspend fun updateOrganization(organizationId: OrganizationId, name: String): Outcome<IdentitySnapshot> = safe {
+        rpcSnapshot("update_identity_organization", JSONObject()
+            .put("p_organization_id", organizationId.value).put("p_name", name),
+            vault.accessToken() ?: error("请先登录"))
+    }
+
+    override suspend fun createStore(organizationId: OrganizationId, name: String): Outcome<IdentitySnapshot> = safe {
+        rpcSnapshot("create_identity_store", JSONObject()
+            .put("p_organization_id", organizationId.value).put("p_name", name),
+            vault.accessToken() ?: error("请先登录"))
+    }
+
+    override suspend fun updateStore(storeId: StoreId, name: String, status: StoreStatus): Outcome<IdentitySnapshot> = safe {
+        rpcSnapshot("update_identity_store", JSONObject()
+            .put("p_store_id", storeId.value).put("p_name", name).put("p_status", status.name),
+            vault.accessToken() ?: error("请先登录"))
+    }
+
     override suspend fun createInvitation(
         organizationId: OrganizationId, storeId: StoreId?, inviteeAddress: String,
         roleIds: Set<RoleId>, expiresAt: Long,
@@ -85,6 +109,16 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
         request("/rest/v1/rpc/revoke_identity_invitation", "POST",
             JSONObject().put("p_invitation_id", invitationId.value), vault.accessToken() ?: error("请先登录"))
         Unit
+    }
+
+    override suspend fun listInvitations(
+        organizationId: OrganizationId, status: InvitationStatus?,
+    ): Outcome<List<EmployeeInvitation>> = safe {
+        val result = request("/rest/v1/rpc/list_identity_invitations", "POST", JSONObject()
+            .put("p_organization_id", organizationId.value)
+            .put("p_status", status?.name ?: JSONObject.NULL), vault.accessToken() ?: error("请先登录"))
+        val rows = result.optJSONArray("_array") ?: JSONArray()
+        (0 until rows.length()).map { index -> invitation(rows.getJSONObject(index)) }
     }
 
     override suspend fun listEmployees(organizationId: OrganizationId, storeId: StoreId?): Outcome<List<EmployeeDirectoryEntry>> = safe {
@@ -116,6 +150,18 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
         }
     }
 
+    override suspend fun addEmployeeToStore(
+        organizationId: OrganizationId, storeId: StoreId, accountId: AccountId, roleIds: Set<RoleId>,
+    ): Outcome<Unit> = safe {
+        request("/rest/v1/rpc/add_identity_employee_to_store", "POST", JSONObject()
+            .put("p_organization_id", organizationId.value)
+            .put("p_store_id", storeId.value)
+            .put("p_account_id", accountId.value)
+            .put("p_role_ids", JSONArray(roleIds.map { it.value })),
+            vault.accessToken() ?: error("请先登录"))
+        Unit
+    }
+
     override suspend fun updateMembershipRoles(membershipId: MembershipId, roleIds: Set<RoleId>): Outcome<Unit> = safe {
         request("/rest/v1/rpc/update_identity_membership_roles", "POST",
             JSONObject().put("p_membership_id", membershipId.value)
@@ -128,6 +174,49 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
             JSONObject().put("p_membership_id", membershipId.value).put("p_status", status.name),
             vault.accessToken() ?: error("请先登录"))
         Unit
+    }
+
+    override suspend fun uploadAvatar(
+        fileExtension: String, contentType: String, bytes: ByteArray,
+    ): Outcome<String> = safe {
+        val extension = fileExtension.lowercase().removePrefix(".")
+        val allowed = mapOf("jpg" to "image/jpeg", "jpeg" to "image/jpeg",
+            "png" to "image/png", "webp" to "image/webp")
+        require(allowed[extension] == contentType) { "INVALID_AVATAR_TYPE" }
+        require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "AVATAR_SIZE_LIMIT" }
+        val token = vault.accessToken() ?: error("请先登录")
+        val accountId = rpcSnapshot("get_identity_snapshot", JSONObject(), token).account.id.value
+        val storedExtension = if (extension == "jpeg") "jpg" else extension
+        val path = "$accountId/avatar.$storedExtension"
+        val connection = (URL(PROJECT_URL + "/storage/v1/object/avatars/" + path)
+            .openConnection() as HttpURLConnection).apply {
+            requestMethod = "PUT"
+            connectTimeout = 15000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("apikey", PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", contentType)
+            setRequestProperty("x-upsert", "true")
+        }
+        try {
+            withContext(Dispatchers.IO) {
+                connection.outputStream.use { it.write(bytes) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (status !in 200..299) {
+                    val message = runCatching {
+                        val error = JSONObject(response)
+                        error.optString("message").ifBlank { error.optString("error") }
+                    }.getOrDefault("")
+                    error(message.ifBlank { "AVATAR_UPLOAD_FAILED_HTTP_$status" })
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+        "$PROJECT_URL/storage/v1/object/public/avatars/$path"
     }
 
     override suspend fun updateProfile(displayName: String, avatarUrl: String?): Outcome<IdentitySnapshot> = safe {
