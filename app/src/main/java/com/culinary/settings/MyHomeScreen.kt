@@ -26,15 +26,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 
 /**
- * 「我的」个人档案式首页。只呈现个人摘要与功能目录；
- * 个人档案、员工组织和内部通讯的业务页面在对应功能落地时接入。
+ * 「我的」主页。
+ *
+ * 管理人员布局以 DESIGN-REFERENCE/Screenshot_2026_1201_114558.jpg 为基准：
+ * 身份档案、个人信息、工作空间、管理事务、个人与系统。
+ * 所有身份数据来自统一账户快照；入口按当前工作空间权限呈现。
  */
 @Composable
 internal fun MyHomeScreen(
@@ -61,42 +64,47 @@ internal fun MyHomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.md),
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.lg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = "我的",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                 )
+                Text(
+                    text = if (isManagement) "MY ACCOUNT   /   MANAGEMENT" else "MY ACCOUNT",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.secondary,
+                    letterSpacing = 0.7.dp.value.sp,
+                )
             }
             Icon(
                 imageVector = CulinaryIcons.Settings,
                 contentDescription = "软件设置",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(27.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onOpenSoftwareSettings)
                     .padding(2.dp),
             )
         }
         MyDivider()
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.lg),
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.xl),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 头像使用账号资料中的图片地址；未设置头像时显示统一占位符。
             Box(
                 modifier = Modifier
-                    .width(124.dp)
-                    .height(150.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(112.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable(onClick = onOpenProfile),
                 contentAlignment = Alignment.Center,
@@ -113,7 +121,7 @@ internal fun MyHomeScreen(
                         imageVector = CulinaryIcons.Profile,
                         contentDescription = "个人头像",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(46.dp),
                     )
                 }
             }
@@ -126,12 +134,13 @@ internal fun MyHomeScreen(
                     text = identity.displayName,
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     text = identity.roleNames,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = FontWeight.Medium,
                 )
                 Text(
                     text = identity.workspaceName,
@@ -143,66 +152,76 @@ internal fun MyHomeScreen(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondary),
+                            .background(MaterialTheme.colorScheme.tertiary),
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(
                         text = identity.accountStatus,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = MaterialTheme.colorScheme.tertiary,
                     )
                 }
             }
         }
         MyDivider()
-        Row(
+
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.lg),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = CulinarySpacing.pageHorizontal)
+                .padding(vertical = CulinarySpacing.lg),
         ) {
-            ProfileMetric("入职时间", identity.joinedAt)
-            ProfileMetric("当前岗位", identity.roleNames)
-            ProfileMetric("工作状态", identity.accountStatus)
+            Text(
+                text = "PERSONAL INFORMATION",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.secondary,
+                letterSpacing = 0.5.dp.value.sp,
+            )
+            Spacer(Modifier.height(CulinarySpacing.md))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.sm),
+            ) {
+                ProfileMetric("入职时间", identity.joinedAt, "JOINED")
+                ProfileMetric("当前岗位", identity.roleNames, "POSITION")
+                ProfileMetric("工作状态", identity.accountStatus, "STATUS")
+            }
         }
         MyDivider()
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = CulinarySpacing.pageHorizontal),
         ) {
             Spacer(Modifier.height(CulinarySpacing.lg))
-            MySectionHeading("动态与消息", "ACTIVITY")
-            MyEntryRow(
-                CulinaryIcons.Profile,
-                "内部通讯",
-                "私聊、工作群组",
-                trailing = "内部消息",
-                onClick = onOpenChat,
-            )
-            MyEntryRow(CulinaryIcons.Info, "工作通知", "公告、排班、岗位变动", onClick = onOpenNotifications)
-            MyEntryRow(CulinaryIcons.History, "待处理事项", "审批、授权、档案确认", onClick = onOpenTasks)
-            Spacer(Modifier.height(CulinarySpacing.sm))
-            MyDivider()
-            Spacer(Modifier.height(CulinarySpacing.md))
-            MySectionHeading("个人与工作", "PERSONAL & ORGANIZATION")
-            MyEntryRow(CulinaryIcons.Archive, "个人档案", "个人资料、岗位记录、工作经历", onClick = onOpenProfile)
-            MyEntryRow(CulinaryIcons.Profile, "员工与组织", "员工资料、岗位管理、权限管理", onClick = onOpenOrganization)
+            MySectionHeading("WORKSPACE", "工作空间")
+            MyWorkspaceRow(CulinaryIcons.Chat, "内部通讯", "MESSAGES", onOpenChat)
+            MyWorkspaceRow(CulinaryIcons.Notifications, "工作通知", "NOTIFICATIONS", onOpenNotifications)
+            MyWorkspaceRow(CulinaryIcons.Task, "待审批事项", "PENDING APPROVALS", onOpenTasks)
+
             if (isManagement) {
-                MyEntryRow(
-                    CulinaryIcons.History,
-                    "排班管理",
-                    "员工班次、工作周期与调班安排",
-                    onClick = onOpenScheduleManagement,
-                )
+                Spacer(Modifier.height(CulinarySpacing.md))
+                MyDivider()
+                Spacer(Modifier.height(CulinarySpacing.md))
+                MySectionHeading("MANAGEMENT", "管理事务")
+                MyCatalogRow("员工管理", "STAFF MANAGEMENT", onOpenOrganization)
+                MyCatalogRow("排班管理", "SCHEDULING", onOpenScheduleManagement)
+                MyCatalogRow("考勤管理", "ATTENDANCE", null, unavailable = true)
+                MyCatalogRow("请假与调班审批", "LEAVE & SHIFT APPROVALS", onOpenTasks)
+                MyCatalogRow("组织与门店", "ORGANIZATION", onOpenOrganization)
+                MyCatalogRow("岗位与权限", "ROLES & PERMISSIONS", onOpenOrganization)
             }
-            MyEntryRow(CulinaryIcons.Profile, "通讯录", "员工查询、联系信息授权", onClick = onOpenContacts)
-            Spacer(Modifier.height(CulinarySpacing.sm))
+
+            Spacer(Modifier.height(CulinarySpacing.md))
             MyDivider()
             Spacer(Modifier.height(CulinarySpacing.md))
-            MySectionHeading("软件", "SYSTEM")
-            MyEntryRow(CulinaryIcons.Settings, "软件设置", "偏好设置、数据管理、备份与恢复", onClick = onOpenSoftwareSettings)
-            MyEntryRow(CulinaryIcons.Info, "关于 AVELOR", "版本信息与软件说明", onClick = onOpenSoftwareSettings)
+            MySectionHeading("PERSONAL & SYSTEM", null)
+            MyCatalogRow("个人档案", "MY PROFILE", onOpenProfile)
+            MyCatalogRow("通讯录", "DIRECTORY", onOpenContacts)
+            MyCatalogRow("工作空间", "WORKSPACE", onOpenWorkspace)
+            MyCatalogRow("软件设置", "PREFERENCES", onOpenSoftwareSettings)
+            MyCatalogRow("关于 AVELOR", "ABOUT AVELOR", onOpenSoftwareSettings)
             Spacer(Modifier.height(CulinarySpacing.lg))
         }
     }
@@ -212,8 +231,12 @@ internal fun MyHomeScreen(
 private fun ProfileMetric(
     label: String,
     value: String,
+    english: String,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
@@ -223,7 +246,14 @@ private fun ProfileMetric(
             text = value,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        Text(
+            text = english,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.3.dp.value.sp,
         )
     }
 }
@@ -231,78 +261,122 @@ private fun ProfileMetric(
 @Composable
 private fun MySectionHeading(
     title: String,
-    supporting: String,
+    chinese: String?,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = CulinarySpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
     ) {
         Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.secondary,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.4.dp.value.sp,
+        )
+        if (chinese != null) {
+            Text(
+                text = "/",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = chinese,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.secondary,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MyWorkspaceRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    english: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = CulinarySpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.size(21.dp),
+        )
+        Spacer(Modifier.width(CulinarySpacing.sm))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
         )
+        Spacer(Modifier.width(CulinarySpacing.sm))
         Text(
-            supporting,
-            style = MaterialTheme.typography.labelLarge,
+            text = english,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = CulinaryIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
 
 @Composable
-private fun MyEntryRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun MyCatalogRow(
     title: String,
-    description: String,
-    trailing: String? = null,
-    onClick: (() -> Unit)? = null,
+    english: String,
+    onClick: (() -> Unit)?,
+    unavailable: Boolean = false,
 ) {
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(vertical = CulinarySpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = CulinarySpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = english,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (unavailable) {
+            Text(
+                text = "即将开放",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (onClick != null) {
             Icon(
-                imageVector = icon,
+                imageVector = CulinaryIcons.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
             )
-            Spacer(Modifier.width(CulinarySpacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (trailing != null) {
-                Text(trailing, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
-            } else if (onClick != null) {
-                Icon(
-                    imageVector = CulinaryIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
         }
-        MyDivider()
     }
 }
 
