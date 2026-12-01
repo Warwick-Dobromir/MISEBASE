@@ -11,6 +11,7 @@ import com.culinary.core.domain.model.MembershipId
 import com.culinary.core.domain.model.MembershipStatus
 import com.culinary.core.domain.model.OrganizationId
 import com.culinary.core.domain.model.RemoteIdentitySession
+import com.culinary.core.domain.model.RoleDefinition
 import com.culinary.core.domain.model.RoleId
 import com.culinary.core.domain.model.StoreId
 import com.culinary.core.domain.model.StoreStatus
@@ -55,6 +56,15 @@ interface IdentityRemoteGateway {
         accountId: AccountId,
         roleIds: Set<RoleId>,
     ): Outcome<Unit>
+    suspend fun listRoles(organizationId: OrganizationId, storeId: StoreId?): Outcome<List<RoleDefinition>>
+    suspend fun createRole(
+        organizationId: OrganizationId,
+        storeId: StoreId?,
+        code: String,
+        name: String,
+        permissionCodes: Set<String>,
+    ): Outcome<RoleDefinition>
+    suspend fun updateRolePermissions(roleId: RoleId, permissionCodes: Set<String>): Outcome<Unit>
     suspend fun updateMembershipRoles(membershipId: MembershipId, roleIds: Set<RoleId>): Outcome<Unit>
     suspend fun setMembershipStatus(membershipId: MembershipId, status: MembershipStatus): Outcome<Unit>
 
