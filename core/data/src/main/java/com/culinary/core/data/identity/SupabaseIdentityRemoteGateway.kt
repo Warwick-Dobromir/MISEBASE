@@ -162,6 +162,40 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
         Unit
     }
 
+    override suspend fun listRoles(
+        organizationId: OrganizationId, storeId: StoreId?,
+    ): Outcome<List<RoleDefinition>> = safe {
+        val result = request("/rest/v1/rpc/list_identity_roles", "POST", JSONObject()
+            .put("p_organization_id", organizationId.value)
+            .put("p_store_id", storeId?.value ?: JSONObject.NULL), vault.accessToken() ?: error("请先登录"))
+        val rows = result.optJSONArray("_array") ?: JSONArray()
+        (0 until rows.length()).map { index -> roleDefinition(rows.getJSONObject(index)) }
+    }
+
+    override suspend fun createRole(
+        organizationId: OrganizationId, storeId: StoreId?, code: String, name: String,
+        permissionCodes: Set<String>,
+    ): Outcome<RoleDefinition> = safe {
+        val result = request("/rest/v1/rpc/create_identity_role", "POST", JSONObject()
+            .put("p_organization_id", organizationId.value)
+            .put("p_store_id", storeId?.value ?: JSONObject.NULL)
+            .put("p_code", code)
+            .put("p_name", name)
+            .put("p_permission_codes", JSONArray(permissionCodes.sorted())),
+            vault.accessToken() ?: error("请先登录"))
+        roleDefinition(result)
+    }
+
+    override suspend fun updateRolePermissions(
+        roleId: RoleId, permissionCodes: Set<String>,
+    ): Outcome<Unit> = safe {
+        request("/rest/v1/rpc/update_identity_role_permissions", "POST", JSONObject()
+            .put("p_role_id", roleId.value)
+            .put("p_permission_codes", JSONArray(permissionCodes.sorted())),
+            vault.accessToken() ?: error("请先登录"))
+        Unit
+    }
+
     override suspend fun updateMembershipRoles(membershipId: MembershipId, roleIds: Set<RoleId>): Outcome<Unit> = safe {
         request("/rest/v1/rpc/update_identity_membership_roles", "POST",
             JSONObject().put("p_membership_id", membershipId.value)
@@ -311,6 +345,16 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
                 s.nullString("storeId")?.let(::StoreId), s.getString("serverSessionId"),
                 s.getLong("issuedAt"), s.getLong("lastVerifiedAt"), s.getLong("leaseExpiresAt")),
         )
+    }
+
+    private fun roleDefinition(j: JSONObject): RoleDefinition {
+        val role = OrganizationRole(
+            RoleId(j.getString("id")), OrganizationId(j.getString("organizationId")),
+            j.nullString("storeId")?.let(::StoreId), j.getString("code"), j.getString("name"),
+            j.optBoolean("active"),
+        )
+        val permissions = j.optJSONArray("permissionCodes") ?: JSONArray()
+        return RoleDefinition(role, (0 until permissions.length()).map { permissions.getString(it) }.toSet())
     }
 
     private fun invitation(j: JSONObject) = EmployeeInvitation(
