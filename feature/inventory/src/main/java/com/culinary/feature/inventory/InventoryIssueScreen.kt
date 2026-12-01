@@ -656,6 +656,18 @@ internal fun IssueScreen(
                         isSubmitting = state.isSubmitting,
                         onConfirm = onTear,
                     )
+                    if (!state.isSubmitting) {
+                        CulinaryTextButton(
+                            text = "重新选择商品",
+                            onClick = {
+                                picker = when (plan.type) {
+                                    IssueType.RECIPE -> IssuePicker.RECIPE
+                                    IssueType.SAUCE, IssueType.MANUAL -> IssuePicker.ARCHIVE
+                                }
+                            },
+                            modifier = Modifier.padding(top = CulinarySpacing.xs),
+                        )
+                    }
                     val versionId = plan.recipeVersionId
                     if (plan.type == IssueType.RECIPE && versionId != null && onOpenRecipe != null) {
                         CulinaryTextButton(
