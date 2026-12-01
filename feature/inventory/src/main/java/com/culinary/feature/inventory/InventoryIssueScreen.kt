@@ -1247,7 +1247,7 @@ private fun IssueSlip(
     Column(
         modifier = Modifier
             .widthIn(max = 460.dp)
-            .fillMaxWidth(0.88f)
+            .fillMaxWidth(0.80f)
             .heightIn(max = 620.dp)
             .offset { IntOffset(0, offsetY.roundToInt()) }
             .background(MaterialTheme.colorScheme.surface)
