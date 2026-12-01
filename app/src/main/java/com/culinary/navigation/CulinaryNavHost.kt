@@ -53,6 +53,8 @@ import com.culinary.chat.ChatDetailRoute
 import com.culinary.chat.ChatRoute
 import com.culinary.identity.IdentityContactsRoute
 import com.culinary.identity.IdentityOrganizationRoute
+import com.culinary.identity.IdentityEmployeesRoute
+import com.culinary.identity.IdentityRolesRoute
 import com.culinary.identity.IdentityProfileRoute
 import com.culinary.identity.IdentityRoutes
 import com.culinary.identity.IdentityWorkspaceRoute
@@ -1137,6 +1139,12 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
     composable(IdentityRoutes.ORGANIZATION) {
         IdentityOrganizationRoute(onBack = { navController.popBackStack() })
     }
+    composable(IdentityRoutes.EMPLOYEES) {
+        IdentityEmployeesRoute(onBack = { navController.popBackStack() })
+    }
+    composable(IdentityRoutes.ROLES) {
+        IdentityRolesRoute(onBack = { navController.popBackStack() })
+    }
     composable(IdentityRoutes.WORKSPACE) {
         IdentityWorkspaceRoute(onBack = { navController.popBackStack() })
     }
@@ -1152,6 +1160,8 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenChat = { navController.navigate(CHAT_ROUTE) },
             onOpenProfile = { navController.navigate(IdentityRoutes.PROFILE) },
             onOpenOrganization = { navController.navigate(IdentityRoutes.ORGANIZATION) },
+            onOpenEmployees = { navController.navigate(IdentityRoutes.EMPLOYEES) },
+            onOpenRoles = { navController.navigate(IdentityRoutes.ROLES) },
             onOpenWorkspace = { navController.navigate(IdentityRoutes.WORKSPACE) },
             onOpenContacts = { navController.navigate(IdentityRoutes.CONTACTS) },
             onOpenNotifications = { navController.navigate(IdentityRoutes.NOTIFICATIONS) },
