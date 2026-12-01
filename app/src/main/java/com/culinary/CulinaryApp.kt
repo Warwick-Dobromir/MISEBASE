@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.core.data.startup.StartupState
 import com.culinary.navigation.CulinaryNavHost
 import com.culinary.identity.IdentityGate
+import com.culinary.identity.IdentityViewModel
 import com.culinary.startup.CenterRevealShape
 import com.culinary.startup.IncompatibleScreen
 import com.culinary.startup.RecoveryScreen
@@ -34,6 +35,9 @@ import com.culinary.startup.StartupViewModel
 @Composable
 fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // 会话恢复在应用外壳创建时启动，与品牌动画和数据库启动并行；不提前组合 NavHost。
+    val identityViewModel: IdentityViewModel = hiltViewModel()
+    val identityState by identityViewModel.state.collectAsStateWithLifecycle()
     val appContext = LocalContext.current.applicationContext
     val greeting = remember(appContext) {
         runCatching { StartupGreetingProvider.choose(appContext) }
@@ -45,8 +49,8 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
 
     // 主页只在品牌动画结束后初始化；先让 NavHost 完成两帧绘制，再启动揭幕，
     // 避免首次组合大量页面时与品牌动画争抢主线程和 GPU 帧时间。
-    LaunchedEffect(brandSequenceFinished, state) {
-        if (brandSequenceFinished && state == StartupState.Ready) {
+    LaunchedEffect(brandSequenceFinished, state, identityState.restoring) {
+        if (brandSequenceFinished && state == StartupState.Ready && !identityState.restoring) {
             withFrameNanos { }
             withFrameNanos { }
             homePrepared = true
@@ -55,8 +59,8 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
         }
     }
 
-    LaunchedEffect(brandSequenceFinished, state, homePrepared) {
-        if (brandSequenceFinished && homePrepared && state == StartupState.Ready) {
+    LaunchedEffect(brandSequenceFinished, state, homePrepared, identityState.restoring) {
+        if (brandSequenceFinished && homePrepared && state == StartupState.Ready && !identityState.restoring) {
             revealProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 1_050, easing = FastOutSlowInEasing),
@@ -81,13 +85,13 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
         when (val current = state) {
             StartupState.Ready -> {
                 // 品牌动画结束后才初始化主页；首帧稳定后再开始中心揭幕。
-                if (brandSequenceFinished) {
+                if (brandSequenceFinished && !identityState.restoring) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(CenterRevealShape(revealProgress.value)),
                     ) {
-                        IdentityGate { CulinaryNavHost() }
+                        IdentityGate(viewModel = identityViewModel) { CulinaryNavHost() }
                     }
                 }
             }
