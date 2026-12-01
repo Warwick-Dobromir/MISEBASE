@@ -46,6 +46,12 @@ class ChatListViewModel @Inject constructor(
                 } else {
                     _uiState.value = ChatListUiState(loading = true, signedIn = true)
                     val workspaceLeaseValid = snapshot.session.allowsOfflineAccess(clock.now().toEpochMilli())
+                    chatRepository.refreshConversations(
+                        snapshot.account.id.value,
+                        snapshot.session.organizationId?.value.takeIf { workspaceLeaseValid },
+                        snapshot.session.storeId?.value.takeIf { workspaceLeaseValid },
+                    )
+                    chatRepository.retryPendingMessages()
                     chatRepository.observeConversations(
                         accountId = snapshot.account.id.value,
                         organizationId = snapshot.session.organizationId?.value.takeIf { workspaceLeaseValid },
@@ -88,6 +94,8 @@ class ChatDetailViewModel @Inject constructor(
                 } else {
                     val workspaceLeaseValid = snapshot.session.allowsOfflineAccess(clock.now().toEpochMilli())
                     _uiState.update { it.copy(currentAccountId = snapshot.account.id.value) }
+                    chatRepository.refreshConversation(conversationId)
+                    chatRepository.markConversationRead(conversationId)
                     chatRepository.observeMessages(
                         conversationId = conversationId,
                         accountId = snapshot.account.id.value,

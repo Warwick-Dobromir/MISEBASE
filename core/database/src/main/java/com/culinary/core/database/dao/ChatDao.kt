@@ -165,8 +165,11 @@ interface ChatDao {
     @Query("SELECT * FROM chat_message WHERE message_id = :messageId LIMIT 1")
     suspend fun message(messageId: String): ChatMessageEntity?
 
-    @Query("SELECT COUNT(*) FROM chat_message WHERE delivery_state IN ('PENDING', 'FAILED')")
-    suspend fun pendingMessageCount(): Int
+    @Query("SELECT * FROM chat_message WHERE sender_account_id = :accountId AND delivery_state IN ('PENDING', 'FAILED') ORDER BY created_at ASC")
+    suspend fun pendingMessages(accountId: String): List<ChatMessageEntity>
+
+    @androidx.room.Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun updateMessage(value: ChatMessageEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertConversation(value: ChatConversationEntity): Long

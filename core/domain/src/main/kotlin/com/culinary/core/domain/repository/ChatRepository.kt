@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
  */
 interface ChatRepository {
     suspend fun createConversation(conversation: ChatConversation): Outcome<ChatConversation>
+    suspend fun refreshConversations(accountId: String, organizationId: String?, storeId: String?): Outcome<Int>
     fun observeConversations(accountId: String, organizationId: String?, storeId: String?): Flow<List<ChatConversation>>
     fun observeMessages(conversationId: ConversationId, accountId: String, organizationId: String?, storeId: String?): Flow<List<ChatMessage>>
     suspend fun getCachedMessages(conversationId: ConversationId, accountId: String, organizationId: String?, storeId: String?, beforeCreatedAt: Long? = null, limit: Int = 50): List<ChatMessage>
