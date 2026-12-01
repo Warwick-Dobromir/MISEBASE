@@ -408,7 +408,6 @@ internal fun StocktakeScreen(
                                 enabled = !state.isConfirmed,
                                 onCountedChange = { onCountedChange(line.id, it) },
                             )
-                            CulinaryRule()
                         }
                         if (stocktake.lines.isEmpty()) {
                             EmptyState(
