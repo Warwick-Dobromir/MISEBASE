@@ -28,3 +28,19 @@ data class StaffRequestSummary(
     val shiftPending: Int = 0,
     val processed: Int = 0,
 )
+
+
+data class StaffScheduleShift(
+    val id: String,
+    val employeeAccountId: String,
+    val employeeName: String,
+    val date: String,
+    val department: String,
+    val position: String,
+    val shiftName: String,
+    val start: String,
+    val end: String,
+    val status: String,
+    val isDemo: Boolean,
+    val seedKey: String?,
+)
