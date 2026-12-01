@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -697,6 +698,18 @@ internal fun IssueScreen(
                         .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.sm),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // 固定出票口：纸票从这条槽口向下吐出，槽口不随纸票移动。
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.88f)
+                                .height(2.dp)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
+                        )
+                    }
                     IssueSlip(
                         plan = plan,
                         offsetY = animatedOffset,
@@ -874,7 +887,7 @@ private fun ArchiveIssueScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFFFFFEFC))
+                        .background(MaterialTheme.colorScheme.surface)
                         .offset { IntOffset(0, animatedOffset.roundToInt()) }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
@@ -920,7 +933,7 @@ private fun ArchiveIssueScreen(
                     Text(
                         text = if (state.mode == IssueMode.RECIPE) "制作数量" else "本次出库数量",
                         style = MaterialTheme.typography.titleSmall,
-                        color = Color(0xFF8A6A2B),
+                        color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.padding(vertical = CulinarySpacing.xs),
                     )
                     if (state.mode == IssueMode.RECIPE) {
@@ -987,7 +1000,7 @@ private fun ArchiveIssueScreen(
                     Text(
                         text = "原料扣减明细",
                         style = MaterialTheme.typography.titleSmall,
-                        color = Color(0xFF8A6A2B),
+                        color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.padding(vertical = CulinarySpacing.xs),
                     )
                     val plan = state.plan
@@ -1059,7 +1072,7 @@ private fun ArchiveIssueScreen(
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = CulinarySpacing.sm),
                     )
                     if (state.canTear) {
-                        Text("向下拖动撕下出库单", style = MaterialTheme.typography.labelLarge, color = Color(0xFF8A6A2B), modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs, bottom = CulinarySpacing.sm))
+                        Text("向下拖动撕下出库单", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs, bottom = CulinarySpacing.sm))
                     } else if (statusPlan?.isCovered == false) {
                         Text("请补充库存或减少出库数量后重新计算", style = MaterialTheme.typography.bodySmall, color = CulinaryColorScheme.current.danger, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = CulinarySpacing.sm))
                     }
@@ -1095,19 +1108,19 @@ private fun ArchiveIssueScreen(
                         Text(
                             text = "· · · · · · · · · · · · · · · · · · · · · ·",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFB8B1A5),
+                            color = MaterialTheme.colorScheme.outline,
                         )
                         Box(
                             modifier = Modifier
                                 .padding(top = 5.dp)
                                 .width(36.dp)
                                 .height(2.dp)
-                                .background(Color(0xFFB8B1A5)),
+                                .background(MaterialTheme.colorScheme.outline),
                         )
                         Text(
                             text = if (state.canTear) "向下拖动此处，确认出库" else "库存不足，暂不可出库",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF8A6A2B),
+                            color = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
@@ -1192,9 +1205,9 @@ private fun IssueSlip(
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
-    val ink = Color(0xFF282723)
-    val muted = Color(0xFF77736B)
-    val accent = Color(0xFF8A6A2B)
+    val ink = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = MaterialTheme.colorScheme.secondary
     val slipTime = remember(plan) {
         LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd  HH:mm"))
     }
@@ -1204,7 +1217,8 @@ private fun IssueSlip(
             .fillMaxWidth()
             .heightIn(max = 620.dp)
             .offset { IntOffset(0, offsetY.roundToInt()) }
-            .background(Color(0xFFFFFEFC))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f))
             .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1231,7 +1245,7 @@ private fun IssueSlip(
             color = muted,
             modifier = Modifier.padding(top = CulinarySpacing.xxs),
         )
-        SlipRule(Color(0xFFD8D3C9))
+        SlipRule(MaterialTheme.colorScheme.outlineVariant)
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -1244,7 +1258,7 @@ private fun IssueSlip(
                 ink = ink,
                 muted = muted,
             )
-            SlipRule(Color(0xFFE6E1D8))
+            SlipRule(MaterialTheme.colorScheme.outlineVariant)
             plan.lines.forEachIndexed { index, line ->
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs)) {
                     Row(verticalAlignment = Alignment.Top) {
@@ -1288,7 +1302,7 @@ private fun IssueSlip(
                 SlipLine(label = "酱汁缺口", value = gap.sauceName, ink = ink, muted = muted)
                 SlipLine(label = "需补制作", value = "${formatAmount(gap.productionQty)} ${gap.unit.symbol}", ink = ink, muted = muted)
             }
-            SlipRule(Color(0xFFD8D3C9))
+            SlipRule(MaterialTheme.colorScheme.outlineVariant)
             SlipLine(label = "物料档案", value = "${plan.totalLines} 项", ink = ink, muted = muted)
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs)) {
                 Text(text = "库存校验", style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
@@ -1322,14 +1336,14 @@ private fun IssueSlip(
             Text(
                 text = "· · · · · · · · · · · · · · · · · · · · · ·",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFB8B1A5),
+                color = MaterialTheme.colorScheme.outline,
             )
             Box(
                 modifier = Modifier
                     .padding(top = 5.dp)
                     .width(36.dp)
                     .height(2.dp)
-                    .background(Color(0xFFB8B1A5)),
+                    .background(MaterialTheme.colorScheme.outline),
             )
             Text(
                 text = if (canTear) "向下拖动纸票下缘，确认出库" else "库存不足，暂不可出库",
