@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
@@ -182,9 +183,9 @@ internal fun MyHomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.sm),
             ) {
-                ProfileMetric("入职时间", identity.joinedAt, "JOINED")
-                ProfileMetric("当前岗位", identity.roleNames, "POSITION")
-                ProfileMetric("工作状态", identity.accountStatus, "STATUS")
+                ProfileMetric(Modifier.weight(1f), "入职时间", identity.joinedAt, "JOINED")
+                ProfileMetric(Modifier.weight(1f), "当前岗位", identity.roleNames, "POSITION")
+                ProfileMetric(Modifier.weight(1f), "工作状态", identity.accountStatus, "STATUS")
             }
         }
         MyDivider()
@@ -196,9 +197,9 @@ internal fun MyHomeScreen(
         ) {
             Spacer(Modifier.height(CulinarySpacing.lg))
             MySectionHeading("WORKSPACE", "工作空间")
-            MyWorkspaceRow(CulinaryIcons.Chat, "内部通讯", "MESSAGES", onOpenChat)
-            MyWorkspaceRow(CulinaryIcons.Notifications, "工作通知", "NOTIFICATIONS", onOpenNotifications)
-            MyWorkspaceRow(CulinaryIcons.Task, "待审批事项", "PENDING APPROVALS", onOpenTasks)
+            MyWorkspaceRow(CulinaryIcons.Profile, "内部通讯", "MESSAGES", onOpenChat)
+            MyWorkspaceRow(CulinaryIcons.Info, "工作通知", "NOTIFICATIONS", onOpenNotifications)
+            MyWorkspaceRow(CulinaryIcons.History, "待审批事项", "PENDING APPROVALS", onOpenTasks)
 
             if (isManagement) {
                 Spacer(Modifier.height(CulinarySpacing.md))
@@ -229,12 +230,13 @@ internal fun MyHomeScreen(
 
 @Composable
 private fun ProfileMetric(
+    modifier: Modifier,
     label: String,
     value: String,
     english: String,
 ) {
     Column(
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
