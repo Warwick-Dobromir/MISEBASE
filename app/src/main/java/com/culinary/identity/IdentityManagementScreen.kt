@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -418,7 +417,6 @@ private fun IdentityField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String = "",
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -428,7 +426,6 @@ private fun IdentityField(
             modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm),
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-            keyboardOptions = keyboardOptions,
             decorationBox = { inner ->
                 Box {
                     if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge,
