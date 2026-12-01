@@ -129,7 +129,7 @@ class SupabaseWorkHubRepository @Inject constructor(
                 }
                 if (text.isBlank()) JSONObject()
                 else if (text.trimStart().startsWith("[")) JSONObject().put("_array", JSONArray(text))
-                else JSONObject(text)
+                else if (text.trimStart().startsWith("{")) JSONObject(text)\n                else JSONObject().put("_value", text.trim().removeSurrounding("\\\""))
             } finally {
                 connection.disconnect()
             }
