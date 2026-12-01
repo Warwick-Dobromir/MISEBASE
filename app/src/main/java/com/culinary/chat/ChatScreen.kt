@@ -22,6 +22,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,18 +52,80 @@ fun ChatRoute(
     viewModel: ChatListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showNewConversation by rememberSaveable { mutableStateOf(false) }
+    var peopleQuery by rememberSaveable { mutableStateOf("") }
+    var groupTitle by rememberSaveable { mutableStateOf("") }
+    var selectedPeople by rememberSaveable { mutableStateOf(setOf<String>()) }
+    if (showNewConversation) {
+        AlertDialog(
+            onDismissRequest = { showNewConversation = false; selectedPeople = emptySet(); peopleQuery = "" },
+            title = { Text("新建会话") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = peopleQuery,
+                        onValueChange = { peopleQuery = it; viewModel.searchPeople(it) },
+                        label = { Text("搜索组织或门店成员") },
+                        singleLine = true,
+                    )
+                    if (selectedPeople.size > 1) {
+                        OutlinedTextField(value = groupTitle, onValueChange = { groupTitle = it },
+                            label = { Text("群组名称") }, singleLine = true)
+                    }
+                    LazyColumn(modifier = Modifier.height(260.dp)) {
+                        items(state.people, key = { it.accountId.value }) { person ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedPeople = if (person.accountId.value in selectedPeople) {
+                                        selectedPeople - person.accountId.value
+                                    } else selectedPeople + person.accountId.value
+                                }.padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(if (person.accountId.value in selectedPeople) "✓" else "○")
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(person.displayName)
+                                    Text(person.roles.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = selectedPeople.isNotEmpty() &&
+                    (selectedPeople.size == 1 || groupTitle.isNotBlank()),
+                    onClick = {
+                        val group = selectedPeople.size > 1
+                        viewModel.createConversation(selectedPeople, groupTitle, group) { id ->
+                            showNewConversation = false
+                            selectedPeople = emptySet()
+                            peopleQuery = ""
+                            onOpenConversation(id)
+                        }
+                    }) { Text(if (selectedPeople.size > 1) "创建群组" else "开始私聊") }
+            },
+            dismissButton = { TextButton(onClick = { showNewConversation = false }) { Text("取消") } },
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = CulinarySpacing.pageHorizontal),
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "会话",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md),
+            modifier = Modifier.weight(1f).padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md),
         )
+        Text("新建", color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable { showNewConversation = true }.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md))
+        }
         when {
             state.loading -> CircularProgressIndicator(modifier = Modifier.size(22.dp))
             !state.signedIn -> EmptyChatState("登录后可使用内部通讯")

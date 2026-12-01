@@ -8,6 +8,11 @@ import com.culinary.core.domain.model.AccountStatus
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.ChatConversation
 import com.culinary.core.domain.model.ChatMessage
+import com.culinary.core.domain.model.ChatPerson
+import com.culinary.core.domain.model.AccountId
+import com.culinary.core.domain.model.ConversationKind
+import com.culinary.core.domain.model.OrganizationId
+import com.culinary.core.domain.model.StoreId
 import com.culinary.core.domain.model.ConversationId
 import com.culinary.core.domain.model.MessageDeliveryState
 import com.culinary.core.domain.model.MessageId
@@ -27,6 +32,8 @@ data class ChatListUiState(
     val signedIn: Boolean = false,
     val conversations: List<ChatConversation> = emptyList(),
     val error: String? = null,
+    val people: List<ChatPerson> = emptyList(),
+    val creating: Boolean = false,
 )
 
 @HiltViewModel
@@ -105,6 +112,48 @@ class ChatDetailViewModel @Inject constructor(
                         _uiState.update { it.copy(messages = messages) }
                     }
                 }
+            }
+        }
+    }
+
+    fun searchPeople(query: String) {
+        viewModelScope.launch {
+            val snapshot = identityRepository.getActiveSnapshot() ?: return@launch
+            val org = snapshot.session.organizationId?.value ?: return@launch
+            when (val result = chatRepository.searchPeople(org, snapshot.session.storeId?.value, query)) {
+                is Outcome.Success -> _uiState.update { it.copy(people = result.value, error = null) }
+                is Outcome.Failure -> _uiState.update { it.copy(error = result.error.messageForChat()) }
+            }
+        }
+    }
+
+    fun createConversation(personIds: Set<String>, title: String, group: Boolean, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            val snapshot = identityRepository.getActiveSnapshot() ?: return@launch
+            val orgId = snapshot.session.organizationId?.value
+            if (orgId.isNullOrBlank()) {
+                _uiState.update { it.copy(error = "请先选择有效的工作空间") }
+                return@launch
+            }
+            val now = clock.now().toEpochMilli()
+            val members = personIds + snapshot.account.id.value
+            val conversation = ChatConversation(
+                id = ConversationId(java.util.UUID.randomUUID().toString()),
+                kind = if (group) ConversationKind.WORKSPACE_GROUP else ConversationKind.DIRECT,
+                title = if (group) title.trim() else null,
+                participantAccountIds = members.map(::AccountId).toSet(),
+                organizationId = if (group) OrganizationId(orgId) else null,
+                storeId = if (group) snapshot.session.storeId?.value?.let(::StoreId) else null,
+                createdBy = snapshot.account.id,
+                createdAt = now,
+                updatedAt = now,
+            )
+            when (val result = chatRepository.createConversation(conversation)) {
+                is Outcome.Success -> {
+                    _uiState.update { it.copy(people = emptyList(), error = null) }
+                    onCreated(result.value.id.value)
+                }
+                is Outcome.Failure -> _uiState.update { it.copy(error = result.error.messageForChat()) }
             }
         }
     }

@@ -81,3 +81,11 @@ data class ChatMessage(
         require(state != MessageDeliveryState.READ || readAt != null)
     }
 }
+
+
+data class ChatPerson(
+    val accountId: AccountId,
+    val displayName: String,
+    val avatarUrl: String?,
+    val roles: List<String>,
+)

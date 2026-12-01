@@ -3,6 +3,7 @@ package com.culinary.core.domain.repository
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.ChatConversation
 import com.culinary.core.domain.model.ChatMessage
+import com.culinary.core.domain.model.ChatPerson
 import com.culinary.core.domain.model.ConversationId
 import com.culinary.core.domain.model.MessageId
 import kotlinx.coroutines.flow.Flow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 interface ChatRepository {
     suspend fun createConversation(conversation: ChatConversation): Outcome<ChatConversation>
     suspend fun refreshConversations(accountId: String, organizationId: String?, storeId: String?): Outcome<Int>
+    suspend fun searchPeople(organizationId: String, storeId: String?, query: String): Outcome<List<ChatPerson>>
     fun observeConversations(accountId: String, organizationId: String?, storeId: String?): Flow<List<ChatConversation>>
     fun observeMessages(conversationId: ConversationId, accountId: String, organizationId: String?, storeId: String?): Flow<List<ChatMessage>>
     suspend fun getCachedMessages(conversationId: ConversationId, accountId: String, organizationId: String?, storeId: String?, beforeCreatedAt: Long? = null, limit: Int = 50): List<ChatMessage>

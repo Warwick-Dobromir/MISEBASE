@@ -81,6 +81,29 @@ class ChatRepositoryImpl @Inject constructor(
         Outcome.Failure(CulinaryError.Data(error.message ?: "会话列表同步失败", ErrorCode.DB_001, retryable = true, cause = error))
     }
 
+
+    override suspend fun searchPeople(
+        organizationId: String,
+        storeId: String?,
+        query: String,
+    ): Outcome<List<ChatPerson>> = runCatching {
+        val rows = rpcArray("search_chat_people", JSONObject()
+            .put("p_organization_id", organizationId)
+            .put("p_store_id", storeId ?: JSONObject.NULL)
+            .put("p_query", query.trim()), vault.accessToken() ?: error("请先登录"))
+        Outcome.Success(rows.map { row ->
+            val roles = row.optJSONArray("roles") ?: JSONArray()
+            ChatPerson(
+                accountId = AccountId(row.getString("accountId")),
+                displayName = row.getString("displayName"),
+                avatarUrl = row.nullString("avatarUrl"),
+                roles = (0 until roles.length()).map { roles.getString(it) },
+            )
+        })
+    }.getOrElse { error ->
+        Outcome.Failure(CulinaryError.Data(error.message ?: "员工搜索失败", ErrorCode.DB_001, retryable = true, cause = error))
+    }
+
     override fun observeConversations(
         accountId: String,
         organizationId: String?,
