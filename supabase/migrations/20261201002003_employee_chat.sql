@@ -186,8 +186,15 @@ begin
  end if;
  insert into public.chat_messages(conversation_id,client_message_id,sender_account_id,body)
  values(p_conversation_id,p_client_message_id,v_user,trim(p_body))
- on conflict(sender_account_id,client_message_id) do update set body=excluded.body
+ on conflict(sender_account_id,client_message_id) do nothing
  returning * into v_message;
+ if v_message.id is null then
+   select * into v_message from public.chat_messages
+   where sender_account_id=v_user and client_message_id=p_client_message_id;
+   if v_message.conversation_id<>p_conversation_id or v_message.body<>trim(p_body) then
+     raise exception 'CHAT_IDEMPOTENCY_CONFLICT';
+   end if;
+ end if;
  update public.chat_conversations set updated_at=greatest(updated_at,v_message.created_at) where id=p_conversation_id;
  return jsonb_build_object('id',v_message.id,'clientMessageId',v_message.client_message_id,
    'conversationId',v_message.conversation_id,'senderAccountId',v_message.sender_account_id,
