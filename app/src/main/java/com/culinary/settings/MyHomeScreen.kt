@@ -203,6 +203,14 @@ internal fun MyHomeScreen(
             MyWorkspaceRow(CulinaryIcons.Profile, "内部通讯", "MESSAGES", onOpenChat)
             MyWorkspaceRow(CulinaryIcons.Info, "工作通知", "NOTIFICATIONS", onOpenNotifications)
             MyWorkspaceRow(CulinaryIcons.History, "待审批事项", "PENDING APPROVALS", onOpenTasks)
+            if (!isManagement) {
+                MyWorkspaceRow(
+                    CulinaryIcons.Calendar,
+                    "请假与调班申请",
+                    "LEAVE & SHIFT REQUESTS",
+                    onOpenLeaveShiftApprovals,
+                )
+            }
 
             if (isManagement) {
                 Spacer(Modifier.height(CulinarySpacing.md))
