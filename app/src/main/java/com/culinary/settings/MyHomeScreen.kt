@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 
@@ -46,7 +47,9 @@ internal fun MyHomeScreen(
     onOpenContacts: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
+    onOpenScheduleManagement: () -> Unit = {},
     identity: MyHomeIdentityUiState,
+    isManagement: Boolean = identity.canManageWorkspace,
     onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -63,12 +66,20 @@ internal fun MyHomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "我的",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = "我的",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = if (isManagement) "MY ACCOUNT  /  MANAGEMENT" else "MY ACCOUNT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    letterSpacing = 1.sp,
+                )
+            }
             Icon(
                 imageVector = CulinaryIcons.Settings,
                 contentDescription = "软件设置",
@@ -171,6 +182,30 @@ internal fun MyHomeScreen(
             MyEntryRow(CulinaryIcons.Profile, "内部通讯", "私聊、工作群组", onClick = onOpenChat)
             MyEntryRow(CulinaryIcons.Info, "工作通知", "公告、组织动态、事项提醒", onClick = onOpenNotifications)
             MyEntryRow(CulinaryIcons.History, "待处理事项", "待办指派、事项提交与审核", onClick = onOpenTasks)
+            if (isManagement) {
+                Spacer(Modifier.height(CulinarySpacing.sm))
+                MyDivider()
+                Spacer(Modifier.height(CulinarySpacing.md))
+                MySectionHeading("管理事务", "MANAGEMENT")
+                MyEntryRow(
+                    CulinaryIcons.History,
+                    "排班管理",
+                    "员工班次、工作周期与调班安排",
+                    onClick = onOpenScheduleManagement,
+                )
+                MyEntryRow(
+                    CulinaryIcons.Profile,
+                    "考勤管理",
+                    "出勤记录与异常情况",
+                    trailing = "即将开放",
+                )
+                MyEntryRow(
+                    CulinaryIcons.Info,
+                    "请假与调班审批",
+                    "员工申请与审批记录",
+                    trailing = "即将开放",
+                )
+            }
             Spacer(Modifier.height(CulinarySpacing.sm))
             MyDivider()
             Spacer(Modifier.height(CulinarySpacing.md))

@@ -22,6 +22,7 @@ data class MyHomeIdentityUiState(
     val accountStatus: String = "未登录",
     val joinedAt: String = "—",
     val snapshotAvailable: Boolean = false,
+    val canManageWorkspace: Boolean = false,
 )
 
 @HiltViewModel
@@ -80,5 +81,8 @@ private fun IdentitySnapshot.toMyHomeUiState(): MyHomeIdentityUiState {
             java.text.SimpleDateFormat("yyyy.MM.dd", java.util.Locale.getDefault()).format(java.util.Date(it))
         } ?: "—",
         snapshotAvailable = true,
+        canManageWorkspace = snapshot.permissionsForCurrentWorkspace(System.currentTimeMillis()).any {
+            it == "members.manage" || it == "organization.manage"
+        },
     )
 }
