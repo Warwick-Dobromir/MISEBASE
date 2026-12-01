@@ -73,12 +73,6 @@ internal fun MyHomeScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Text(
-                    text = "MY ACCOUNT",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    letterSpacing = 1.sp,
-                )
             }
             Icon(
                 imageVector = CulinaryIcons.Settings,
@@ -101,7 +95,8 @@ internal fun MyHomeScreen(
             // 头像使用账号资料中的图片地址；未设置头像时显示统一占位符。
             Box(
                 modifier = Modifier
-                    .size(112.dp)
+                    .width(124.dp)
+                    .height(150.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable(onClick = onOpenProfile),
@@ -169,7 +164,7 @@ internal fun MyHomeScreen(
         ) {
             ProfileMetric("入职时间", identity.joinedAt)
             ProfileMetric("当前岗位", identity.roleNames)
-            ProfileMetric("账号状态", identity.accountStatus)
+            ProfileMetric("工作状态", identity.accountStatus)
         }
         MyDivider()
         Column(
@@ -179,15 +174,21 @@ internal fun MyHomeScreen(
         ) {
             Spacer(Modifier.height(CulinarySpacing.lg))
             MySectionHeading("动态与消息", "ACTIVITY")
-            MyEntryRow(CulinaryIcons.Profile, "内部通讯", "私聊、工作群组", onClick = onOpenChat)
-            MyEntryRow(CulinaryIcons.Info, "工作通知", "公告、组织动态、事项提醒", onClick = onOpenNotifications)
-            MyEntryRow(CulinaryIcons.History, "待处理事项", "待办指派、事项提交与审核", onClick = onOpenTasks)
+            MyEntryRow(
+                CulinaryIcons.Profile,
+                "内部通讯",
+                "私聊、工作群组",
+                trailing = "内部消息",
+                onClick = onOpenChat,
+            )
+            MyEntryRow(CulinaryIcons.Info, "工作通知", "公告、排班、岗位变动", onClick = onOpenNotifications)
+            MyEntryRow(CulinaryIcons.History, "待处理事项", "审批、授权、档案确认", onClick = onOpenTasks)
             Spacer(Modifier.height(CulinarySpacing.sm))
             MyDivider()
             Spacer(Modifier.height(CulinarySpacing.md))
             MySectionHeading("个人与工作", "PERSONAL & ORGANIZATION")
-            MyEntryRow(CulinaryIcons.Archive, "个人档案", "个人资料、头像与账户信息", onClick = onOpenProfile)
-            MyEntryRow(CulinaryIcons.Profile, "员工与组织", "员工资料、组织门店与岗位权限", onClick = onOpenOrganization)
+            MyEntryRow(CulinaryIcons.Archive, "个人档案", "个人资料、岗位记录、工作经历", onClick = onOpenProfile)
+            MyEntryRow(CulinaryIcons.Profile, "员工与组织", "员工资料、岗位管理、权限管理", onClick = onOpenOrganization)
             if (isManagement) {
                 MyEntryRow(
                     CulinaryIcons.History,
@@ -196,15 +197,13 @@ internal fun MyHomeScreen(
                     onClick = onOpenScheduleManagement,
                 )
             }
-            MyEntryRow(CulinaryIcons.Profile, "工作空间", "当前组织、门店与工作空间切换", onClick = onOpenWorkspace)
-            MyEntryRow(CulinaryIcons.Profile, "通讯录", "查找当前工作空间的员工联系人", onClick = onOpenContacts)
+            MyEntryRow(CulinaryIcons.Profile, "通讯录", "员工查询、联系信息授权", onClick = onOpenContacts)
             Spacer(Modifier.height(CulinarySpacing.sm))
             MyDivider()
             Spacer(Modifier.height(CulinarySpacing.md))
             MySectionHeading("软件", "SYSTEM")
             MyEntryRow(CulinaryIcons.Settings, "软件设置", "偏好设置、数据管理、备份与恢复", onClick = onOpenSoftwareSettings)
             MyEntryRow(CulinaryIcons.Info, "关于 AVELOR", "版本信息与软件说明", onClick = onOpenSoftwareSettings)
-            MyEntryRow(CulinaryIcons.Profile, "退出登录", "退出当前账号并清除本机登录凭据", onClick = onSignOut)
             Spacer(Modifier.height(CulinarySpacing.lg))
         }
     }
