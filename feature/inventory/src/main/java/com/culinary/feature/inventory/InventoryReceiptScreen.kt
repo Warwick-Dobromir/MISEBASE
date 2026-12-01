@@ -682,9 +682,9 @@ internal fun ReceiptScreen(
                     }
                     if (state.isPurchase) {
                         SectionHeader(title = "采购信息")
-                        ReceiptValueRow("供应商", "待关联采购单")
-                        ReceiptValueRow("采购单号", "选择主页采购单后自动带入")
-                        ReceiptValueRow("采购日期", "由采购单读取")
+                        InventoryValueRow("供应商", "待关联采购单")
+                        InventoryValueRow("采购单号", "选择主页采购单后自动带入")
+                        InventoryValueRow("采购日期", "由采购单读取")
                         Text(
                             text = "采购单功能尚未接入：当前不会生成虚构采购单。接入后将读取主页采购单明细，并保留未收齐数量。",
                             style = MaterialTheme.typography.bodySmall,
@@ -705,14 +705,14 @@ internal fun ReceiptScreen(
                     )
                     if (state.isPurchase) {
                         SectionHeader(title = "验收入库")
-                        ReceiptValueRow("实际收货数量", "${state.quantity.ifBlank { "0" }} ${state.unitSymbol}")
-                        ReceiptValueRow(
+                        InventoryValueRow("实际收货数量", "${state.quantity.ifBlank { "0" }} ${state.unitSymbol}")
+                        InventoryValueRow(
                             label = "存放库位",
                             value = state.selectedLocationName ?: "选择实际库位",
                             onClick = { picker = ReceiptPicker.LOCATION },
                         )
-                        ReceiptValueRow("批次信息", state.batchCode.ifBlank { "按实际收货生成" })
-                        ReceiptValueRow("验收状态", "待确认验收", accent = true)
+                        InventoryValueRow("批次信息", state.batchCode.ifBlank { "按实际收货生成" })
+                        InventoryValueRow("验收状态", "待确认验收", accent = true)
                         SectionHeader(title = "采购明细")
                         CulinaryTextButton(
                             text = "+ 添加采购食材",
@@ -951,7 +951,7 @@ private fun ReceiptSummaryRow(label: String, value: String) {
 }
 
 @Composable
-private fun ReceiptValueRow(
+internal fun InventoryValueRow(
     label: String,
     value: String,
     onClick: (() -> Unit)? = null,
@@ -993,7 +993,7 @@ private fun ReceiptFields(
     showTemporary: Boolean,
 ) {
     SectionHeader(title = if (state.isPurchase) "选择采购食材" else "选择食材")
-    ReceiptValueRow(
+    InventoryValueRow(
         label = "食材名称",
         value = state.selectedArchiveName ?: "选择库存档案",
         onClick = { onOpenPicker(ReceiptPicker.ARCHIVE) },
@@ -1004,7 +1004,7 @@ private fun ReceiptFields(
         modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ReceiptPlainInput(
+        InventoryPlainInput(
             value = state.quantity,
             onValueChange = onQuantityChange,
             placeholder = "输入数量",
@@ -1021,7 +1021,7 @@ private fun ReceiptFields(
     CulinaryRule()
 
     SectionHeader(title = if (state.isPurchase) "批次信息" else "批次信息")
-    ReceiptValueRow("入库日期", LocalDate.now().toString())
+    InventoryValueRow("入库日期", LocalDate.now().toString())
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1050,8 +1050,8 @@ private fun ReceiptFields(
     } else {
         if (selectedArchive == null) "选择食材后自动带入" else "档案未设置"
     }
-    ReceiptValueRow(label = "默认保质期", value = shelfLifeLabel)
-    ReceiptValueRow(
+    InventoryValueRow(label = "默认保质期", value = shelfLifeLabel)
+    InventoryValueRow(
         label = "到期日期",
         value = state.expiresOn.ifBlank {
             when {
@@ -1062,20 +1062,20 @@ private fun ReceiptFields(
             }
         },
     )
-    ReceiptValueRow(
+    InventoryValueRow(
         label = "库位",
         value = state.selectedLocationName ?: "选择实际库位",
         onClick = { onOpenPicker(ReceiptPicker.LOCATION) },
     )
     state.selectedArchive?.let { archive ->
         archive.purchasePriceMinor?.let { price ->
-            ReceiptValueRow(
+            InventoryValueRow(
                 "单位成本",
                 "¥${formatAmount(price / 100.0)} ${archive.purchasePriceUnit.orEmpty()}".trim(),
             )
         }
     }
-    ReceiptPlainInput(
+    InventoryPlainInput(
         value = state.batchCode,
         onValueChange = onBatchCodeChange,
         placeholder = "批次号（可选，留空自动生成）",
@@ -1083,7 +1083,7 @@ private fun ReceiptFields(
         modifier = Modifier.padding(top = CulinarySpacing.md),
     )
     SectionHeader(title = "备注")
-    ReceiptPlainInput(
+    InventoryPlainInput(
         value = state.note,
         onValueChange = onNoteChange,
         placeholder = "填写本次入库说明……",
@@ -1111,11 +1111,12 @@ private fun ReceiptFields(
 
 /** 入库页专用无边框输入：仅保留底部细线，不使用通用描边输入框。 */
 @Composable
-private fun ReceiptPlainInput(
+internal fun InventoryPlainInput(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     singleLine: Boolean = true,
     textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -1134,6 +1135,7 @@ private fun ReceiptPlainInput(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier.fillMaxWidth(),
+                enabled = enabled,
                 textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurface),
                 singleLine = singleLine,
                 keyboardOptions = keyboardOptions,
@@ -1172,7 +1174,7 @@ private fun ReceiptPlainDateInput(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ReceiptPlainInput(
+    InventoryPlainInput(
         value = value,
         onValueChange = { onValueChange(it.filter(Char::isDigit).take(8)) },
         placeholder = "YYYY-MM-DD",
