@@ -212,6 +212,34 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
     }
 
 
+    override suspend fun listStaffSchedule(
+        organizationId: String, storeId: String, startDate: String, endDate: String,
+    ): Outcome<List<StaffScheduleShift>> = safe {
+        val result = request("/rest/v1/rpc/list_staff_schedule", "POST", JSONObject()
+            .put("p_organization_id", organizationId)
+            .put("p_store_id", storeId)
+            .put("p_start_date", startDate)
+            .put("p_end_date", endDate), vault.accessToken() ?: error("请先登录"))
+        val rows = result.optJSONArray("_array") ?: JSONArray()
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            StaffScheduleShift(
+                id = row.getString("id"),
+                employeeAccountId = row.getString("employeeAccountId"),
+                employeeName = row.optString("employeeName", "员工"),
+                date = row.getString("date"),
+                department = row.optString("department"),
+                position = row.optString("position"),
+                shiftName = row.optString("shiftName"),
+                start = row.optString("start", "—"),
+                end = row.optString("end", "—"),
+                status = row.optString("status", "SCHEDULED"),
+                isDemo = row.optBoolean("isDemo"),
+                seedKey = row.nullString("seedKey"),
+            )
+        }
+    }
+
     override suspend fun listStaffRequests(
         organizationId: String, storeId: String?, status: String?, kind: String?,
     ): Outcome<List<StaffRequest>> = safe {
