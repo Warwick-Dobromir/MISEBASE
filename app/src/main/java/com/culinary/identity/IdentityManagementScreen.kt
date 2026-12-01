@@ -102,7 +102,7 @@ private fun IdentityOrganizationScreen(state: IdentityManagementState, onBack: (
     var accountId by remember { mutableStateOf("") }
     var roleCode by remember { mutableStateOf("") }
     var roleName by remember { mutableStateOf("") }
-    var rolePermissions by remember { mutableStateOf("members.read,members.invite") }
+    var rolePermissions by remember { mutableStateOf(setOf("members.read", "members.invite")) }
     var selectedRoleIds by remember { mutableStateOf(emptySet<RoleId>()) }
 
     IdentityPage("员工与组织", "ORGANIZATION", "组织、门店、员工与岗位管理", state, onBack) {
@@ -251,18 +251,40 @@ private fun IdentityOrganizationScreen(state: IdentityManagementState, onBack: (
             IdentitySectionTitle("岗位与权限", "ROLES & PERMISSIONS")
             IdentityField("岗位代码", roleCode, { roleCode = it }, "例如 CHEF")
             IdentityField("岗位名称", roleName, { roleName = it }, "输入岗位名称")
-            IdentityField("权限代码（逗号分隔）", rolePermissions, { rolePermissions = it }, "members.read,members.invite")
-            IdentityAction("创建自定义岗位", roleCode.isNotBlank() && roleName.isNotBlank() && rolePermissions.isNotBlank() && !state.busy) {
-                vm.createRole(roleCode, roleName, rolePermissions.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet(), snapshot.session.storeId)
+            Text("为新岗位选择权限", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IdentityPermissionPicker(rolePermissions) { code ->
+                rolePermissions = if (code in rolePermissions) rolePermissions - code else rolePermissions + code
+            }
+            IdentityAction("创建自定义岗位", roleCode.isNotBlank() && roleName.isNotBlank() && rolePermissions.isNotEmpty() && !state.busy) {
+                vm.createRole(roleCode, roleName, rolePermissions, snapshot.session.storeId)
                 roleCode = ""
                 roleName = ""
             }
             state.roles.filter { it.role.code != "OWNER" }.forEach { role ->
-                var permissions by remember(role.role.id, role.permissionCodes) { mutableStateOf(role.permissionCodes.joinToString(",")) }
-                Text(role.role.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = CulinarySpacing.md))
-                IdentityField("权限代码", permissions, { permissions = it })
-                IdentityAction("保存权限", !state.busy) {
-                    vm.updateRolePermissions(role.role.id, permissions.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet())
+                var permissions by remember(role.role.id, role.permissionCodes) { mutableStateOf(role.permissionCodes.toSet()) }
+                var showPermissionEditor by remember(role.role.id) { mutableStateOf(false) }
+                Column(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(role.role.name, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                IDENTITY_PERMISSION_OPTIONS.filter { it.code in permissions }.joinToString(" · ") { it.label }.ifBlank { "未分配权限" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IdentityAction(if (showPermissionEditor) "收起" else "编辑权限", !state.busy) {
+                            showPermissionEditor = !showPermissionEditor
+                        }
+                    }
+                    if (showPermissionEditor) {
+                        IdentityPermissionPicker(permissions) { code ->
+                            permissions = if (code in permissions) permissions - code else permissions + code
+                        }
+                        IdentityAction("保存权限", !state.busy) {
+                            vm.updateRolePermissions(role.role.id, permissions)
+                        }
+                    }
                 }
             }
         }
@@ -366,6 +388,49 @@ private fun IdentityContactsScreen(state: IdentityManagementState, onBack: () ->
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
+        }
+    }
+}
+
+private data class IdentityPermissionOption(val group: String, val code: String, val label: String)
+
+private val IDENTITY_PERMISSION_OPTIONS = listOf(
+    IdentityPermissionOption("组织与门店", "organization.manage", "管理组织"),
+    IdentityPermissionOption("组织与门店", "store.manage", "管理门店"),
+    IdentityPermissionOption("员工与岗位", "members.read", "查看员工"),
+    IdentityPermissionOption("员工与岗位", "members.invite", "邀请员工"),
+    IdentityPermissionOption("员工与岗位", "members.manage", "管理员工"),
+    IdentityPermissionOption("员工与岗位", "roles.manage", "管理岗位权限"),
+    IdentityPermissionOption("个人资料", "profile.manage", "管理个人资料"),
+    IdentityPermissionOption("内部通讯", "chat.read", "查看内部通讯"),
+    IdentityPermissionOption("内部通讯", "chat.send", "发送内部消息"),
+    IdentityPermissionOption("库存", "inventory.read", "查看库存"),
+    IdentityPermissionOption("库存", "inventory.write", "管理库存"),
+    IdentityPermissionOption("厨房", "kitchen.read", "查看厨房资料"),
+    IdentityPermissionOption("厨房", "kitchen.write", "编辑厨房资料"),
+    IdentityPermissionOption("前厅", "frontoffice.read", "查看前厅"),
+    IdentityPermissionOption("前厅", "frontoffice.write", "管理前厅"),
+)
+
+@Composable
+private fun IdentityPermissionPicker(selected: Set<String>, onToggle: (String) -> Unit) {
+    IDENTITY_PERMISSION_OPTIONS.groupBy { it.group }.forEach { (group, options) ->
+        Text(group, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = CulinarySpacing.md, bottom = CulinarySpacing.xs))
+        options.forEach { option ->
+            val active = option.code in selected
+            Row(
+                Modifier.fillMaxWidth().clickable { onToggle(option.code) }.padding(vertical = CulinarySpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (active) "✓" else "·", modifier = Modifier.width(28.dp),
+                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.weight(1f)) {
+                    Text(option.label, style = MaterialTheme.typography.bodyMedium)
+                    Text(option.code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
