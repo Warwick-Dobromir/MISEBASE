@@ -18,9 +18,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.core.data.startup.StartupState
-import com.culinary.navigation.CulinaryNavHost
 import com.culinary.identity.IdentityGate
 import com.culinary.identity.IdentityViewModel
+import com.culinary.navigation.CulinaryNavHost
 import com.culinary.startup.CenterRevealShape
 import com.culinary.startup.IncompatibleScreen
 import com.culinary.startup.RecoveryScreen
@@ -29,7 +29,7 @@ import com.culinary.startup.StartupLoadingScreen
 import com.culinary.startup.StartupViewModel
 
 /**
- * 应用外壳：品牌动画、情境问候与数据检查并行；数据就绪后通过中心扩散揭幕进入主界面。
+ * 应用外壳：品牌动画、账户会话恢复与数据检查并行；全部就绪后通过中心扩散揭幕进入主界面。
  * 日历读取在 IO 线程执行，不阻塞动画或数据库启动。
  */
 @Composable
