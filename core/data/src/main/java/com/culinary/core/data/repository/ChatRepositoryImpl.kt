@@ -15,6 +15,8 @@ import com.culinary.core.database.entity.ChatParticipantEntity
 import com.culinary.core.domain.model.AccountId
 import com.culinary.core.domain.model.ChatConversation
 import com.culinary.core.domain.model.ChatMessage
+import com.culinary.core.domain.model.ChatPerson
+import com.culinary.core.domain.model.ChatSearchResult
 import com.culinary.core.domain.model.ConversationId
 import com.culinary.core.domain.model.ConversationKind
 import com.culinary.core.domain.model.MessageDeliveryState
