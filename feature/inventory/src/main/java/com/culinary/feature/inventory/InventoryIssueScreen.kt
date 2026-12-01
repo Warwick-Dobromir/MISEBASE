@@ -42,6 +42,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -683,23 +685,6 @@ internal fun IssueScreen(
             }
         }
 
-        if (state.plan != null && !state.submitted) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(0.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.88f)
-                        .height(2.dp)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
-                )
-            }
-        }
-
         AnimatedVisibility(
             visible = state.plan != null && !state.submitted,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -746,6 +731,23 @@ internal fun IssueScreen(
                         )
                     }
                 }
+            }
+        }
+
+        if (state.plan != null && !state.submitted) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(0.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .height(2.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
+                )
             }
         }
 
@@ -894,7 +896,13 @@ private fun ArchiveIssueScreen(
                     modifier = Modifier
                         .fillMaxWidth(0.88f)
                         .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outline)
+                        .drawBehind {
+                            val stroke = 1.dp.toPx()
+                            val edge = MaterialTheme.colorScheme.outline
+                            drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
+                            drawLine(edge, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+                            drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
+                        }
                         .offset { IntOffset(0, animatedOffset.roundToInt()) }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
@@ -1248,7 +1256,13 @@ private fun IssueSlip(
             .heightIn(max = 620.dp)
             .offset { IntOffset(0, offsetY.roundToInt()) }
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline)
+            .drawBehind {
+                val stroke = 1.dp.toPx()
+                val edge = MaterialTheme.colorScheme.outline
+                drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
+                drawLine(edge, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+                drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
+            }
             .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
