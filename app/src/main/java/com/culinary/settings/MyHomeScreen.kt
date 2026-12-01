@@ -220,11 +220,11 @@ internal fun MyHomeScreen(
             MyDivider()
             Spacer(Modifier.height(CulinarySpacing.md))
             MySectionHeading("PERSONAL & SYSTEM", null)
-            MyCatalogRow("个人档案", "MY PROFILE", onOpenProfile)
-            MyCatalogRow("通讯录", "DIRECTORY", onOpenContacts)
-            MyCatalogRow("工作空间", "WORKSPACE", onOpenWorkspace)
-            MyCatalogRow("软件设置", "PREFERENCES", onOpenSoftwareSettings)
-            MyCatalogRow("关于 AVELOR", "ABOUT AVELOR", onOpenSoftwareSettings)
+            MyCatalogRow("个人档案", "MY PROFILE", onOpenProfile, alignToWorkspaceIcon = true)
+            MyCatalogRow("通讯录", "DIRECTORY", onOpenContacts, alignToWorkspaceIcon = true)
+            MyCatalogRow("工作空间", "WORKSPACE", onOpenWorkspace, alignToWorkspaceIcon = true)
+            MyCatalogRow("软件设置", "PREFERENCES", onOpenSoftwareSettings, alignToWorkspaceIcon = true)
+            MyCatalogRow("关于 AVELOR", "ABOUT AVELOR", onOpenSoftwareSettings, alignToWorkspaceIcon = true)
             Spacer(Modifier.height(CulinarySpacing.lg))
         }
     }
