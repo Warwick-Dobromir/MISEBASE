@@ -34,8 +34,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun IdentityGate(content: @Composable () -> Unit) {
-    val viewModel: IdentityViewModel = hiltViewModel()
+fun IdentityGate(
+    content: @Composable () -> Unit,
+    viewModel: IdentityViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when {
         state.restoring -> Column(
