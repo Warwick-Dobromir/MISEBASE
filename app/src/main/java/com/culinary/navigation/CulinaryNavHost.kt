@@ -154,6 +154,8 @@ import com.culinary.kitchen.archive.kitchenReferenceTypeFromRoute
 import com.culinary.kitchen.archive.toArchiveSection
 import com.culinary.kitchen.archive.toReferenceType
 import com.culinary.settings.SettingsRoute
+import com.culinary.settings.WorkNotificationsRoute
+import com.culinary.settings.PendingTasksRoute
 import com.culinary.settings.UnitManagementRoute
 
 /**
@@ -1120,6 +1122,12 @@ private const val CHAT_ROUTE = "settings/chat"
 private const val CHAT_DETAIL_ROUTE = "settings/chat/{conversationId}"
 
 private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
+    composable(IdentityRoutes.NOTIFICATIONS) {
+        WorkNotificationsRoute(onBack = { navController.popBackStack() })
+    }
+    composable(IdentityRoutes.TASKS) {
+        PendingTasksRoute(onBack = { navController.popBackStack() })
+    }
     composable(IdentityRoutes.PROFILE) {
         IdentityProfileRoute(onBack = { navController.popBackStack() })
     }
@@ -1143,6 +1151,8 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenOrganization = { navController.navigate(IdentityRoutes.ORGANIZATION) },
             onOpenWorkspace = { navController.navigate(IdentityRoutes.WORKSPACE) },
             onOpenContacts = { navController.navigate(IdentityRoutes.CONTACTS) },
+            onOpenNotifications = { navController.navigate(IdentityRoutes.NOTIFICATIONS) },
+            onOpenTasks = { navController.navigate(IdentityRoutes.TASKS) },
         )
     }
     composable(CHAT_ROUTE) {
