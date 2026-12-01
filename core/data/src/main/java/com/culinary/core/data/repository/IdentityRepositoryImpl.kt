@@ -55,6 +55,34 @@ class IdentityRepositoryImpl @Inject constructor(
 
     override suspend fun replaceVerifiedSnapshot(snapshot: IdentitySnapshot) {
         database.withTransaction {
+            val previousSession = dao.activeSession()
+            val selectedOrganizationId = previousSession?.organizationId
+            val selectedStoreId = previousSession?.storeId
+            val preserveWorkspace = previousSession?.accountId == snapshot.account.id.value &&
+                selectedOrganizationId != null &&
+                snapshot.organizations.any {
+                    it.id.value == selectedOrganizationId && it.status == OrganizationStatus.ACTIVE
+                } &&
+                (selectedStoreId == null || snapshot.stores.any {
+                    it.id.value == selectedStoreId &&
+                        it.organizationId.value == selectedOrganizationId &&
+                        it.status == StoreStatus.ACTIVE
+                }) &&
+                snapshot.memberships.any {
+                    it.accountId == snapshot.account.id &&
+                        it.organizationId.value == selectedOrganizationId &&
+                        it.status == MembershipStatus.ACTIVE &&
+                        (it.storeId == null || it.storeId.value == selectedStoreId)
+                }
+            val verifiedSession = if (preserveWorkspace) {
+                snapshot.session.copy(
+                    organizationId = selectedOrganizationId?.let(::OrganizationId),
+                    storeId = selectedStoreId?.let(::StoreId),
+                )
+            } else {
+                snapshot.session
+            }
+
             dao.deleteSession()
             dao.deleteRolePermissions()
             dao.deleteMembershipRoles()
@@ -73,7 +101,7 @@ class IdentityRepositoryImpl @Inject constructor(
             dao.putMembershipRoles(snapshot.membershipRoles.map { it.toEntity() })
             dao.putRolePermissions(snapshot.permissionGrants.map { it.toEntity() })
             dao.putInvitations(snapshot.invitations.map { it.toEntity() })
-            dao.putSession(snapshot.session.toEntity())
+            dao.putSession(verifiedSession.toEntity())
         }
     }
 
