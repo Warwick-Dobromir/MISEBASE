@@ -32,8 +32,21 @@ import com.culinary.core.domain.model.*
 @Composable
 fun IdentityProfileRoute(onBack: () -> Unit, viewModel: IdentityManagementViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> viewModel.uploadAvatar(uri) }
-    IdentityProfileScreen(state, onBack, viewModel::saveProfile) { picker.launch("image/*") }
+    var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> cropUri = uri?.toString() }
+    val selectedUri = cropUri?.let(android.net.Uri::parse)
+    if (selectedUri != null) {
+        AvatarCropScreen(
+            uri = selectedUri,
+            onCancel = { cropUri = null },
+            onConfirm = { bitmap ->
+                viewModel.uploadAvatar(bitmap)
+                cropUri = null
+            },
+        )
+    } else {
+        IdentityProfileScreen(state, onBack, viewModel::saveProfile) { picker.launch("image/*") }
+    }
 }
 
 @Composable
