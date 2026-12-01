@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -566,4 +567,234 @@ private fun IdentityAction(text: String, enabled: Boolean = true, onClick: () ->
         style = MaterialTheme.typography.labelLarge,
         color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = FontWeight.Medium)
+}
+
+
+@Composable
+fun IdentityEmployeesRoute(onBack: () -> Unit, viewModel: IdentityManagementViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    IdentityEmployeesScreen(state, onBack, viewModel)
+}
+
+@Composable
+fun IdentityRolesRoute(onBack: () -> Unit, viewModel: IdentityManagementViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    IdentityRolesScreen(state, onBack, viewModel)
+}
+
+@Composable
+private fun IdentityEmployeesScreen(state: IdentityManagementState, onBack: () -> Unit, vm: IdentityManagementViewModel) {
+    val snapshot = state.snapshot
+    var filter by rememberSaveable { mutableStateOf("全部") }
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    var inviteAddress by rememberSaveable { mutableStateOf("") }
+    var selectedRoles by remember { mutableStateOf(emptySet<RoleId>()) }
+    var accountId by rememberSaveable { mutableStateOf("") }
+    val employees = state.employees.filter {
+        filter == "全部" || (filter == "在职" && it.membership.status == MembershipStatus.ACTIVE) ||
+            (filter == "已停用" && it.membership.status == MembershipStatus.SUSPENDED)
+    }
+    IdentityAdminPage("员工管理", "STAFF MANAGEMENT", onBack, "员工名册", state) {
+        if (snapshot == null) {
+            Text("正在读取员工资料", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            IdentitySectionTitle("人员概况", "STAFF OVERVIEW")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                IdentityMetric("在职员工", state.employees.count { it.membership.status == MembershipStatus.ACTIVE }.toString() + " 人")
+                IdentityMetric("待接受邀请", state.invitations.count { it.status == InvitationStatus.PENDING }.toString() + " 项")
+                IdentityMetric("已停用", state.employees.count { it.membership.status == MembershipStatus.SUSPENDED }.toString() + " 人")
+            }
+            Spacer(Modifier.height(CulinarySpacing.lg))
+            IdentitySectionTitle("员工名册", "STAFF ROSTER")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg)) {
+                listOf("全部", "在职", "已停用").forEach { option ->
+                    Text(option, modifier = Modifier.clickable { filter = option }.padding(vertical = CulinarySpacing.sm),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (filter == option) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            employees.forEach { employee ->
+                val membership = employee.membership
+                val isExpanded = expanded == membership.id.value
+                Column(Modifier.fillMaxWidth().clickable { expanded = if (isExpanded) null else membership.id.value }
+                    .padding(vertical = CulinarySpacing.md)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(employee.account.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                            Text(employee.roles.joinToString(" · ") { it.name }.ifBlank { "未分配岗位" },
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(if (membership.status == MembershipStatus.ACTIVE) "在职" else "已停用",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                    }
+                    if (isExpanded) {
+                        IdentityInfoLine("登录邮箱", employee.account.email ?: "未绑定")
+                        IdentityInfoLine("联系电话", employee.account.phone ?: "未绑定")
+                        IdentityInfoLine("账户 ID", employee.account.id.value)
+                        if (membership.status == MembershipStatus.ACTIVE) {
+                            Text("岗位分配", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.padding(top = CulinarySpacing.md))
+                            state.roles.filter { it.role.code != "OWNER" }.forEach { role ->
+                                val assigned = employee.roles.any { it.id == role.role.id }
+                                Row(Modifier.fillMaxWidth().clickable(enabled = !state.busy) {
+                                    val ids = employee.roles.map { it.id }.toSet()
+                                    vm.assignRoles(membership.id, if (assigned) ids - role.role.id else ids + role.role.id)
+                                }.padding(vertical = CulinarySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if (assigned) "✓" else "＋", modifier = Modifier.width(28.dp), color = MaterialTheme.colorScheme.secondary)
+                                    Text(role.role.name, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                        IdentityAction(if (membership.status == MembershipStatus.ACTIVE) "停用员工" else "恢复员工", !state.busy) {
+                            vm.setEmployeeStatus(membership.id, membership.status != MembershipStatus.ACTIVE)
+                        }
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            Spacer(Modifier.height(CulinarySpacing.xl))
+            IdentitySectionTitle("员工邀请", "STAFF INVITATIONS")
+            IdentityField("员工邮箱或邀请地址", inviteAddress, { inviteAddress = it }, "name@example.com")
+            Text("选择初始岗位", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            state.roles.forEach { role ->
+                val selected = role.role.id in selectedRoles
+                Row(Modifier.fillMaxWidth().clickable { selectedRoles = if (selected) selectedRoles - role.role.id else selectedRoles + role.role.id }
+                    .padding(vertical = CulinarySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (selected) "✓" else "＋", modifier = Modifier.width(28.dp), color = MaterialTheme.colorScheme.secondary)
+                    Text(role.role.name, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            IdentityAction("发送邀请（7 天有效）", inviteAddress.isNotBlank() && selectedRoles.isNotEmpty() && !state.busy) {
+                vm.invite(inviteAddress, snapshot.session.storeId, selectedRoles)
+                inviteAddress = ""
+                selectedRoles = emptySet()
+            }
+            state.invitations.forEach { invitation ->
+                Row(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(invitation.inviteeAddress, style = MaterialTheme.typography.bodyMedium)
+                        Text(invitation.status.name + " · 到期 " +
+                            java.text.SimpleDateFormat("yyyy.MM.dd", java.util.Locale.getDefault()).format(java.util.Date(invitation.expiresAt)),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (invitation.status == InvitationStatus.PENDING) IdentityAction("撤销", !state.busy) { vm.revokeInvitation(invitation.id) }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            Spacer(Modifier.height(CulinarySpacing.xl))
+            IdentitySectionTitle("跨门店添加", "STORE MEMBERSHIP")
+            IdentityField("已有员工账号 ID", accountId, { accountId = it }, "输入账户 ID")
+            snapshot.stores.filter { it.organizationId == snapshot.session.organizationId && it.id != snapshot.session.storeId && it.status == StoreStatus.ACTIVE }.forEach { store ->
+                IdentityAction("加入 " + store.name, accountId.isNotBlank() && !state.busy) {
+                    runCatching { AccountId(accountId.trim()) }.getOrNull()?.let { vm.addEmployeeToStore(it, store.id, selectedRoles); accountId = "" }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdentityRolesScreen(state: IdentityManagementState, onBack: () -> Unit, vm: IdentityManagementViewModel) {
+    val snapshot = state.snapshot
+    var code by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var newPermissions by remember { mutableStateOf(setOf("members.read")) }
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    var edits by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
+    IdentityAdminPage("岗位与权限", "ROLES & PERMISSIONS", onBack, "岗位目录", state) {
+        if (snapshot == null) {
+            Text("正在读取岗位资料", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            IdentitySectionTitle("岗位概况", "ROLE OVERVIEW")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                IdentityMetric("岗位总数", state.roles.size.toString() + " 个")
+                IdentityMetric("系统内置", state.roles.count { it.role.code == "OWNER" }.toString() + " 个")
+                IdentityMetric("自定义岗位", state.roles.count { it.role.code != "OWNER" }.toString() + " 个")
+            }
+            Spacer(Modifier.height(CulinarySpacing.lg))
+            IdentitySectionTitle("岗位目录", "ROLE DIRECTORY")
+            state.roles.forEach { definition ->
+                val role = definition.role
+                val isExpanded = expanded == role.id.value
+                val permissions = edits[role.id.value] ?: definition.permissionCodes
+                Column(Modifier.fillMaxWidth().clickable { expanded = if (isExpanded) null else role.id.value }
+                    .padding(vertical = CulinarySpacing.md)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(role.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                            Text(role.code + "　/　" + if (role.storeId == null) "组织级岗位" else "门店级岗位",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.6.sp)
+                        }
+                        Text(if (role.code == "OWNER") "系统内置" else if (role.active) "可用" else "已停用",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                    }
+                    if (isExpanded) {
+                        Spacer(Modifier.height(CulinarySpacing.sm))
+                        if (role.code == "OWNER") {
+                            Text("系统内置岗位不可修改。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            IdentityPermissionPicker(permissions) { permission ->
+                                edits = edits + (role.id.value to if (permission in permissions) permissions - permission else permissions + permission)
+                            }
+                            IdentityAction("保存权限配置", !state.busy) { vm.updateRolePermissions(role.id, permissions) }
+                        }
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            Spacer(Modifier.height(CulinarySpacing.xl))
+            IdentitySectionTitle("创建自定义岗位", "CREATE ROLE")
+            IdentityField("岗位代码", code, { code = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '_' } }, "例如 CHEF")
+            IdentityField("岗位名称", name, { name = it }, "输入岗位名称")
+            Text("选择权限", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IdentityPermissionPicker(newPermissions) { permission ->
+                newPermissions = if (permission in newPermissions) newPermissions - permission else newPermissions + permission
+            }
+            IdentityAction("创建岗位", code.length >= 2 && name.isNotBlank() && newPermissions.isNotEmpty() && !state.busy) {
+                vm.createRole(code, name, newPermissions, snapshot.session.storeId)
+                code = ""; name = ""; newPermissions = setOf("members.read")
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdentityAdminPage(
+    title: String,
+    englishTitle: String,
+    onBack: () -> Unit,
+    trailing: String,
+    state: IdentityManagementState,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val burgundy = MaterialTheme.colorScheme.secondary
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = CulinarySpacing.pageHorizontal)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
+            Icon(CulinaryIcons.Back, contentDescription = "返回", tint = burgundy,
+                modifier = Modifier.clickable(onClick = onBack).padding(end = 16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp),
+                    color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                Text(englishTitle, style = MaterialTheme.typography.labelSmall, color = burgundy, letterSpacing = 1.2.sp)
+            }
+            Text(trailing, style = MaterialTheme.typography.bodyMedium, color = burgundy)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(CulinarySpacing.lg))
+        content()
+        if (state.busy) {
+            Spacer(Modifier.height(CulinarySpacing.md))
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = burgundy)
+        }
+        state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = burgundy, modifier = Modifier.padding(top = CulinarySpacing.md)) }
+        Spacer(Modifier.height(CulinarySpacing.xl))
+    }
+}
+
+@Composable
+private fun IdentityMetric(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+    }
 }
