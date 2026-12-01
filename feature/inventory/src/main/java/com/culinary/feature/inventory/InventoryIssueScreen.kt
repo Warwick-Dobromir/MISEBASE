@@ -824,9 +824,10 @@ private fun ArchiveIssueScreen(
                         .drawBehind {
                             val stroke = 1.dp.toPx()
                             val edge = frameColor
-                            drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
-                            drawLine(edge, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
-                            drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
+                            val inset = stroke / 2f
+                            drawLine(edge, Offset(inset, 0f), Offset(inset, size.height), stroke)
+                            drawLine(edge, Offset(size.width - inset, 0f), Offset(size.width - inset, size.height), stroke)
+                            drawLine(edge, Offset(inset, size.height - inset), Offset(size.width - inset, size.height - inset), stroke)
                         }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
@@ -1131,9 +1132,10 @@ private fun IssueSlip(
             .drawBehind {
                 val stroke = 1.dp.toPx()
                 val edge = frameColor
-                drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
-                drawLine(edge, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
-                drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
+                val inset = stroke / 2f
+                drawLine(edge, Offset(inset, 0f), Offset(inset, size.height), stroke)
+                drawLine(edge, Offset(size.width - inset, 0f), Offset(size.width - inset, size.height), stroke)
+                drawLine(edge, Offset(inset, size.height - inset), Offset(size.width - inset, size.height - inset), stroke)
             }
             .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
