@@ -82,6 +82,31 @@ class ChatRepositoryImpl @Inject constructor(
     }
 
 
+
+    override suspend fun searchMessages(
+        organizationId: String,
+        storeId: String?,
+        query: String,
+    ): Outcome<List<ChatSearchResult>> = runCatching {
+        val rows = rpcArray("search_chat_messages", JSONObject()
+            .put("p_organization_id", organizationId)
+            .put("p_store_id", storeId ?: JSONObject.NULL)
+            .put("p_query", query.trim())
+            .put("p_limit", 100), vault.accessToken() ?: error("请先登录"))
+        Outcome.Success(rows.map { row ->
+            ChatSearchResult(
+                messageId = MessageId(row.getString("id")),
+                conversationId = ConversationId(row.getString("conversationId")),
+                senderAccountId = AccountId(row.getString("senderAccountId")),
+                body = row.getString("body"),
+                createdAt = row.getLong("createdAt"),
+                conversationTitle = row.nullString("conversationTitle"),
+            )
+        })
+    }.getOrElse { error ->
+        Outcome.Failure(CulinaryError.Data(error.message ?: "消息搜索失败", ErrorCode.DB_001, retryable = true, cause = error))
+    }
+
     override suspend fun searchPeople(
         organizationId: String,
         storeId: String?,

@@ -89,3 +89,13 @@ data class ChatPerson(
     val avatarUrl: String?,
     val roles: List<String>,
 )
+
+
+data class ChatSearchResult(
+    val messageId: MessageId,
+    val conversationId: ConversationId,
+    val senderAccountId: AccountId,
+    val body: String,
+    val createdAt: Long,
+    val conversationTitle: String?,
+)

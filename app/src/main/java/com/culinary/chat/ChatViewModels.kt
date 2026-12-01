@@ -9,6 +9,7 @@ import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.ChatConversation
 import com.culinary.core.domain.model.ChatMessage
 import com.culinary.core.domain.model.ChatPerson
+import com.culinary.core.domain.model.ChatSearchResult
 import com.culinary.core.domain.model.AccountId
 import com.culinary.core.domain.model.ConversationKind
 import com.culinary.core.domain.model.OrganizationId
@@ -35,6 +36,7 @@ data class ChatListUiState(
     val error: String? = null,
     val people: List<ChatPerson> = emptyList(),
     val creating: Boolean = false,
+    val searchResults: List<ChatSearchResult> = emptyList(),
 )
 
 @HiltViewModel
@@ -92,6 +94,22 @@ class ChatListViewModel @Inject constructor(
             val org = snapshot.session.organizationId?.value ?: return@launch
             when (val result = chatRepository.searchPeople(org, snapshot.session.storeId?.value, query)) {
                 is Outcome.Success -> _uiState.update { it.copy(people = result.value, error = null) }
+                is Outcome.Failure -> _uiState.update { it.copy(error = result.error.messageForChat()) }
+            }
+        }
+    }
+
+
+    fun searchMessages(query: String) {
+        viewModelScope.launch {
+            if (query.trim().length < 2) {
+                _uiState.update { it.copy(searchResults = emptyList()) }
+                return@launch
+            }
+            val snapshot = identityRepository.getActiveSnapshot() ?: return@launch
+            val org = snapshot.session.organizationId?.value ?: return@launch
+            when (val result = chatRepository.searchMessages(org, snapshot.session.storeId?.value, query)) {
+                is Outcome.Success -> _uiState.update { it.copy(searchResults = result.value, error = null) }
                 is Outcome.Failure -> _uiState.update { it.copy(error = result.error.messageForChat()) }
             }
         }

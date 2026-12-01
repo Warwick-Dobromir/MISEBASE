@@ -55,6 +55,7 @@ fun ChatRoute(
     var showNewConversation by rememberSaveable { mutableStateOf(false) }
     var peopleQuery by rememberSaveable { mutableStateOf("") }
     var groupTitle by rememberSaveable { mutableStateOf("") }
+    var messageQuery by rememberSaveable { mutableStateOf("") }
     var selectedPeople by rememberSaveable { mutableStateOf(setOf<String>()) }
     if (showNewConversation) {
         AlertDialog(
@@ -126,8 +127,28 @@ fun ChatRoute(
         Text("新建", color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable { showNewConversation = true }.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md))
         }
+        OutlinedTextField(
+            value = messageQuery,
+            onValueChange = { messageQuery = it; viewModel.searchMessages(it) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("搜索消息") },
+        )
         when {
             state.loading -> CircularProgressIndicator(modifier = Modifier.size(22.dp))
+            messageQuery.trim().length >= 2 -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                items(state.searchResults, key = { it.messageId.value }) { result ->
+                    Column(modifier = Modifier.fillMaxWidth().clickable { onOpenConversation(result.conversationId.value) }
+                        .padding(vertical = CulinarySpacing.md)) {
+                        Text(result.conversationTitle ?: "会话", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary)
+                        Text(result.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(formatChatTime(result.createdAt), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
             !state.signedIn -> EmptyChatState("登录后可使用内部通讯")
             state.conversations.isEmpty() -> EmptyChatState(
                 "当前工作空间暂无会话",
