@@ -51,7 +51,11 @@ import androidx.navigation.navArgument
 import com.culinary.R
 import com.culinary.chat.ChatDetailRoute
 import com.culinary.chat.ChatRoute
-import com.culinary.identity.IdentityManagementRoute
+import com.culinary.identity.IdentityContactsRoute
+import com.culinary.identity.IdentityOrganizationRoute
+import com.culinary.identity.IdentityProfileRoute
+import com.culinary.identity.IdentityRoutes
+import com.culinary.identity.IdentityWorkspaceRoute
 import com.culinary.cooking.CookingModeRoute
 import com.culinary.cooking.CookingRoute
 import com.culinary.cooking.CookingSource
@@ -177,7 +181,7 @@ fun CulinaryNavHost(
     val isSauceEditor = currentRoute == SaucesRoutes.EDIT
     val isRecipeEditor = currentRoute == RecipesRoutes.EDIT
     val isCooking = currentRoute == CookingRoute.ROUTE
-    val isIdentityManagement = currentRoute == IDENTITY_MANAGEMENT_ROUTE
+    val isIdentitySubroute = IdentityRoutes.matches(currentRoute)
     val ownsTopBar =
         currentRoute == SaucesRoutes.DETAIL ||
             currentRoute == IngredientsRoutes.DETAIL ||
@@ -188,7 +192,7 @@ fun CulinaryNavHost(
             currentRoute == "home/purchases" ||
             currentRoute?.startsWith("home/purchases/") == true
     val isFrontOffice = FrontOfficeRoutes.matches(currentRoute)
-    val showBottomBar = topLevel != null || isFrontOffice || isIdentityManagement
+    val showBottomBar = topLevel != null || isFrontOffice || isIdentitySubroute
     val frontOfficeWorkspace = rememberSaveable { mutableStateOf(false) }
     val archiveSorting = remember { mutableStateOf(false) }
     val archiveBackLabel = remember { mutableStateOf("厨房") }
@@ -282,7 +286,7 @@ fun CulinaryNavHost(
         bottomBar = {
             if (showBottomBar && !(isKitchenArchive && archiveSorting.value)) {
                 CulinaryBottomBar(
-                    currentRoute = if (isIdentityManagement) SETTINGS_ROUTE else currentRoute,
+                    currentRoute = if (isIdentitySubroute) SETTINGS_ROUTE else currentRoute,
                     frontOfficeWorkspace = frontOfficeWorkspace.value,
                     onSelect = { route -> navController.navigateToTopLevel(route) },
                 )
@@ -1112,14 +1116,21 @@ private const val ARCHIVE_BARCODE_SCAN_ROUTE = "inventory/archive-barcode-scan"
 private const val UNIT_MANAGEMENT_ROUTE = "settings/units"
 private const val PLAN_RECYCLE_BIN_ROUTE = "settings/plan-recycle-bin"
 
-private const val IDENTITY_MANAGEMENT_ROUTE = "settings/identity-management"
-
 private const val CHAT_ROUTE = "settings/chat"
 private const val CHAT_DETAIL_ROUTE = "settings/chat/{conversationId}"
 
 private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
-    composable(IDENTITY_MANAGEMENT_ROUTE) {
-        IdentityManagementRoute(onBack = { navController.popBackStack() })
+    composable(IdentityRoutes.PROFILE) {
+        IdentityProfileRoute(onBack = { navController.popBackStack() })
+    }
+    composable(IdentityRoutes.ORGANIZATION) {
+        IdentityOrganizationRoute(onBack = { navController.popBackStack() })
+    }
+    composable(IdentityRoutes.WORKSPACE) {
+        IdentityWorkspaceRoute(onBack = { navController.popBackStack() })
+    }
+    composable(IdentityRoutes.CONTACTS) {
+        IdentityContactsRoute(onBack = { navController.popBackStack() })
     }
     composable(SETTINGS_ROUTE) {
         SettingsRoute(
@@ -1128,7 +1139,10 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenInventoryLedger = { navController.navigate(InventoryRoutes.ledgerV9()) },
             onOpenPlanRecycleBin = { navController.navigate(PLAN_RECYCLE_BIN_ROUTE) },
             onOpenChat = { navController.navigate(CHAT_ROUTE) },
-            onOpenIdentityManagement = { navController.navigate(IDENTITY_MANAGEMENT_ROUTE) },
+            onOpenProfile = { navController.navigate(IdentityRoutes.PROFILE) },
+            onOpenOrganization = { navController.navigate(IdentityRoutes.ORGANIZATION) },
+            onOpenWorkspace = { navController.navigate(IdentityRoutes.WORKSPACE) },
+            onOpenContacts = { navController.navigate(IdentityRoutes.CONTACTS) },
         )
     }
     composable(CHAT_ROUTE) {
