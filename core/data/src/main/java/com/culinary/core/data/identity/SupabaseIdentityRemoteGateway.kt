@@ -374,10 +374,14 @@ class SupabaseIdentityRemoteGateway @Inject constructor(
     private suspend fun <T> safe(block: suspend () -> T): Outcome<T> = try {
         Outcome.success(block())
     } catch (error: Throwable) {
-        Outcome.failure(CulinaryError.Data(
-            error.message ?: "身份服务暂时不可用", ErrorCode.DB_001,
-            retryable = error is java.io.IOException, cause = error,
-        ))
+        val message = error.message ?: "身份服务暂时不可用"
+        val retryable = error is java.io.IOException || message.contains("AVATAR_UPLOAD_FAILED_HTTP_5")
+        val code = when {
+            message.contains("_NOT_FOUND") -> ErrorCode.NF_001
+            retryable -> ErrorCode.DB_001
+            else -> ErrorCode.DB_002
+        }
+        Outcome.failure(CulinaryError.Data(message, code, retryable = retryable, cause = error))
     }
 
     private fun <T> unsupported(message: String): Outcome<T> =
