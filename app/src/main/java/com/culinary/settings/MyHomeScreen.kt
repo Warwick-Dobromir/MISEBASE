@@ -208,12 +208,12 @@ internal fun MyHomeScreen(
                 MyDivider()
                 Spacer(Modifier.height(CulinarySpacing.md))
                 MySectionHeading("MANAGEMENT", "管理事务")
-                MyCatalogRow("员工管理", "STAFF MANAGEMENT", onOpenEmployees)
-                MyCatalogRow("排班管理", "SCHEDULING", onOpenScheduleManagement)
-                MyCatalogRow("考勤管理", "ATTENDANCE", null, unavailable = true)
-                MyCatalogRow("请假与调班审批", "LEAVE & SHIFT APPROVALS", onOpenTasks)
-                MyCatalogRow("组织与门店", "ORGANIZATION", onOpenOrganization)
-                MyCatalogRow("岗位与权限", "ROLES & PERMISSIONS", onOpenRoles)
+                MyCatalogRow("员工管理", "STAFF MANAGEMENT", onOpenEmployees, alignToWorkspaceIcon = true)
+                MyCatalogRow("排班管理", "SCHEDULING", onOpenScheduleManagement, alignToWorkspaceIcon = true)
+                MyCatalogRow("考勤管理", "ATTENDANCE", null, unavailable = true, alignToWorkspaceIcon = true)
+                MyCatalogRow("请假与调班审批", "LEAVE & SHIFT APPROVALS", onOpenTasks, alignToWorkspaceIcon = true)
+                MyCatalogRow("组织与门店", "ORGANIZATION", onOpenOrganization, alignToWorkspaceIcon = true)
+                MyCatalogRow("岗位与权限", "ROLES & PERMISSIONS", onOpenRoles, alignToWorkspaceIcon = true)
             }
 
             Spacer(Modifier.height(CulinarySpacing.md))
@@ -349,6 +349,7 @@ private fun MyCatalogRow(
     english: String,
     onClick: (() -> Unit)?,
     unavailable: Boolean = false,
+    alignToWorkspaceIcon: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -357,8 +358,10 @@ private fun MyCatalogRow(
             .padding(vertical = CulinarySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.size(21.dp))
-        Spacer(Modifier.width(CulinarySpacing.sm))
+        if (!alignToWorkspaceIcon) {
+            Spacer(Modifier.size(21.dp))
+            Spacer(Modifier.width(CulinarySpacing.sm))
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
