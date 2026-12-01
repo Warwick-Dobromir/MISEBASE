@@ -686,7 +686,7 @@ internal fun IssueScreen(
 
         AnimatedVisibility(
             visible = state.plan != null && !state.submitted,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 48.dp),
+            modifier = Modifier.align(Alignment.TopCenter),
             enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
         ) {
@@ -738,8 +738,7 @@ internal fun IssueScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .padding(top = 48.dp)
-                    .height(0.dp),
+                    .height(3.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -874,7 +873,7 @@ private fun ArchiveIssueScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CulinarySpacing.pageHorizontal)
-                .padding(top = 48.dp, bottom = CulinarySpacing.xl),
+                .padding(bottom = CulinarySpacing.xl),
         ) {
             state.error?.let {
                 ErrorBanner(message = it, onAction = onDismissError, modifier = Modifier.padding(bottom = CulinarySpacing.sm))
@@ -895,7 +894,7 @@ private fun ArchiveIssueScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth(0.88f)
+                        .fillMaxWidth(0.80f)
                         .background(MaterialTheme.colorScheme.surface)
                         .drawBehind {
                             val stroke = 1.dp.toPx()
@@ -1151,8 +1150,7 @@ private fun ArchiveIssueScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(top = 48.dp)
-                .height(0.dp),
+                .height(3.dp),
             contentAlignment = Alignment.Center,
         ) {
             Box(
