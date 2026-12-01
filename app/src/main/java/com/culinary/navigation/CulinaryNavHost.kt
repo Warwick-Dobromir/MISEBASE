@@ -51,6 +51,7 @@ import androidx.navigation.navArgument
 import com.culinary.R
 import com.culinary.chat.ChatDetailRoute
 import com.culinary.chat.ChatRoute
+import com.culinary.identity.IdentityManagementRoute
 import com.culinary.cooking.CookingModeRoute
 import com.culinary.cooking.CookingRoute
 import com.culinary.cooking.CookingSource
@@ -1110,10 +1111,15 @@ private const val ARCHIVE_BARCODE_SCAN_ROUTE = "inventory/archive-barcode-scan"
 private const val UNIT_MANAGEMENT_ROUTE = "settings/units"
 private const val PLAN_RECYCLE_BIN_ROUTE = "settings/plan-recycle-bin"
 
+private const val IDENTITY_MANAGEMENT_ROUTE = "settings/identity-management"
+
 private const val CHAT_ROUTE = "settings/chat"
 private const val CHAT_DETAIL_ROUTE = "settings/chat/{conversationId}"
 
 private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
+    composable(IDENTITY_MANAGEMENT_ROUTE) {
+        IdentityManagementRoute(onBack = { navController.popBackStack() })
+    }
     composable(SETTINGS_ROUTE) {
         SettingsRoute(
             onOpenUnits = { navController.navigate(UNIT_MANAGEMENT_ROUTE) },
@@ -1121,6 +1127,7 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenInventoryLedger = { navController.navigate(InventoryRoutes.ledgerV9()) },
             onOpenPlanRecycleBin = { navController.navigate(PLAN_RECYCLE_BIN_ROUTE) },
             onOpenChat = { navController.navigate(CHAT_ROUTE) },
+            onOpenIdentityManagement = { navController.navigate(IDENTITY_MANAGEMENT_ROUTE) },
         )
     }
     composable(CHAT_ROUTE) {

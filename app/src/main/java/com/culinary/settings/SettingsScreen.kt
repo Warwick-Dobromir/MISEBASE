@@ -77,6 +77,7 @@ fun SettingsRoute(
     onOpenInventoryLedger: () -> Unit = {},
     onOpenPlanRecycleBin: () -> Unit = {},
     onOpenChat: () -> Unit = {},
+    onOpenIdentityManagement: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -168,6 +169,7 @@ fun SettingsRoute(
         MyHomeScreen(
             onOpenSoftwareSettings = { showSoftwareSettings = true },
             onOpenChat = onOpenChat,
+            onOpenIdentityManagement = onOpenIdentityManagement,
             identity = myHomeIdentity,
             onSignOut = myHomeViewModel::signOut,
             modifier = modifier,

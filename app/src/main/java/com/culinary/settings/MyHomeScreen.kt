@@ -40,6 +40,7 @@ import com.culinary.core.designsystem.theme.CulinarySpacing
 internal fun MyHomeScreen(
     onOpenSoftwareSettings: () -> Unit,
     onOpenChat: () -> Unit = {},
+    onOpenIdentityManagement: () -> Unit = {},
     identity: MyHomeIdentityUiState,
     onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -168,9 +169,10 @@ internal fun MyHomeScreen(
             MyDivider()
             Spacer(Modifier.height(CulinarySpacing.md))
             MySectionHeading("个人与工作", "PERSONAL & ORGANIZATION")
-            MyEntryRow(CulinaryIcons.Archive, "个人档案", "个人资料、岗位记录、工作经历")
-            MyEntryRow(CulinaryIcons.Profile, "员工与组织", "员工资料、岗位管理、权限管理")
-            MyEntryRow(CulinaryIcons.Profile, "通讯录", "员工查询、联系信息授权")
+            MyEntryRow(CulinaryIcons.Archive, "个人档案", "个人资料、岗位记录、工作经历", onClick = onOpenIdentityManagement)
+            MyEntryRow(CulinaryIcons.Profile, "员工与组织", "员工资料、岗位管理、权限管理", onClick = onOpenIdentityManagement)
+            MyEntryRow(CulinaryIcons.Profile, "工作空间", "组织与门店切换、工作空间管理", onClick = onOpenIdentityManagement)
+            MyEntryRow(CulinaryIcons.Profile, "通讯录", "员工查询、联系信息授权", onClick = onOpenIdentityManagement)
             Spacer(Modifier.height(CulinarySpacing.sm))
             MyDivider()
             Spacer(Modifier.height(CulinarySpacing.md))
