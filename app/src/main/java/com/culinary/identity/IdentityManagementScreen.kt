@@ -277,6 +277,8 @@ private val IDENTITY_PERMISSION_OPTIONS = listOf(
     IdentityPermissionOption("员工与岗位", "members.invite", "邀请员工"),
     IdentityPermissionOption("员工与岗位", "members.manage", "管理员工"),
     IdentityPermissionOption("员工与岗位", "roles.manage", "管理岗位权限"),
+    IdentityPermissionOption("考勤与审批", "leave.approve", "审批请假申请"),
+    IdentityPermissionOption("考勤与审批", "shift.approve", "审批调班申请"),
     IdentityPermissionOption("个人资料", "profile.manage", "管理个人资料"),
     IdentityPermissionOption("内部通讯", "chat.read", "查看内部通讯"),
     IdentityPermissionOption("内部通讯", "chat.send", "发送内部消息"),
