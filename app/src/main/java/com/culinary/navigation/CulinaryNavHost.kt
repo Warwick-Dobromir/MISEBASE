@@ -177,6 +177,7 @@ fun CulinaryNavHost(
     val isSauceEditor = currentRoute == SaucesRoutes.EDIT
     val isRecipeEditor = currentRoute == RecipesRoutes.EDIT
     val isCooking = currentRoute == CookingRoute.ROUTE
+    val isIdentityManagement = currentRoute == IDENTITY_MANAGEMENT_ROUTE
     val ownsTopBar =
         currentRoute == SaucesRoutes.DETAIL ||
             currentRoute == IngredientsRoutes.DETAIL ||
@@ -187,7 +188,7 @@ fun CulinaryNavHost(
             currentRoute == "home/purchases" ||
             currentRoute?.startsWith("home/purchases/") == true
     val isFrontOffice = FrontOfficeRoutes.matches(currentRoute)
-    val showBottomBar = topLevel != null || isFrontOffice
+    val showBottomBar = topLevel != null || isFrontOffice || isIdentityManagement
     val frontOfficeWorkspace = rememberSaveable { mutableStateOf(false) }
     val archiveSorting = remember { mutableStateOf(false) }
     val archiveBackLabel = remember { mutableStateOf("厨房") }
@@ -281,7 +282,7 @@ fun CulinaryNavHost(
         bottomBar = {
             if (showBottomBar && !(isKitchenArchive && archiveSorting.value)) {
                 CulinaryBottomBar(
-                    currentRoute = currentRoute,
+                    currentRoute = if (isIdentityManagement) SETTINGS_ROUTE else currentRoute,
                     frontOfficeWorkspace = frontOfficeWorkspace.value,
                     onSelect = { route -> navController.navigateToTopLevel(route) },
                 )
