@@ -62,7 +62,7 @@ private fun IdentityProfileScreen(state: IdentityManagementState, onBack: () -> 
         } else {
             Row(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg)) {
                 Box(
-                    Modifier.size(112.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = !state.busy, onClick = onPickAvatar),
+                    Modifier.size(92.dp).clip(RoundedCornerShape(6.dp)).clickable(enabled = !state.busy, onClick = onPickAvatar),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (!account.avatarUrl.isNullOrBlank()) {
@@ -77,10 +77,13 @@ private fun IdentityProfileScreen(state: IdentityManagementState, onBack: () -> 
                     Text("支持常见图片格式，系统会自动处理尺寸", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            IdentitySectionTitle("个人资料", "PROFILE")
             IdentityField("显示名称", displayName, { displayName = it }, placeholder = "输入显示名称")
-            IdentityAction("保存个人资料", displayName.isNotBlank() && !state.busy) { onSave(displayName) }
-            Spacer(Modifier.height(CulinarySpacing.md))
-            IdentitySectionTitle("账户信息", "ACCOUNT")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                IdentityAction("保存资料", displayName.isNotBlank() && !state.busy) { onSave(displayName) }
+            }
+            Spacer(Modifier.height(CulinarySpacing.lg))
+            IdentitySectionTitle("账户信息", "ACCOUNT DETAILS")
             IdentityInfoLine("登录邮箱", account.email ?: "未绑定")
             IdentityInfoLine("联系电话", account.phone ?: "未绑定")
             IdentityInfoLine("账户状态", if (account.status == AccountStatus.ACTIVE) "正常" else account.status.name)
@@ -104,12 +107,20 @@ private fun IdentityOrganizationScreen(state: IdentityManagementState, onBack: (
     var roleName by remember { mutableStateOf("") }
     var rolePermissions by remember { mutableStateOf(setOf("members.read", "members.invite")) }
     var selectedRoleIds by remember { mutableStateOf(emptySet<RoleId>()) }
+    var activeSection by remember { mutableStateOf("组织门店") }
 
     IdentityPage("员工与组织", "ORGANIZATION", "组织、门店、员工与岗位管理", state, onBack) {
         if (snapshot == null) {
             Text("正在读取组织资料", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            IdentitySectionTitle("组织", "ORGANIZATION")
+IdentitySectionNavigation(
+                items = listOf("组织门店", "员工管理", "岗位权限"),
+                selected = activeSection,
+                onSelect = { activeSection = it },
+            )
+            Spacer(Modifier.height(CulinarySpacing.md))
+            if (activeSection == "组织门店") {
+                        IdentitySectionTitle("组织", "ORGANIZATION")
             snapshot.organizations.forEach { org ->
                 IdentityInfoLine(org.name, if (org.id == orgId) "当前组织" else if (org.status == OrganizationStatus.ACTIVE) "可用" else "已停用")
             }
@@ -165,7 +176,11 @@ private fun IdentityOrganizationScreen(state: IdentityManagementState, onBack: (
             }
 
             Spacer(Modifier.height(CulinarySpacing.lg))
-            IdentitySectionTitle("邀请员工", "INVITATIONS")
+
+            }
+
+            if (activeSection == "员工管理") {
+                        IdentitySectionTitle("邀请员工", "INVITATIONS")
             IdentityField("员工邮箱或邀请地址", inviteAddress, { inviteAddress = it }, "name@example.com")
             Text("选择初始岗位", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             state.roles.forEach { role ->
@@ -248,7 +263,11 @@ private fun IdentityOrganizationScreen(state: IdentityManagementState, onBack: (
             }
 
             Spacer(Modifier.height(CulinarySpacing.lg))
-            IdentitySectionTitle("岗位与权限", "ROLES & PERMISSIONS")
+
+            }
+
+            if (activeSection == "岗位权限") {
+                        IdentitySectionTitle("岗位与权限", "ROLES & PERMISSIONS")
             IdentityField("岗位代码", roleCode, { roleCode = it }, "例如 CHEF")
             IdentityField("岗位名称", roleName, { roleName = it }, "输入岗位名称")
             Text("为新岗位选择权限", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -287,7 +306,10 @@ private fun IdentityOrganizationScreen(state: IdentityManagementState, onBack: (
                     }
                 }
             }
-        }
+
+            }
+
+                    }
     }
 }
 
@@ -302,8 +324,14 @@ private fun IdentityWorkspaceScreen(state: IdentityManagementState, onBack: () -
             val currentStore = snapshot.stores.firstOrNull { it.id == snapshot.session.storeId }
             IdentitySectionTitle("当前工作空间", "ACTIVE WORKSPACE")
             Text(currentOrg?.name ?: "尚未选择组织", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
-            Text(currentStore?.name ?: "尚未选择门店", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            IdentityAction("刷新授权状态", !state.busy) { vm.refresh() }
+            Row(Modifier.padding(top = CulinarySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Text("门店", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(CulinarySpacing.sm))
+                Text(currentStore?.name ?: "尚未选择门店", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                IdentityAction("刷新授权状态", !state.busy) { vm.refresh() }
+            }
             Spacer(Modifier.height(CulinarySpacing.lg))
             IdentitySectionTitle("可用组织与门店", "AVAILABLE WORKSPACES")
             snapshot.organizations.filter { it.status == OrganizationStatus.ACTIVE }.forEach { org ->
@@ -431,6 +459,25 @@ private fun IdentityPermissionPicker(selected: Set<String>, onToggle: (String) -
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+    }
+}
+
+@Composable
+private fun IdentitySectionNavigation(items: List<String>, selected: String, onSelect: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md)) {
+        items.forEach { item ->
+            Column(
+                Modifier.weight(1f).clickable { onSelect(item) }.padding(vertical = CulinarySpacing.sm),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(item, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected == item) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected == item) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(CulinarySpacing.xs))
+                HorizontalDivider(color = if (selected == item) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    thickness = if (selected == item) 2.dp else 1.dp)
+            }
         }
     }
 }
