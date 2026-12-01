@@ -97,220 +97,66 @@ private fun IdentityProfileScreen(state: IdentityManagementState, onBack: () -> 
 private fun IdentityOrganizationScreen(state: IdentityManagementState, onBack: () -> Unit, vm: IdentityManagementViewModel) {
     val snapshot = state.snapshot
     val orgId = snapshot?.session?.organizationId
-    val organization = snapshot?.organizations?.firstOrNull { it.id == orgId }
-    var organizationName by remember(organization?.id, organization?.name) { mutableStateOf(organization?.name.orEmpty()) }
-    var newOrganizationName by remember { mutableStateOf("") }
-    var initialStoreName by remember { mutableStateOf("") }
-    var newStoreName by remember { mutableStateOf("") }
-    var inviteAddress by remember { mutableStateOf("") }
-    var accountId by remember { mutableStateOf("") }
-    var roleCode by remember { mutableStateOf("") }
-    var roleName by remember { mutableStateOf("") }
-    var rolePermissions by remember { mutableStateOf(setOf("members.read", "members.invite")) }
-    var selectedRoleIds by remember { mutableStateOf(emptySet<RoleId>()) }
-    var activeSection by remember { mutableStateOf("组织门店") }
-
-    IdentityPage("员工与组织", "ORGANIZATION", "组织、门店、员工与岗位管理", state, onBack) {
-        if (snapshot == null) {
-            Text("正在读取组织资料", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-IdentitySectionNavigation(
-                items = listOf("组织门店", "员工管理", "岗位权限"),
-                selected = activeSection,
-                onSelect = { activeSection = it },
-            )
-            Spacer(Modifier.height(CulinarySpacing.md))
-            if (activeSection == "组织门店") {
-                        IdentitySectionTitle("组织", "ORGANIZATION")
-            snapshot.organizations.forEach { org ->
-                IdentityInfoLine(org.name, if (org.id == orgId) "当前组织" else if (org.status == OrganizationStatus.ACTIVE) "可用" else "已停用")
+    val current = snapshot?.organizations?.firstOrNull { it.id == orgId }
+    var orgName by remember(current?.id, current?.name) { mutableStateOf(current?.name.orEmpty()) }
+    var newOrg by remember { mutableStateOf("") }
+    var firstStore by remember { mutableStateOf("") }
+    var newStore by remember { mutableStateOf("") }
+    IdentityAdminPage("组织与门店", "ORGANIZATION & STORES", onBack, current?.name ?: "组织管理", state) {
+        if (snapshot == null) IdentityLoadingText("正在读取组织资料") else {
+            IdentitySectionTitle("当前组织", "ORGANIZATION")
+            if (current != null) {
+                Text(current.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
+                IdentityInfoLine("组织状态", when (current.status) {
+                    OrganizationStatus.ACTIVE -> "正常"
+                    OrganizationStatus.SUSPENDED -> "已停用"
+                    OrganizationStatus.CLOSED -> "已关闭"
+                })
+                IdentityInfoLine("所属门店", snapshot.stores.count { it.organizationId == current.id }.toString() + " 家")
+                IdentityField("组织名称", orgName, { orgName = it })
+                IdentityAction("保存组织资料", orgName.isNotBlank() && !state.busy) { vm.updateOrganization(current.id, orgName) }
             }
-            if (organization != null) {
-                IdentityField("组织名称", organizationName, { organizationName = it })
-                IdentityAction("保存组织名称", organizationName.isNotBlank() && !state.busy) { vm.updateOrganization(organization.id, organizationName) }
-            }
-
             Spacer(Modifier.height(CulinarySpacing.lg))
-            IdentitySectionTitle("创建组织", "NEW ORGANIZATION")
-            IdentityField("组织名称", newOrganizationName, { newOrganizationName = it }, "输入组织名称")
-            IdentityField("初始门店", initialStoreName, { initialStoreName = it }, "输入首家门店名称")
-            IdentityAction("创建组织", newOrganizationName.isNotBlank() && initialStoreName.isNotBlank() && !state.busy) {
-                vm.createOrganization(newOrganizationName, initialStoreName)
-                newOrganizationName = ""
-                initialStoreName = ""
-            }
-
-            Spacer(Modifier.height(CulinarySpacing.lg))
-            IdentitySectionTitle("门店管理", "STORES")
+            IdentitySectionTitle("门店名录", "STORE DIRECTORY")
             snapshot.stores.filter { it.organizationId == orgId }.forEach { store ->
                 var storeName by remember(store.id, store.name) { mutableStateOf(store.name) }
                 Column(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(store.code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            when (store.status) {
-                                StoreStatus.ACTIVE -> "营业中"
-                                StoreStatus.SUSPENDED -> "已停用"
-                                StoreStatus.CLOSED -> "已关闭"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (store.status == StoreStatus.ACTIVE) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(store.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                            Text(store.code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.sp)
+                        }
+                        Text(when (store.status) {
+                            StoreStatus.ACTIVE -> "营业中"
+                            StoreStatus.SUSPENDED -> "已停用"
+                            StoreStatus.CLOSED -> "已关闭"
+                        }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                     }
                     IdentityField("门店名称", storeName, { storeName = it })
                     Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg)) {
                         IdentityAction("保存", storeName.isNotBlank() && !state.busy) { vm.updateStore(store.id, storeName, store.status) }
-                        if (store.status != StoreStatus.CLOSED) {
-                            IdentityAction(if (store.status == StoreStatus.ACTIVE) "停用门店" else "恢复门店", !state.busy) {
-                                vm.updateStore(store.id, storeName, if (store.status == StoreStatus.ACTIVE) StoreStatus.SUSPENDED else StoreStatus.ACTIVE)
-                            }
+                        if (store.status != StoreStatus.CLOSED) IdentityAction(if (store.status == StoreStatus.ACTIVE) "停用门店" else "恢复门店", !state.busy) {
+                            vm.updateStore(store.id, storeName, if (store.status == StoreStatus.ACTIVE) StoreStatus.SUSPENDED else StoreStatus.ACTIVE)
                         }
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
-            IdentityField("新增门店", newStoreName, { newStoreName = it }, "输入门店名称")
-            IdentityAction("创建门店", newStoreName.isNotBlank() && orgId != null && !state.busy) {
-                orgId?.let { vm.createStore(it, newStoreName) }
-                newStoreName = ""
+            IdentityField("新增门店", newStore, { newStore = it }, "输入门店名称")
+            IdentityAction("创建门店", newStore.isNotBlank() && orgId != null && !state.busy) {
+                orgId?.let { vm.createStore(it, newStore) }; newStore = ""
             }
-
+            Spacer(Modifier.height(CulinarySpacing.xl))
+            IdentitySectionTitle("创建组织", "NEW ORGANIZATION")
+            IdentityField("组织名称", newOrg, { newOrg = it }, "输入组织名称")
+            IdentityField("初始门店", firstStore, { firstStore = it }, "输入首家门店名称")
+            IdentityAction("创建组织", newOrg.isNotBlank() && firstStore.isNotBlank() && !state.busy) {
+                vm.createOrganization(newOrg, firstStore); newOrg = ""; firstStore = ""
+            }
             Spacer(Modifier.height(CulinarySpacing.lg))
-
-            }
-
-            if (activeSection == "员工管理") {
-                        IdentitySectionTitle("邀请员工", "INVITATIONS")
-            IdentityField("员工邮箱或邀请地址", inviteAddress, { inviteAddress = it }, "name@example.com")
-            Text("选择初始岗位", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            state.roles.forEach { role ->
-                val selected = role.role.id in selectedRoleIds
-                Row(
-                    Modifier.fillMaxWidth().clickable {
-                        selectedRoleIds = if (selected) selectedRoleIds - role.role.id else selectedRoleIds + role.role.id
-                    }.padding(vertical = CulinarySpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(if (selected) "✓" else "＋", color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(28.dp))
-                    Text(role.role.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    if (role.role.code == "OWNER") Text("内置", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            IdentityAction("发送邀请（7 天有效）", inviteAddress.isNotBlank() && (state.roles.isEmpty() || selectedRoleIds.isNotEmpty()) && !state.busy) {
-                vm.invite(inviteAddress, snapshot.session.storeId, selectedRoleIds)
-                inviteAddress = ""
-            }
-            state.invitations.forEach { invitation ->
-                Row(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(invitation.inviteeAddress, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "${invitation.status} · 到期 ${java.text.SimpleDateFormat("yyyy.MM.dd", java.util.Locale.getDefault()).format(java.util.Date(invitation.expiresAt))}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (invitation.status == InvitationStatus.PENDING) IdentityAction("撤销", !state.busy) { vm.revokeInvitation(invitation.id) }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            Spacer(Modifier.height(CulinarySpacing.lg))
-            IdentitySectionTitle("员工管理", "TEAM")
-            state.employees.forEach { employee ->
-                val membership = employee.membership
-                Column(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(employee.account.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                            Text(employee.account.email ?: employee.account.id.value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(employee.roles.joinToString(" · ") { it.name }.ifBlank { "未分配岗位" }, style = MaterialTheme.typography.bodySmall)
-                        }
-                        IdentityAction(if (membership.status == MembershipStatus.ACTIVE) "停用" else "恢复", !state.busy) {
-                            vm.setEmployeeStatus(membership.id, membership.status != MembershipStatus.ACTIVE)
-                        }
-                    }
-                    if (membership.status == MembershipStatus.ACTIVE) {
-                        Text("岗位分配", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        state.roles.filter { it.role.code != "OWNER" }.forEach { role ->
-                            val assigned = employee.roles.any { it.id == role.role.id }
-                            Row(
-                                Modifier.fillMaxWidth().clickable(enabled = !state.busy) {
-                                    val ids = employee.roles.map { it.id }.toSet()
-                                    vm.assignRoles(membership.id, if (assigned) ids - role.role.id else ids + role.role.id)
-                                }.padding(vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(if (assigned) "✓" else "＋", color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(28.dp))
-                                Text(role.role.name, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            Spacer(Modifier.height(CulinarySpacing.lg))
-            IdentitySectionTitle("跨门店添加员工", "STORE MEMBERSHIP")
-            IdentityField("员工账号 ID", accountId, { accountId = it }, "输入已有员工账号 ID")
-            snapshot.stores.filter { it.organizationId == orgId && it.id != snapshot.session.storeId && it.status == StoreStatus.ACTIVE }.forEach { targetStore ->
-                IdentityAction("加入 ${targetStore.name}", accountId.isNotBlank() && !state.busy) {
-                    runCatching { AccountId(accountId.trim()) }.getOrNull()?.let {
-                        vm.addEmployeeToStore(it, targetStore.id, selectedRoleIds)
-                        accountId = ""
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(CulinarySpacing.lg))
-
-            }
-
-            if (activeSection == "岗位权限") {
-                        IdentitySectionTitle("岗位与权限", "ROLES & PERMISSIONS")
-            IdentityField("岗位代码", roleCode, { roleCode = it }, "例如 CHEF")
-            IdentityField("岗位名称", roleName, { roleName = it }, "输入岗位名称")
-            Text("为新岗位选择权限", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            IdentityPermissionPicker(rolePermissions) { code ->
-                rolePermissions = if (code in rolePermissions) rolePermissions - code else rolePermissions + code
-            }
-            IdentityAction("创建自定义岗位", roleCode.isNotBlank() && roleName.isNotBlank() && rolePermissions.isNotEmpty() && !state.busy) {
-                vm.createRole(roleCode, roleName, rolePermissions, snapshot.session.storeId)
-                roleCode = ""
-                roleName = ""
-            }
-            state.roles.filter { it.role.code != "OWNER" }.forEach { role ->
-                var permissions by remember(role.role.id, role.permissionCodes) { mutableStateOf(role.permissionCodes.toSet()) }
-                var showPermissionEditor by remember(role.role.id) { mutableStateOf(false) }
-                Column(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(role.role.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                IDENTITY_PERMISSION_OPTIONS.filter { it.code in permissions }.joinToString(" · ") { it.label }.ifBlank { "未分配权限" },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        IdentityAction(if (showPermissionEditor) "收起" else "编辑权限", !state.busy) {
-                            showPermissionEditor = !showPermissionEditor
-                        }
-                    }
-                    if (showPermissionEditor) {
-                        IdentityPermissionPicker(permissions) { code ->
-                            permissions = if (code in permissions) permissions - code else permissions + code
-                        }
-                        IdentityAction("保存权限", !state.busy) {
-                            vm.updateRolePermissions(role.role.id, permissions)
-                        }
-                    }
-                }
-            }
-
-            }
-
-                    }
+            IdentitySectionTitle("其他组织", "OTHER ORGANIZATIONS")
+            snapshot.organizations.filter { it.id != orgId }.forEach { IdentityInfoLine(it.name, it.status.name) }
+        }
     }
 }
 
