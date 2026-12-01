@@ -9,7 +9,8 @@ object IdentityRoutes {
     const val CONTACTS = "settings/contacts"
     const val NOTIFICATIONS = "settings/work-notifications"
     const val TASKS = "settings/pending-tasks"
+    const val LEAVE_SHIFT_APPROVALS = "settings/leave-shift-approvals"
 
     fun matches(route: String?): Boolean =
-        route == PROFILE || route == ORGANIZATION || route == EMPLOYEES || route == ROLES || route == WORKSPACE || route == CONTACTS || route == NOTIFICATIONS || route == TASKS
+        route == PROFILE || route == ORGANIZATION || route == EMPLOYEES || route == ROLES || route == WORKSPACE || route == CONTACTS || route == NOTIFICATIONS || route == TASKS || route == LEAVE_SHIFT_APPROVALS
 }
