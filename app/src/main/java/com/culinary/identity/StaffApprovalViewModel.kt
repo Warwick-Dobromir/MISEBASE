@@ -6,6 +6,7 @@ import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.EmployeeDirectoryEntry
 import com.culinary.core.domain.model.StaffRequest
 import com.culinary.core.domain.model.StaffRequestSummary
+import com.culinary.core.domain.model.StaffScheduleShift
 import com.culinary.core.domain.repository.IdentityRepository
 import com.culinary.core.domain.repository.StaffRequestRemoteGateway
 import com.culinary.core.domain.usecase.identity.IdentitySessionCoordinator
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 
 data class StaffApprovalState(
     val requests: List<StaffRequest> = emptyList(),
+    val schedule: List<StaffScheduleShift> = emptyList(),
     val summary: StaffRequestSummary = StaffRequestSummary(),
     val employees: List<EmployeeDirectoryEntry> = emptyList(),
     val selectedStoreId: String? = null,
@@ -81,6 +83,18 @@ class StaffApprovalViewModel @Inject constructor(
                 message = (list as? Outcome.Failure)?.error?.toString()
                     ?: (summary as? Outcome.Failure)?.error?.toString(),
             )
+        }
+    }
+
+    fun reloadSchedule(startDate: String = "2026-12-01", endDate: String = "2026-12-07") {
+        val current = _state.value
+        val org = current.organizationId ?: return
+        val store = current.selectedStoreId ?: return
+        viewModelScope.launch {
+            when (val result = gateway.listStaffSchedule(org, store, startDate, endDate)) {
+                is Outcome.Success -> _state.value = _state.value.copy(schedule = result.value)
+                is Outcome.Failure -> _state.value = _state.value.copy(message = result.error.toString())
+            }
         }
     }
 
