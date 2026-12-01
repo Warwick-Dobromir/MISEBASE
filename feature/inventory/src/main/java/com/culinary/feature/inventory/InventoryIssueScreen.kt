@@ -688,7 +688,7 @@ internal fun IssueScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(8.dp),
+                    .height(0.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -713,7 +713,7 @@ internal fun IssueScreen(
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .padding(horizontal = CulinarySpacing.sm)
-                        .padding(top = 8.dp, bottom = CulinarySpacing.sm),
+                        .padding(bottom = CulinarySpacing.sm),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     IssueSlip(
@@ -892,12 +892,19 @@ private fun ArchiveIssueScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth(0.88f)
                         .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f))
+                        .border(1.dp, MaterialTheme.colorScheme.outline)
                         .offset { IntOffset(0, animatedOffset.roundToInt()) }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
+                    // 顶边由固定出票口覆盖，不保留纸张自身的顶部边框。
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.surface),
+                    )
                     Text(
                         text = "MISEBASE",
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
@@ -1149,8 +1156,8 @@ private fun ArchiveIssueScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.88f)
-                    .height(2.dp)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
+                    .height(3.dp)
+                    .background(MaterialTheme.colorScheme.onSurface),
             )
         }
     }
@@ -1237,15 +1244,21 @@ private fun IssueSlip(
     Column(
         modifier = Modifier
             .widthIn(max = 460.dp)
-            .fillMaxWidth()
+            .fillMaxWidth(0.88f)
             .heightIn(max = 620.dp)
             .offset { IntOffset(0, offsetY.roundToInt()) }
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f))
+            .border(1.dp, MaterialTheme.colorScheme.outline)
             .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(accent))
+        // 遮住边框顶边：小票顶部由固定出票口承担，不绘制独立纸张上边框。
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.surface),
+        )
         Text(
             text = "MISEBASE  /  INVENTORY",
             style = MaterialTheme.typography.labelSmall,
