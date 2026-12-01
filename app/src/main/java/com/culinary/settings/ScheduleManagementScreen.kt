@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -27,14 +26,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private data class DemoShift(
     val id: String,
@@ -106,7 +102,6 @@ fun ScheduleManagementRoute(
     val visibleShifts = shifts.filter {
         it.dateIndex == selectedDay && (department == "全部" || it.department == department)
     }
-    val selectedShift = shifts.firstOrNull { it.id == selectedShiftId }
     val burgundy = MaterialTheme.colorScheme.secondary
 
     Column(
@@ -284,7 +279,7 @@ fun ScheduleManagementRoute(
                                 "完成",
                                 color = burgundy,
                                 style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.align(Alignment.Bottom).clickable {
+                                modifier = Modifier.align(Alignment.CenterVertically).clickable {
                                     val index = shifts.indexOfFirst { it.id == shift.id }
                                     if (index >= 0) shifts[index] = shifts[index].copy(start = editStart, end = editEnd)
                                     editing = false
