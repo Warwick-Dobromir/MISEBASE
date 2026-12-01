@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -901,11 +902,11 @@ private fun ArchiveIssueScreen(
                                         .drawBehind {
                             val stroke = 1.dp.toPx()
                             val edge = frameColor
-                            val tearY = 60.dp.toPx()
+                            val tearY = 9.dp.toPx()
                             val progress = animatedTearProgress.coerceIn(0f, 1f)
                             drawLine(edge, Offset(0f, 0f), Offset(0f, if (progress >= 1f) tearY else size.height), stroke)
                             drawLine(edge, Offset(size.width, 0f), Offset(size.width, if (progress > 0f) tearY else size.height), stroke)
-                            if (progress < 1f) drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
+                            if (progress < 1f) drawLine(edge, Offset(0f, size.height), Offset(size.width * (1f - progress), size.height), stroke)
                         }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
@@ -1091,26 +1092,26 @@ private fun ArchiveIssueScreen(
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = CulinarySpacing.sm),
                     )
                     if (statusPlan?.isCovered == false) {
-                        Text("请补充库存或减少出库数量后重新计算", style = MaterialTheme.typography.bodySmall, color = CulinaryColorScheme.current.danger, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = CulinarySpacing.sm))
+                        Text("请补充库存或减少数量后重新生成出库单", style = MaterialTheme.typography.bodySmall, color = CulinaryColorScheme.current.danger, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = CulinarySpacing.sm))
                     }
+                    TearHandle(
+                        canTear = state.canTear,
+                        tearProgress = animatedTearProgress,
+                        onDragStart = { dragging = true; tearing = false },
+                        onDrag = { delta -> tearProgress = (tearProgress + delta / thresholdPx).coerceIn(0f, 1f) },
+                        onDragEnd = {
+                            dragging = false
+                            if (tearProgress >= 1f && state.canTear) {
+                                tearing = true
+                                tearProgress = 1f
+                            } else {
+                                tearing = false
+                                tearProgress = 0f
+                            }
+                        },
+                    )
                 }
             }
-            TearHandle(
-                canTear = state.canTear,
-                tearProgress = animatedTearProgress,
-                onDragStart = { dragging = true; tearing = false },
-                onDrag = { delta -> tearProgress = (tearProgress + delta / thresholdPx).coerceIn(0f, 1f) },
-                onDragEnd = {
-                    dragging = false
-                    if (tearProgress >= 1f && state.canTear) {
-                        tearing = true
-                        tearProgress = 1f
-                    } else {
-                        tearing = false
-                        tearProgress = 0f
-                    }
-                },
-            )
             if (state.plan?.isCovered == false) {
                 ShortfallPanel(shortfalls = state.shortfalls)
             }
@@ -1222,11 +1223,11 @@ private fun IssueSlip(
                 .drawBehind {
                 val stroke = 1.dp.toPx()
                 val edge = frameColor
-                val tearY = 60.dp.toPx()
+                val tearY = 9.dp.toPx()
                 val progress = tearProgress.coerceIn(0f, 1f)
                 drawLine(edge, Offset(0f, 0f), Offset(0f, if (progress >= 1f) tearY else size.height), stroke)
                 drawLine(edge, Offset(size.width, 0f), Offset(size.width, if (progress > 0f) tearY else size.height), stroke)
-                if (progress < 1f) drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
+                if (progress < 1f) drawLine(edge, Offset(0f, size.height), Offset(size.width * (1f - progress), size.height), stroke)
             }
             .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1236,7 +1237,7 @@ private fun IssueSlip(
             text = "MISEBASE  /  INVENTORY",
             style = MaterialTheme.typography.labelSmall,
             color = muted,
-            modifier = Modifier.padding(top = CulinarySpacing.md),
+            modifier = Modifier.padding(top = CulinarySpacing.xxs),
         )
         Text(
             text = when (plan.type) {
