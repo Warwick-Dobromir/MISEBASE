@@ -240,7 +240,7 @@ private fun PendingStockScreen(
 ) {
     var editingItem by remember { mutableStateOf<PendingStockEntry?>(null) }
     var selectedItemIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var showBulkDateDialog by remember { mutableStateOf(false) }
+    var showBulkDateSheet by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PageHeader(
@@ -277,7 +277,7 @@ private fun PendingStockScreen(
                     ) {
                         Text("已选 ${selectedItemIds.size} 项", style = MaterialTheme.typography.labelMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CulinaryTextButton(text = "批量填写日期", onClick = { showBulkDateDialog = true })
+                            CulinaryTextButton(text = "批量填写日期", onClick = { showBulkDateSheet = true })
                             CulinaryTextButton(text = "取消选择", onClick = { selectedItemIds = emptySet() })
                         }
                     }
@@ -381,48 +381,26 @@ private fun PendingStockScreen(
         )
     }
 
-    if (showBulkDateDialog) {
-        var productionDate by remember { mutableStateOf("") }
+    if (showBulkDateSheet) {
         val selectedItems = state.items.filter { it.id in selectedItemIds && it.unallocatedQuantity > 1e-9 }
-        AlertDialog(
-            onDismissRequest = { showBulkDateDialog = false },
-            title = { Text("批量填写生产日期") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(CulinarySpacing.xs)) {
-                    Text("将同一生产日期应用于所选商品尚未分配日期的数量；已填写的日期分组不会被覆盖。")
-                    CulinaryDateField(
-                        value = productionDate,
-                        onValueChange = { productionDate = it },
-                        label = "生产日期",
-                        modifier = Modifier.fillMaxWidth(),
+        PendingStockBulkDateSheet(
+            selectedItems = selectedItems,
+            onDismiss = { showBulkDateSheet = false },
+            onApply = { date ->
+                selectedItems.forEach { item ->
+                    onSaveDates(
+                        item.id,
+                        item.allocations + PendingStockDateAllocation(
+                            id = "",
+                            productionDate = date,
+                            quantity = item.unallocatedQuantity,
+                            sortOrder = item.allocations.size,
+                        ),
                     )
-                    Text("将填写 ${selectedItems.size} 项商品", style = MaterialTheme.typography.labelSmall)
                 }
+                selectedItemIds = emptySet()
+                showBulkDateSheet = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val date = parseProductionDateDigits(productionDate)
-                        if (date != null) {
-                            selectedItems.forEach { item ->
-                                onSaveDates(
-                                    item.id,
-                                    item.allocations + PendingStockDateAllocation(
-                                        id = "",
-                                        productionDate = date,
-                                        quantity = item.unallocatedQuantity,
-                                        sortOrder = item.allocations.size,
-                                    ),
-                                )
-                            }
-                            selectedItemIds = emptySet()
-                            showBulkDateDialog = false
-                        }
-                    },
-                    enabled = parseProductionDateDigits(productionDate) != null && selectedItems.isNotEmpty(),
-                ) { Text("应用") }
-            },
-            dismissButton = { TextButton(onClick = { showBulkDateDialog = false }) { Text("取消") } },
         )
     }
 
@@ -476,6 +454,133 @@ private fun PendingStockScreen(
             },
             dismissButton = { TextButton(onClick = onDismissIncomplete) { Text("取消") } },
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PendingStockBulkDateSheet(
+    selectedItems: List<PendingStockEntry>,
+    onDismiss: () -> Unit,
+    onApply: (LocalDate) -> Unit,
+) {
+    var productionDate by remember { mutableStateOf("") }
+    val parsedDate = parseProductionDateDigits(productionDate)
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        dragHandle = {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier.size(width = 34.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = CulinarySpacing.pageHorizontal)
+                .padding(bottom = CulinarySpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(CulinarySpacing.sm),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        "批量填写生产日期",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "统一应用于所选商品尚未分配日期的数量",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = onDismiss) { Text("关闭") }
+            }
+            CulinaryRule()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("所选商品", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "${selectedItems.size} 项",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            selectedItems.forEachIndexed { index, item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.sm),
+                ) {
+                    Text(
+                        (index + 1).toString().padStart(2, '0'),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        item.name,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                    )
+                    Text(
+                        "待分配 ${formatAmount(item.unallocatedQuantity)} 件",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            CulinaryRule()
+            CulinaryDateField(
+                value = productionDate,
+                onValueChange = { productionDate = it },
+                label = "统一生产日期",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "已填写的生产日期不会被覆盖；所选商品仅补充分配尚未填写的数量。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            CulinaryRule()
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clickable(enabled = parsedDate != null && selectedItems.isNotEmpty()) {
+                        parsedDate?.let(onApply)
+                    }
+                    .padding(vertical = CulinarySpacing.md),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "应用生产日期",
+                    color = if (parsedDate != null && selectedItems.isNotEmpty()) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text("  →", color = MaterialTheme.colorScheme.primary)
+            }
+        }
     }
 }
 
