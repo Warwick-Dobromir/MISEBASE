@@ -526,7 +526,6 @@ internal fun IssueScreen(
         return
     }
     var picker by remember { mutableStateOf<IssuePicker?>(null) }
-    var picker by remember { mutableStateOf<IssuePicker?>(null) }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
