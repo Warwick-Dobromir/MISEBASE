@@ -98,7 +98,9 @@ begin
   if tg_op='DELETE' then v_mid:=old.membership_id; v_rid:=old.role_id;
   else v_mid:=new.membership_id; v_rid:=new.role_id; end if;
   select * into v_membership from public.identity_memberships where id=v_mid;
-  if not found then\n    if tg_op='DELETE' then return old; else return new; end if;\n  end if;
+  if not found then
+    if tg_op='DELETE' then return old; else return new; end if;
+  end if;
   select name into v_role_name from public.identity_roles where id=v_rid;
   insert into public.work_notifications(organization_id,store_id,recipient_account_id,category,title,body,created_by)
   values (v_membership.organization_id,v_membership.store_id,v_membership.account_id,'ORGANIZATION','岗位分配发生变更',
