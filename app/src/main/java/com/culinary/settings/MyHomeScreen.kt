@@ -52,6 +52,7 @@ internal fun MyHomeScreen(
     onOpenContacts: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
+    onOpenLeaveShiftApprovals: () -> Unit = {},
     onOpenScheduleManagement: () -> Unit = {},
     identity: MyHomeIdentityUiState,
     isManagement: Boolean = identity.canManageWorkspace,
@@ -211,7 +212,7 @@ internal fun MyHomeScreen(
                 MyCatalogRow("员工管理", "STAFF MANAGEMENT", onOpenEmployees, alignToWorkspaceIcon = true)
                 MyCatalogRow("排班管理", "SCHEDULING", onOpenScheduleManagement, alignToWorkspaceIcon = true)
                 MyCatalogRow("考勤管理", "ATTENDANCE", null, unavailable = true, alignToWorkspaceIcon = true)
-                MyCatalogRow("请假与调班审批", "LEAVE & SHIFT APPROVALS", onOpenTasks, alignToWorkspaceIcon = true)
+                MyCatalogRow("请假与调班审批", "LEAVE & SHIFT APPROVALS", onOpenLeaveShiftApprovals, alignToWorkspaceIcon = true)
                 MyCatalogRow("组织与门店", "ORGANIZATION", onOpenOrganization, alignToWorkspaceIcon = true)
                 MyCatalogRow("岗位与权限", "ROLES & PERMISSIONS", onOpenRoles, alignToWorkspaceIcon = true)
             }
