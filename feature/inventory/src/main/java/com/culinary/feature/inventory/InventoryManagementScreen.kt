@@ -43,7 +43,6 @@ fun InventoryManagementRoute(
     onRules: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        ManagementBackBar(onBack = onBack)
         PageHeader(
             eyebrow = "MISEBASE",
             title = "库存管理",
@@ -147,40 +146,4 @@ private fun ManagementChevron() {
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.size(16.dp),
     )
-}
-
-@Composable
-private fun ManagementBackBar(onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(CulinarySpacing.xxl)
-                    .padding(horizontal = CulinarySpacing.pageHorizontal),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .clickable(role = Role.Button, onClick = onBack)
-                        .defaultMinSize(minHeight = 44.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = CulinaryIcons.Back,
-                    contentDescription = "返回",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(CulinarySpacing.xs))
-                Text(
-                    text = "返回",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-        CulinaryRule()
-    }
 }
