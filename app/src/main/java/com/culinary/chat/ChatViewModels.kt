@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 data class ChatListUiState(
     val loading: Boolean = true,
@@ -59,6 +60,16 @@ class ChatListViewModel @Inject constructor(
                         snapshot.session.storeId?.value.takeIf { workspaceLeaseValid },
                     )
                     chatRepository.retryPendingMessages()
+                    viewModelScope.launch {
+                        while (true) {
+                            delay(20000)
+                            chatRepository.refreshConversations(
+                                snapshot.account.id.value,
+                                snapshot.session.organizationId?.value.takeIf { workspaceLeaseValid },
+                                snapshot.session.storeId?.value.takeIf { workspaceLeaseValid },
+                            )
+                        }
+                    }
                     chatRepository.observeConversations(
                         accountId = snapshot.account.id.value,
                         organizationId = snapshot.session.organizationId?.value.takeIf { workspaceLeaseValid },
@@ -145,6 +156,13 @@ class ChatDetailViewModel @Inject constructor(
                     _uiState.update { it.copy(currentAccountId = snapshot.account.id.value) }
                     chatRepository.refreshConversation(conversationId)
                     chatRepository.markConversationRead(conversationId)
+                    viewModelScope.launch {
+                        while (true) {
+                            delay(7000)
+                            chatRepository.refreshConversation(conversationId)
+                            chatRepository.markConversationRead(conversationId)
+                        }
+                    }
                     chatRepository.observeMessages(
                         conversationId = conversationId,
                         accountId = snapshot.account.id.value,
@@ -218,7 +236,12 @@ class ChatDetailViewModel @Inject constructor(
                 state = MessageDeliveryState.PENDING,
             )
             when (val result = chatRepository.enqueueMessage(message)) {
-                is Outcome.Success -> _uiState.update { it.copy(error = null) }
+                is Outcome.Success -> {
+                    when (val sync = chatRepository.retryPendingMessages()) {
+                        is Outcome.Success -> _uiState.update { it.copy(error = null) }
+                        is Outcome.Failure -> _uiState.update { it.copy(error = sync.error.messageForChat()) }
+                    }
+                }
                 is Outcome.Failure -> _uiState.update {
                     it.copy(error = result.error.messageForChat())
                 }
