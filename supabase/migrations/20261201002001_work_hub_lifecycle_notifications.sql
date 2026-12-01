@@ -98,13 +98,13 @@ begin
   if tg_op='DELETE' then v_mid:=old.membership_id; v_rid:=old.role_id;
   else v_mid:=new.membership_id; v_rid:=new.role_id; end if;
   select * into v_membership from public.identity_memberships where id=v_mid;
-  if not found then return coalesce(new,old); end if;
+  if not found then\n    if tg_op='DELETE' then return old; else return new; end if;\n  end if;
   select name into v_role_name from public.identity_roles where id=v_rid;
   insert into public.work_notifications(organization_id,store_id,recipient_account_id,category,title,body,created_by)
   values (v_membership.organization_id,v_membership.store_id,v_membership.account_id,'ORGANIZATION','岗位分配发生变更',
     '岗位：' || coalesce(v_role_name,'未命名岗位') || case when tg_op='DELETE' then '（已移除）' else '（已分配）' end,
     auth.uid());
-  return coalesce(new,old);
+  if tg_op='DELETE' then return old; else return new; end if;
 end;
 $$;
 drop trigger if exists identity_membership_role_work_notification on public.identity_membership_roles;
