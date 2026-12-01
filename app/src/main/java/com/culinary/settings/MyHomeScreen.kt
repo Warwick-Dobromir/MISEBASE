@@ -46,6 +46,8 @@ internal fun MyHomeScreen(
     onOpenChat: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
+    onOpenEmployees: () -> Unit = onOpenOrganization,
+    onOpenRoles: () -> Unit = onOpenOrganization,
     onOpenWorkspace: () -> Unit = {},
     onOpenContacts: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -206,12 +208,12 @@ internal fun MyHomeScreen(
                 MyDivider()
                 Spacer(Modifier.height(CulinarySpacing.md))
                 MySectionHeading("MANAGEMENT", "管理事务")
-                MyCatalogRow("员工管理", "STAFF MANAGEMENT", onOpenOrganization)
+                MyCatalogRow("员工管理", "STAFF MANAGEMENT", onOpenEmployees)
                 MyCatalogRow("排班管理", "SCHEDULING", onOpenScheduleManagement)
                 MyCatalogRow("考勤管理", "ATTENDANCE", null, unavailable = true)
                 MyCatalogRow("请假与调班审批", "LEAVE & SHIFT APPROVALS", onOpenTasks)
                 MyCatalogRow("组织与门店", "ORGANIZATION", onOpenOrganization)
-                MyCatalogRow("岗位与权限", "ROLES & PERMISSIONS", onOpenOrganization)
+                MyCatalogRow("岗位与权限", "ROLES & PERMISSIONS", onOpenRoles)
             }
 
             Spacer(Modifier.height(CulinarySpacing.md))
