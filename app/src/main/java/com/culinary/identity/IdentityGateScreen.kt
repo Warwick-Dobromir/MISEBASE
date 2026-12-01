@@ -35,8 +35,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun IdentityGate(
-    content: @Composable () -> Unit,
     viewModel: IdentityViewModel = hiltViewModel(),
+    content: @Composable () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when {
