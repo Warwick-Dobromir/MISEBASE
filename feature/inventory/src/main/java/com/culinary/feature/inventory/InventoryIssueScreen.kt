@@ -899,11 +899,29 @@ private fun ArchiveIssueScreen(
                             val stroke = 1.dp.toPx()
                             val edge = frameColor
                             drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
-                            drawLine(edge, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+                            val tearY = 56.dp.toPx()
+                            val progress = animatedTearProgress.coerceIn(0f, 1f)
+                            drawLine(edge, Offset(size.width, 0f), Offset(size.width, if (progress > 0f) tearY else size.height), stroke)
                             drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
                         }
                         .padding(horizontal = CulinarySpacing.md, vertical = CulinarySpacing.md),
                 ) {
+                    TearEdge(
+                        canTear = state.canTear,
+                        tearProgress = animatedTearProgress,
+                        onDragStart = { dragging = true; tearing = false },
+                        onDrag = { delta -> tearProgress = (tearProgress + delta / thresholdPx).coerceIn(0f, 1f) },
+                        onDragEnd = {
+                            dragging = false
+                            if (tearProgress >= 1f && state.canTear) {
+                                tearing = true
+                                tearProgress = 1f
+                            } else {
+                                tearing = false
+                                tearProgress = 0f
+                            }
+                        },
+                    )
                     Text(
                         text = "MISEBASE",
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
@@ -1084,27 +1102,9 @@ private fun ArchiveIssueScreen(
                         },
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = CulinarySpacing.sm),
                     )
-                    if (state.canTear) {
-                        Text("从右向左撕开底部虚线，确认出库", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = CulinarySpacing.xs, bottom = CulinarySpacing.sm))
-                    } else if (statusPlan?.isCovered == false) {
+                    if (statusPlan?.isCovered == false) {
                         Text("请补充库存或减少出库数量后重新计算", style = MaterialTheme.typography.bodySmall, color = CulinaryColorScheme.current.danger, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = CulinarySpacing.sm))
                     }
-                    TearEdge(
-                        canTear = state.canTear,
-                        tearProgress = animatedTearProgress,
-                        onDragStart = { dragging = true; tearing = false },
-                        onDrag = { delta -> tearProgress = (tearProgress + delta / thresholdPx).coerceIn(0f, 1f) },
-                        onDragEnd = {
-                            dragging = false
-                            if (tearProgress >= 1f && state.canTear) {
-                                tearing = true
-                                tearProgress = 1f
-                            } else {
-                                tearing = false
-                                tearProgress = 0f
-                            }
-                        },
-                    )
                 }
             }
             if (state.plan?.isCovered == false) {
@@ -1218,12 +1218,20 @@ private fun IssueSlip(
                 val stroke = 1.dp.toPx()
                 val edge = frameColor
                 drawLine(edge, Offset(0f, 0f), Offset(0f, size.height), stroke)
-                drawLine(edge, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+                val tearY = 56.dp.toPx()
+                drawLine(edge, Offset(size.width, 0f), Offset(size.width, if (tearProgress > 0f) tearY else size.height), stroke)
                 drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), stroke)
             }
             .padding(horizontal = CulinarySpacing.lg, vertical = CulinarySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        TearEdge(
+            canTear = canTear,
+            tearProgress = tearProgress,
+            onDragStart = onDragStart,
+            onDrag = onDrag,
+            onDragEnd = onDragEnd,
+        )
         Text(
             text = "MISEBASE  /  INVENTORY",
             style = MaterialTheme.typography.labelSmall,
@@ -1313,13 +1321,6 @@ private fun IssueSlip(
                 )
             }
         }
-        TearEdge(
-            canTear = canTear,
-            tearProgress = tearProgress,
-            onDragStart = onDragStart,
-            onDrag = onDrag,
-            onDragEnd = onDragEnd,
-        )
     }
 }
 
