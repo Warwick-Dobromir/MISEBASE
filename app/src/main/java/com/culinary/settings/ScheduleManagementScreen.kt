@@ -222,12 +222,39 @@ fun ScheduleManagementRoute(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("人员排班", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("人员排班", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "STAFF ROSTER",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = burgundy,
+                    letterSpacing = 1.sp,
+                )
+            }
             Text(
-                "STAFF ROSTER",
-                style = MaterialTheme.typography.labelSmall,
+                "+ 新增排班",
+                style = MaterialTheme.typography.bodyMedium,
                 color = burgundy,
-                letterSpacing = 1.sp,
+                modifier = Modifier.clickable {
+                    val id = "demo-${shifts.size + 1}"
+                    val team = if (department == "全部" || department == "管理") "前厅" else department
+                    shifts.add(
+                        DemoShift(
+                            id = id,
+                            dateIndex = selectedDay,
+                            employee = "待安排",
+                            position = "待分配岗位",
+                            department = team,
+                            shiftName = "待安排",
+                            start = "09:00",
+                            end = "17:00",
+                        ),
+                    )
+                    selectedShiftId = id
+                    editStart = "09:00"
+                    editEnd = "17:00"
+                    editing = true
+                },
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(bottom = 10.dp)) {
