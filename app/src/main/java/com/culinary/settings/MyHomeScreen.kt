@@ -205,7 +205,7 @@ internal fun MyHomeScreen(
             MyWorkspaceRow(CulinaryIcons.History, "待审批事项", "PENDING APPROVALS", onOpenTasks)
             if (!isManagement) {
                 MyWorkspaceRow(
-                    CulinaryIcons.Calendar,
+                    CulinaryIcons.Info,
                     "请假与调班申请",
                     "LEAVE & SHIFT REQUESTS",
                     onOpenLeaveShiftApprovals,
