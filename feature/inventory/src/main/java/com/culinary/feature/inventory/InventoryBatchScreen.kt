@@ -332,7 +332,10 @@ private fun BatchDetailScreen(
                     )
                     Column(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
                         SectionHeader(title = "库存数量", subtitle = "本批次入库、剩余与累计出库")
-                        Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md)) {
+                        Row(
+                            modifier = Modifier.padding(vertical = CulinarySpacing.xs),
+                            horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
+                        ) {
                             BatchMetric(
                                 label = "原始入库",
                                 amount = batch.originalQuantity,
@@ -415,10 +418,7 @@ private fun BatchDetailScreen(
                     SectionHeader(
                         title = "冻结与解冻历史",
                         subtitle = "每次冻结/解冻都必须留下原因",
-                        modifier =
-                            Modifier
-                                .padding(horizontal = CulinarySpacing.pageHorizontal)
-                                .padding(top = CulinarySpacing.block),
+                        modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal),
                     )
                     if (state.freezeRecords.isEmpty()) {
                         Text(
