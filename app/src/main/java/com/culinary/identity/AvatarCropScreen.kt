@@ -70,18 +70,14 @@ internal fun AvatarCropScreen(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("取消", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
-            Text("调整头像", color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp)
-            Text("确认使用", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.secondary, fontSize = 15.sp)
-        }
+        Text("调整头像", color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp)
         Spacer(Modifier.height(12.dp))
         Text("拖动图片调整位置，双指缩放；最终头像为正方形", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         Spacer(Modifier.weight(1f))
         val image = bitmap
         if (image != null) {
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val side = minOf(maxWidth, maxHeight)
+                val side = maxWidth.coerceAtMost(420.dp)
                 Canvas(
                     Modifier.size(side).clip(RectangleShape)
                         .onSizeChanged { viewport = it }
