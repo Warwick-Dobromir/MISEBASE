@@ -287,7 +287,7 @@ private fun MySectionHeading(
             )
             Text(
                 text = chinese,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
                 color = MaterialTheme.colorScheme.secondary,
                 fontWeight = FontWeight.Medium,
             )
@@ -316,19 +316,22 @@ private fun MyWorkspaceRow(
             modifier = Modifier.size(21.dp),
         )
         Spacer(Modifier.width(CulinarySpacing.sm))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.width(CulinarySpacing.sm))
-        Text(
-            text = english,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Column(
             modifier = Modifier.weight(1f),
-        )
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = english,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Icon(
             imageVector = CulinaryIcons.ChevronRight,
             contentDescription = null,
@@ -349,9 +352,11 @@ private fun MyCatalogRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = CulinarySpacing.sm),
+            .padding(vertical = CulinarySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Spacer(Modifier.size(21.dp))
+        Spacer(Modifier.width(CulinarySpacing.sm))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
