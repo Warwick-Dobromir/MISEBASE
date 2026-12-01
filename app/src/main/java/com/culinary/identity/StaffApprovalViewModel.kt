@@ -51,7 +51,7 @@ class StaffApprovalViewModel @Inject constructor(
                     canReviewLeave = snapshot?.hasPermission("leave.approve", System.currentTimeMillis()) == true,
                     canReviewShift = snapshot?.hasPermission("shift.approve", System.currentTimeMillis()) == true,
                 )
-                if (orgId != null) {
+                if (snapshot != null && orgId != null) {
                     val employees = coordinator.listEmployees(snapshot.session.organizationId!!, snapshot.session.storeId)
                     _state.value = _state.value.copy(
                         employees = when (employees) {
