@@ -22,9 +22,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.core.designsystem.theme.CulinarySpacing
+import com.culinary.core.designsystem.component.CulinaryRule
+import com.culinary.core.designsystem.component.CulinarySearchField
+import com.culinary.core.designsystem.component.CulinaryTextField
 import com.culinary.core.domain.model.ChatConversation
 import com.culinary.core.domain.model.ChatMessage
 import com.culinary.core.domain.model.ConversationKind
@@ -57,120 +57,344 @@ fun ChatRoute(
     var groupTitle by rememberSaveable { mutableStateOf("") }
     var messageQuery by rememberSaveable { mutableStateOf("") }
     var selectedPeople by rememberSaveable { mutableStateOf(setOf<String>()) }
+
     if (showNewConversation) {
-        AlertDialog(
-            onDismissRequest = { showNewConversation = false; selectedPeople = emptySet(); peopleQuery = "" },
-            title = { Text("新建会话") },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = peopleQuery,
-                        onValueChange = { peopleQuery = it; viewModel.searchPeople(it) },
-                        label = { Text("搜索组织或门店成员") },
-                        singleLine = true,
-                    )
-                    if (selectedPeople.size > 1) {
-                        OutlinedTextField(value = groupTitle, onValueChange = { groupTitle = it },
-                            label = { Text("群组名称") }, singleLine = true)
-                    }
-                    LazyColumn(modifier = Modifier.height(260.dp)) {
-                        items(state.people, key = { it.accountId.value }) { person ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    selectedPeople = if (person.accountId.value in selectedPeople) {
-                                        selectedPeople - person.accountId.value
-                                    } else selectedPeople + person.accountId.value
-                                }.padding(vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(if (person.accountId.value in selectedPeople) "✓" else "○")
-                                Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Text(person.displayName)
-                                    Text(person.roles.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
+        NewConversationScreen(
+            state = state,
+            query = peopleQuery,
+            onQueryChange = { peopleQuery = it; viewModel.searchPeople(it) },
+            selectedPeople = selectedPeople,
+            onTogglePerson = { id ->
+                selectedPeople = if (id in selectedPeople) selectedPeople - id else selectedPeople + id
+            },
+            groupTitle = groupTitle,
+            onGroupTitleChange = { groupTitle = it },
+            onBack = {
+                showNewConversation = false
+                selectedPeople = emptySet()
+                peopleQuery = ""
+                groupTitle = ""
+            },
+            onCreate = {
+                val realIds = selectedPeople.filterNot { it.startsWith("demo:") }.toSet()
+                viewModel.createConversation(realIds, groupTitle, realIds.size > 1) { id ->
+                    showNewConversation = false
+                    selectedPeople = emptySet()
+                    peopleQuery = ""
+                    groupTitle = ""
+                    onOpenConversation(id)
                 }
             },
-            confirmButton = {
-                TextButton(enabled = selectedPeople.isNotEmpty() &&
-                    (selectedPeople.size == 1 || groupTitle.isNotBlank()),
-                    onClick = {
-                        val group = selectedPeople.size > 1
-                        viewModel.createConversation(selectedPeople, groupTitle, group) { id ->
-                            showNewConversation = false
-                            selectedPeople = emptySet()
-                            peopleQuery = ""
-                            onOpenConversation(id)
-                        }
-                    }) { Text(if (selectedPeople.size > 1) "创建群组" else "开始私聊") }
-            },
-            dismissButton = { TextButton(onClick = { showNewConversation = false }) { Text("取消") } },
         )
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = CulinarySpacing.pageHorizontal),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "会话",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f).padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md),
+                )
+                Text(
+                    "新建",
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.clickable {
+                        showNewConversation = true
+                        viewModel.searchPeople("")
+                    }.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md),
+                )
+            }
+            CulinarySearchField(
+                value = messageQuery,
+                onValueChange = { messageQuery = it; viewModel.searchMessages(it) },
+                placeholder = "搜索消息",
+            )
+            when {
+                state.loading -> CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                messageQuery.trim().length >= 2 -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    items(state.searchResults, key = { it.messageId.value }) { result ->
+                        Column(modifier = Modifier.fillMaxWidth().clickable { onOpenConversation(result.conversationId.value) }
+                            .padding(vertical = CulinarySpacing.md)) {
+                            Text(result.conversationTitle ?: "会话", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary)
+                            Text(result.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text(formatChatTime(result.createdAt), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+                !state.signedIn -> EmptyChatState("登录后可使用内部通讯")
+                state.conversations.isEmpty() -> EmptyChatState(
+                    "当前工作空间暂无会话",
+                    "私聊与工作群组建立后，会在这里保留本机可查看的消息记录。",
+                )
+                else -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    items(state.conversations, key = { it.id.value }) { conversation ->
+                        ConversationRow(
+                            conversation = conversation,
+                            onClick = { onOpenConversation(conversation.id.value) },
+                        )
+                    }
+                }
+            }
+            state.error?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = CulinarySpacing.sm),
+                )
+            }
+        }
     }
+}
+
+private data class DemoChatEmployee(
+    val id: String,
+    val name: String,
+    val position: String,
+    val department: String,
+    val shift: String,
+)
+
+private val demoChatEmployees = listOf(
+    DemoChatEmployee("demo:chen-xiao", "陈晓", "前厅服务员", "前厅", "早班 · 09:30–17:30"),
+    DemoChatEmployee("demo:zhou-ning", "周宁", "热厨", "后厨", "早班 · 09:00–17:00"),
+    DemoChatEmployee("demo:xu-an", "许安", "前厅领班", "前厅", "晚班 · 14:00–22:00"),
+    DemoChatEmployee("demo:gu-yan", "顾言", "冷厨", "后厨", "晚班 · 14:00–22:00"),
+)
+
+@Composable
+private fun NewConversationScreen(
+    state: ChatListUiState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    selectedPeople: Set<String>,
+    onTogglePerson: (String) -> Unit,
+    groupTitle: String,
+    onGroupTitleChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onCreate: () -> Unit,
+) {
+    val normalizedQuery = query.trim()
+    val demoPeople = demoChatEmployees.filter {
+        normalizedQuery.isBlank() ||
+            it.name.contains(normalizedQuery, ignoreCase = true) ||
+            it.position.contains(normalizedQuery, ignoreCase = true) ||
+            it.department.contains(normalizedQuery, ignoreCase = true)
+    }
+    val realPeople = state.people.filter { person ->
+        normalizedQuery.isBlank() ||
+            person.displayName.contains(normalizedQuery, ignoreCase = true) ||
+            person.roles.any { it.contains(normalizedQuery, ignoreCase = true) }
+    }
+    val hasDemoSelection = selectedPeople.any { it.startsWith("demo:") }
+    val canCreate = selectedPeople.isNotEmpty() && !hasDemoSelection &&
+        (selectedPeople.size == 1 || groupTitle.isNotBlank())
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = CulinarySpacing.pageHorizontal),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "会话",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f).padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md),
-        )
-        Text("新建", color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable { showNewConversation = true }.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "‹",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.clickable(onClick = onBack).padding(end = CulinarySpacing.md),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "新建会话",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "NEW CONVERSATION",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    letterSpacing = 1.2.sp,
+                )
+            }
+            Text(
+                "取消",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable(onClick = onBack).padding(start = CulinarySpacing.sm),
+            )
         }
-        OutlinedTextField(
-            value = messageQuery,
-            onValueChange = { messageQuery = it; viewModel.searchMessages(it) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("搜索消息") },
+        CulinaryRule()
+        Text(
+            "选择成员",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.sm),
         )
-        when {
-            state.loading -> CircularProgressIndicator(modifier = Modifier.size(22.dp))
-            messageQuery.trim().length >= 2 -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                items(state.searchResults, key = { it.messageId.value }) { result ->
-                    Column(modifier = Modifier.fillMaxWidth().clickable { onOpenConversation(result.conversationId.value) }
-                        .padding(vertical = CulinarySpacing.md)) {
-                        Text(result.conversationTitle ?: "会话", style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary)
-                        Text(result.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text(formatChatTime(result.createdAt), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        CulinarySearchField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = "搜索姓名或岗位",
+        )
+
+        if (selectedPeople.isNotEmpty()) {
+            Text(
+                "已选择 ${selectedPeople.size} 人",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.padding(top = CulinarySpacing.md, bottom = CulinarySpacing.xs),
+            )
+            if (selectedPeople.size > 1) {
+                CulinaryTextField(
+                    value = groupTitle,
+                    onValueChange = onGroupTitleChange,
+                    label = "群组名称",
+                    singleLine = true,
+                )
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = CulinarySpacing.md),
+        ) {
+            item {
+                Text(
+                    "组织 / 门店成员",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.xs),
+                )
+            }
+            if (realPeople.isEmpty()) {
+                item {
+                    Text(
+                        "当前没有匹配的正式成员",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = CulinarySpacing.md),
+                    )
+                }
+            } else {
+                items(realPeople, key = { it.accountId.value }) { person ->
+                    ChatPersonRow(
+                        name = person.displayName,
+                        role = person.roles.joinToString(" · ").ifBlank { "组织成员" },
+                        meta = "正式成员",
+                        selected = person.accountId.value in selectedPeople,
+                        demo = false,
+                        onClick = { onTogglePerson(person.accountId.value) },
+                    )
                 }
             }
-            !state.signedIn -> EmptyChatState("登录后可使用内部通讯")
-            state.conversations.isEmpty() -> EmptyChatState(
-                "当前工作空间暂无会话",
-                "私聊与工作群组建立后，会在这里保留本机可查看的消息记录。",
-            )
-            else -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                items(state.conversations, key = { it.id.value }) { conversation ->
-                    ConversationRow(
-                        conversation = conversation,
-                        onClick = { onOpenConversation(conversation.id.value) },
+            item {
+                Text(
+                    "排班样例人员",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.xs),
+                )
+                Text(
+                    "演示数据 · 对应排班管理中的人员与班次，不会写入正式员工档案",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = CulinarySpacing.xs),
+                )
+            }
+            items(demoPeople, key = { it.id }) { person ->
+                ChatPersonRow(
+                    name = person.name,
+                    role = "${person.department} · ${person.position}",
+                    meta = person.shift,
+                    selected = person.id in selectedPeople,
+                    demo = true,
+                    onClick = { onTogglePerson(person.id) },
+                )
+            }
+            if (demoPeople.isEmpty() && realPeople.isEmpty()) {
+                item {
+                    Text(
+                        "没有找到匹配人员",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = CulinarySpacing.lg),
                     )
                 }
             }
         }
-        state.error?.let {
+
+        CulinaryRule()
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (hasDemoSelection) "演示人员仅供界面预览" else if (selectedPeople.size > 1) "创建工作群组" else "开始一对一私聊",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    if (hasDemoSelection) "请选择正式成员，才能创建真实会话" else "已选择 ${selectedPeople.size} 人",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(vertical = CulinarySpacing.sm),
+                if (selectedPeople.size > 1) "创建群组" else "开始私聊",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (canCreate) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clickable(enabled = canCreate, onClick = onCreate)
+                    .padding(start = CulinarySpacing.md, vertical = CulinarySpacing.sm),
             )
         }
+    }
+}
+
+@Composable
+private fun ChatPersonRow(
+    name: String,
+    role: String,
+    meta: String,
+    selected: Boolean,
+    demo: Boolean,
+    onClick: () -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = CulinarySpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium)
+                Text(role, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(meta, style = MaterialTheme.typography.labelSmall,
+                    color = if (demo) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                if (selected) "✓" else "＋",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = CulinarySpacing.md),
+            )
+        }
+        CulinaryRule()
     }
 }
 
