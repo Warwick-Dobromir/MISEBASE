@@ -1109,7 +1109,7 @@ private fun ReceiptFields(
 }
 
 
-/** 入库页专用无边框输入：仅保留底部细线，不使用通用描边输入框。 */
+/** 库存操作共用的无边框输入：仅保留底部细线，不使用通用描边输入框。 */
 @Composable
 internal fun InventoryPlainInput(
     value: String,
