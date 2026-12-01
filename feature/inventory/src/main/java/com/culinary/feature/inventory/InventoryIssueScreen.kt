@@ -603,7 +603,6 @@ internal fun IssueScreen(
                         eyebrow = "ISSUE",
                         title = "出库",
                         supporting = "确认时在事务内按 FIFO 重新分配；冻结批次不参与出库。",
-                        actions = { CulinaryTextButton(text = "返回", onClick = onBack) },
                     )
                     Column(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
                         state.confirmedSlipNo?.let { slipNo ->
@@ -622,18 +621,26 @@ internal fun IssueScreen(
                             )
                             return@Column
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xs)) {
-                            CulinaryFilterPill(
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg),
+                        ) {
+                            Text(
                                 text = "手工出库",
-                                selected = state.mode == IssueMode.MANUAL,
-                                onClick = { onModeChange(IssueMode.MANUAL) },
+                                modifier = Modifier.clickable(onClick = { onModeChange(IssueMode.MANUAL) })
+                                    .padding(vertical = CulinarySpacing.md),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (state.mode == IssueMode.MANUAL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            CulinaryFilterPill(
+                            Text(
                                 text = "菜谱出库",
-                                selected = state.mode == IssueMode.RECIPE,
-                                onClick = { onModeChange(IssueMode.RECIPE) },
+                                modifier = Modifier.clickable(onClick = { onModeChange(IssueMode.RECIPE) })
+                                    .padding(vertical = CulinarySpacing.md),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (state.mode == IssueMode.RECIPE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        CulinaryRule()
                         SectionHeader(
                             title = if (state.mode == IssueMode.MANUAL) "手工出库" else "菜谱出库",
                             subtitle =
@@ -1103,36 +1110,33 @@ private fun ManualIssueFields(
     onOpenPicker: (IssuePicker) -> Unit,
     onQuantityChange: (String) -> Unit,
 ) {
-    CulinaryButton(
-        text = state.selectedArchiveName ?: "选择库存档案",
+    InventoryValueRow(
+        label = "库存档案",
+        value = state.selectedArchiveName ?: "选择库存档案",
         onClick = { onOpenPicker(IssuePicker.ARCHIVE) },
-        variant = CulinaryButtonVariant.Secondary,
-        icon = CulinaryIcons.ChevronDown,
-        modifier = Modifier.fillMaxWidth(),
     )
-    Row(modifier = Modifier.padding(top = CulinarySpacing.field), verticalAlignment = Alignment.CenterVertically) {
-        CulinaryTextField(
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InventoryPlainInput(
             value = state.quantity,
             onValueChange = onQuantityChange,
-            label = "数量 *",
-            singleLine = true,
+            placeholder = "输入出库数量",
+            textStyle = MaterialTheme.typography.headlineMedium,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            fillWidth = false,
             modifier = Modifier.weight(1f),
         )
-        CulinaryButton(
-            text = state.selectedUnitSymbol.ifBlank { "单位" },
+        CulinaryTextButton(
+            text = state.selectedUnitSymbol.ifBlank { "选择单位" },
             onClick = { onOpenPicker(IssuePicker.UNIT) },
-            variant = CulinaryButtonVariant.Secondary,
-            modifier = Modifier.padding(start = CulinarySpacing.sm),
         )
     }
-    CulinaryButton(
-        text = state.selectedBatchLabel ?: "指定批次（可空，默认 FIFO）",
+    CulinaryRule()
+    InventoryValueRow(
+        label = "指定批次",
+        value = state.selectedBatchLabel ?: "不指定，按 FIFO 自动扣减",
         onClick = { onOpenPicker(IssuePicker.BATCH) },
-        variant = CulinaryButtonVariant.Secondary,
-        icon = CulinaryIcons.ChevronDown,
-        modifier = Modifier.fillMaxWidth().padding(top = CulinarySpacing.md),
     )
 }
 
@@ -1142,21 +1146,26 @@ private fun RecipeIssueFields(
     onOpenPicker: (IssuePicker) -> Unit,
     onServingsChange: (String) -> Unit,
 ) {
-    CulinaryButton(
-        text = state.selectedRecipeName ?: "选择菜谱",
+    InventoryValueRow(
+        label = "菜谱名称",
+        value = state.selectedRecipeName ?: "选择菜谱",
         onClick = { onOpenPicker(IssuePicker.RECIPE) },
-        variant = CulinaryButtonVariant.Secondary,
-        icon = CulinaryIcons.ChevronDown,
-        modifier = Modifier.fillMaxWidth(),
     )
-    CulinaryTextField(
-        value = state.servings,
-        onValueChange = onServingsChange,
-        label = "份数 *",
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.padding(top = CulinarySpacing.md),
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InventoryPlainInput(
+            value = state.servings,
+            onValueChange = onServingsChange,
+            placeholder = "输入制作份数",
+            textStyle = MaterialTheme.typography.headlineMedium,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.weight(1f),
+        )
+        Text("份", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    CulinaryRule()
 }
 
 /** 热敏小票：白底、等宽排版、上边框细线；明细只显示前两项，其余固定两行文字。 */
