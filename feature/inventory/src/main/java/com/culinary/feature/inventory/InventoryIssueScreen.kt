@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -544,7 +545,7 @@ internal fun IssueScreen(
     var picker by remember { mutableStateOf<IssuePicker?>(null) }
     val density = LocalDensity.current
     val thresholdPx = with(density) { IssueTearThreshold.toPx() }
-    val maxOffsetPx = with(density) { 520.dp.toPx() }
+    val maxOffsetPx = with(density) { 220.dp.toPx() }
     val minOffsetPx = with(density) { (-96).dp.toPx() }
 
     var offsetY by remember { mutableFloatStateOf(0f) }
@@ -842,7 +843,7 @@ private fun ArchiveIssueScreen(
 ) {
     val density = LocalDensity.current
     val thresholdPx = with(density) { IssueTearThreshold.toPx() }
-    val maxOffsetPx = with(density) { 520.dp.toPx() }
+    val maxOffsetPx = with(density) { 220.dp.toPx() }
     val frameColor = MaterialTheme.colorScheme.outline
     var offsetY by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
@@ -899,6 +900,8 @@ private fun ArchiveIssueScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth(0.80f)
+                        .wrapContentHeight()
+                        .heightIn(max = 720.dp)
                         .background(MaterialTheme.colorScheme.surface)
                         .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.FillBounds)
                         .drawBehind {
@@ -1252,6 +1255,8 @@ private fun IssueSlip(
         modifier = Modifier
             .widthIn(max = 460.dp)
             .fillMaxWidth(0.80f)
+            .wrapContentHeight()
+            .heightIn(max = 720.dp)
             .background(MaterialTheme.colorScheme.surface)
             .paint(painterResource(R.drawable.receipt_paper), contentScale = ContentScale.FillBounds)
             .drawBehind {
