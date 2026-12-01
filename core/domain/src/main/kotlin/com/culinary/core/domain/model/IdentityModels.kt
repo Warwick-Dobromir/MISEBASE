@@ -128,6 +128,12 @@ data class OrganizationRole(
     }
 }
 
+/** A configurable role and its permission grants, returned by role administration RPCs. */
+data class RoleDefinition(
+    val role: OrganizationRole,
+    val permissionCodes: Set<String>,
+)
+
 data class PermissionGrant(
     val roleId: RoleId,
     val permissionCode: String,
