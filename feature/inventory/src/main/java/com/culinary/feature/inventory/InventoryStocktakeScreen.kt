@@ -340,42 +340,37 @@ internal fun StocktakeScreen(
                     eyebrow = "STOCKTAKE",
                     title = "库存盘点",
                     supporting = "先生成报告再确认；确认前不改变库存，冻结批次可盘点且不会因此解冻。",
-                    actions = { CulinaryTextButton(text = "返回", onClick = onBack) },
                 )
                 Column(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
                     state.message?.let { text ->
                         StatusBadge(text = text, tone = StatusTone.Success, modifier = Modifier.padding(bottom = CulinarySpacing.sm))
                     }
                     SectionHeader(title = "盘点范围", subtitle = "范围决定快照包含哪些在库批次。")
-                    Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xs)) {
-                        CulinaryFilterPill(
-                            text = "全部",
-                            selected = state.scope == StocktakeScope.ALL,
-                            onClick = { onScopeChange(StocktakeScope.ALL) },
-                        )
-                        CulinaryFilterPill(
-                            text = "分类",
-                            selected = state.scope == StocktakeScope.CATEGORY,
-                            onClick = { onScopeChange(StocktakeScope.CATEGORY) },
-                        )
-                        CulinaryFilterPill(
-                            text = "库位",
-                            selected = state.scope == StocktakeScope.LOCATION,
-                            onClick = { onScopeChange(StocktakeScope.LOCATION) },
-                        )
-                        CulinaryFilterPill(
-                            text = "档案",
-                            selected = state.scope == StocktakeScope.ARCHIVE,
-                            onClick = { onScopeChange(StocktakeScope.ARCHIVE) },
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg),
+                    ) {
+                        listOf(
+                            StocktakeScope.ALL to "全部",
+                            StocktakeScope.CATEGORY to "分类",
+                            StocktakeScope.LOCATION to "库位",
+                            StocktakeScope.ARCHIVE to "档案",
+                        ).forEach { (scope, label) ->
+                            Text(
+                                text = label,
+                                modifier = Modifier.clickable(onClick = { onScopeChange(scope) })
+                                    .padding(vertical = CulinarySpacing.md),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (state.scope == scope) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
+                    CulinaryRule()
                     if (state.scope != StocktakeScope.ALL) {
-                        CulinaryButton(
-                            text = state.scopeRefLabel ?: scopeRefPlaceholder(state.scope),
+                        InventoryValueRow(
+                            label = scopeRefPlaceholder(state.scope),
+                            value = state.scopeRefLabel ?: "选择对象",
                             onClick = { scopePickerOpen = true },
-                            variant = CulinaryButtonVariant.Secondary,
-                            icon = CulinaryIcons.ChevronDown,
-                            modifier = Modifier.fillMaxWidth().padding(top = CulinarySpacing.sm),
                         )
                     }
                     CulinaryButton(
@@ -517,14 +512,14 @@ private fun StocktakeLineRow(
             modifier = Modifier.padding(top = CulinarySpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CulinaryTextField(
+            InventoryPlainInput(
                 value = countedText,
                 onValueChange = onCountedChange,
-                label = "实盘",
+                placeholder = "输入实盘数量",
                 enabled = enabled,
                 singleLine = true,
+                textStyle = MaterialTheme.typography.headlineMedium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                fillWidth = false,
                 modifier = Modifier.weight(1f),
             )
             Text(
