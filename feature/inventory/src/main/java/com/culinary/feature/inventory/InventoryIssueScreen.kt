@@ -745,7 +745,7 @@ internal fun IssueScreen(
                     modifier = Modifier
                         .fillMaxWidth(0.88f)
                         .height(2.dp)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
+                        .background(MaterialTheme.colorScheme.onSurface),
                 )
             }
         }
