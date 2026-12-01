@@ -368,7 +368,7 @@ private fun NewConversationScreen(
                 color = if (canCreate) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .clickable(enabled = canCreate, onClick = onCreate)
-                    .padding(start = CulinarySpacing.md, vertical = CulinarySpacing.sm),
+                    .padding(start = CulinarySpacing.md, top = CulinarySpacing.sm, bottom = CulinarySpacing.sm),
             )
         }
     }
