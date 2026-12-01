@@ -28,7 +28,8 @@ import com.culinary.core.domain.repository.WorkHubRepository
 import com.culinary.core.domain.usecase.identity.IdentitySessionCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow\nimport kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -65,7 +66,8 @@ class WorkHubViewModel @Inject constructor(
 
     fun loadNotifications() = load { _uiState.value = _uiState.value.copy(notifications = repository.listNotifications()) }
     fun loadTasks() = load {
-        val snapshot = _uiState.value.snapshot
+        val snapshot = _uiState.value.snapshot ?: identityRepository.getActiveSnapshot()
+        if (snapshot != null) _uiState.value = _uiState.value.copy(snapshot = snapshot)
         val org = snapshot?.session?.organizationId
         val store = snapshot?.session?.storeId
         val employees = if (snapshot != null && org != null) {
