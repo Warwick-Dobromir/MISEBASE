@@ -728,7 +728,6 @@ internal fun IssueScreen(
                     }
                 }
             }
-            }
         }
 
         AnimatedVisibility(
@@ -1201,8 +1200,8 @@ private fun IssueSlip(
     }
     Column(
         modifier = Modifier
-            .fillMaxWidth()
             .widthIn(max = 460.dp)
+            .fillMaxWidth()
             .heightIn(max = 620.dp)
             .offset { IntOffset(0, offsetY.roundToInt()) }
             .background(Color(0xFFFFFEFC))
