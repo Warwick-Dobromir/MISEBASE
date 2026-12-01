@@ -6,6 +6,7 @@ import com.culinary.core.data.repository.SupabaseWorkHubRepository
 import com.culinary.core.domain.repository.WorkHubRepository
 import com.culinary.core.domain.repository.IdentityRepository
 import com.culinary.core.domain.repository.IdentityRemoteGateway
+import com.culinary.core.domain.repository.StaffRequestRemoteGateway
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -26,4 +27,8 @@ abstract class IdentityModule {
     @Binds
     @Singleton
     abstract fun bindIdentityRemoteGateway(impl: SupabaseIdentityRemoteGateway): IdentityRemoteGateway
+
+    @Binds
+    @Singleton
+    abstract fun bindStaffRequestRemoteGateway(impl: SupabaseIdentityRemoteGateway): StaffRequestRemoteGateway
 }
