@@ -1128,7 +1128,6 @@ private fun ManualIssueFields(
             onClick = { onOpenPicker(IssuePicker.UNIT) },
         )
     }
-    CulinaryRule()
     InventoryValueRow(
         label = "指定批次",
         value = state.selectedBatchLabel ?: "不指定，按 FIFO 自动扣减",
@@ -1161,7 +1160,6 @@ private fun RecipeIssueFields(
         )
         Text("份", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    CulinaryRule()
 }
 
 /** 热敏小票：白底、等宽排版、上边框细线；明细只显示前两项，其余固定两行文字。 */
