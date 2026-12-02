@@ -135,6 +135,22 @@ class ArchiveCategorySeederTest {
         }
 
     @Test
+    fun `test batch cleanup deletes duplicate sibling names bottom up`() =
+        runBlocking {
+            insertTestBatchCategory("batch-root-a", null, "临时根甲")
+            insertTestBatchCategory("batch-root-b", null, "临时根乙")
+            insertTestBatchCategory("batch-leaf-a", "batch-root-a", "重复叶")
+            insertTestBatchCategory("batch-leaf-b", "batch-root-b", "重复叶")
+
+            val result = seeder.ensureSeeded()
+
+            assertThat(result).isInstanceOf(Outcome.Success::class.java)
+            listOf("batch-root-a", "batch-root-b", "batch-leaf-a", "batch-leaf-b").forEach { id ->
+                assertThat(categoryExists(id)).isFalse()
+            }
+        }
+
+    @Test
     fun `legacy test cleanup preserves formal child when promotion would collide`() =
         runBlocking {
             insertCategory("preset-vegetable-root", null, "蔬菜与菌菇")
@@ -148,6 +164,22 @@ class ArchiveCategorySeederTest {
             assertThat(parentOf("legacy-test-group")).isNull()
             assertThat(activePresetRootCount()).isEqualTo(12)
         }
+
+    private fun insertTestBatchCategory(id: String, parentId: String?, name: String) {
+        database.openHelper.writableDatabase.execSQL(
+            "INSERT INTO archive_category " +
+                "(id, library, parent_id, name, normalized_name, english_name, sort_order, status, " +
+                "test_batch, created_at, updated_at, revision) " +
+                "VALUES (?, 'INVENTORY', ?, ?, ?, NULL, 0, 'ACTIVE', 'UI-CATEGORY-TEST-V1', ?, ?, 1)",
+            arrayOf(id, parentId, name, name.trim().lowercase(), NOW, NOW),
+        )
+    }
+
+    private fun categoryExists(id: String): Boolean =
+        database.openHelper.writableDatabase.query(
+            "SELECT 1 FROM archive_category WHERE id = ?",
+            arrayOf(id),
+        ).use { it.moveToFirst() }
 
     private fun insertLibraryCategory(
         id: String,
