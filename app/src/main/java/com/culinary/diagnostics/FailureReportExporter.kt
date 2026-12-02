@@ -3,12 +3,33 @@ package com.culinary.diagnostics
 import android.content.Context
 import android.os.Build
 import com.culinary.core.data.startup.RecoveryReason
+import java.io.File
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 
 /** 导出最小化诊断报告；不读取或包含任何业务数据库内容。 */
 object FailureReportExporter {
+    fun writeInternal(
+        context: Context,
+        reason: RecoveryReason,
+        detail: String?,
+    ): File? =
+        runCatching {
+            val directory = File(context.filesDir, "failure-reports")
+            check(directory.isDirectory || directory.mkdirs()) {
+                "Unable to create failure report directory"
+            }
+            val report = File(directory, "failure-${System.currentTimeMillis()}.txt")
+            report.writeText(build(context, reason, detail), Charsets.UTF_8)
+            directory.listFiles()
+                ?.filter { it.isFile && it.name.startsWith("failure-") }
+                ?.sortedByDescending { it.lastModified() }
+                ?.drop(MAX_INTERNAL_REPORTS)
+                ?.forEach(File::delete)
+            report
+        }.getOrNull()
+
     fun build(
         context: Context,
         reason: RecoveryReason,
@@ -56,6 +77,7 @@ object FailureReportExporter {
         }
     }
 
+    private const val MAX_INTERNAL_REPORTS = 10
     private const val MAX_DETAIL_CHARS = 12_000
     private const val MAX_LOG_ENTRIES = 30
     private const val MAX_LOG_MESSAGE_CHARS = 2_000
