@@ -871,7 +871,9 @@ private fun SeasonalMenuItemsEditor(
             val parts = line.split("｜").toMutableList().apply { while (size < 6) add("") }
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(parts[1].ifBlank { "未命名项目" }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    StudioInlineField("菜单名称", parts[1], Modifier.weight(1f)) { next ->
+                        onChange(updateStructuredLine(value, index) { it[1] = next })
+                    }
                     Text(if (parts[4] == "COCKTAIL") "调酒" else "菜谱", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     StructuredLineActions(
                         canMoveUp = index > 0,
