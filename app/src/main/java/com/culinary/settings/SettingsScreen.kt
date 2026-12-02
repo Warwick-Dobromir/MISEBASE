@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -33,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +45,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.R
+import com.culinary.BuildConfig
+import com.culinary.update.AppUpdateManager
+import com.culinary.update.AvailableAppUpdate
 import com.culinary.core.common.ErrorCode
 import com.culinary.core.data.recycle.RecycleBinItem
 import com.culinary.core.designsystem.component.BrandPageHeader
@@ -57,6 +62,7 @@ import com.culinary.core.designsystem.component.StatusTone
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.diagnostics.FailureLogEntry
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -97,6 +103,13 @@ fun SettingsRoute(
     val expiryTestState by expiryTestViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showSoftwareSettings by remember { mutableStateOf(false) }
+    var checkingUpdates by remember { mutableStateOf(false) }
+    var updateCheckMessage by remember { mutableStateOf<String?>(null) }
+    var availableUpdate by remember { mutableStateOf<AvailableAppUpdate?>(null) }
+    var downloadedUpdate by remember { mutableStateOf<File?>(null) }
+    var downloadingUpdate by remember { mutableStateOf(false) }
+    var updateError by remember { mutableStateOf<String?>(null) }
+    val updateScope = rememberCoroutineScope()
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) expiryTestViewModel.scanInventory() else expiryTestViewModel.notificationPermissionDenied()
@@ -132,6 +145,28 @@ fun SettingsRoute(
     if (showSoftwareSettings) {
         SettingsScreen(
             state = state,
+            checkingUpdates = checkingUpdates,
+            updateCheckMessage = updateCheckMessage,
+            onCheckUpdates = {
+                if (!checkingUpdates) {
+                    checkingUpdates = true
+                    updateCheckMessage = null
+                    updateScope.launch {
+                        AppUpdateManager.checkLatestNow(context.applicationContext, BuildConfig.BUILD_REVISION)
+                            .onSuccess { update ->
+                                if (update == null) updateCheckMessage = "当前已是最新构建。"
+                                else {
+                                    availableUpdate = update
+                                    updateCheckMessage = "发现新构建：" + update.revision.take(7)
+                                }
+                            }
+                            .onFailure { error ->
+                                updateCheckMessage = "检查失败：" + (error.message ?: "请检查网络后重试。")
+                            }
+                        checkingUpdates = false
+                    }
+                }
+            },
             onOpenUnits = onOpenUnits,
             onOpenBatchHistory = onOpenBatchHistory,
             onOpenInventoryLedger = onOpenInventoryLedger,
@@ -194,12 +229,99 @@ fun SettingsRoute(
             modifier = modifier,
         )
     }
+
+    if (availableUpdate != null) {
+        val update = availableUpdate!!
+        AlertDialog(
+            onDismissRequest = {
+                availableUpdate = null
+                downloadedUpdate = null
+                updateError = null
+            },
+            title = { Text("发现内容更新") },
+            text = {
+                Column {
+                    Text("当前应用版本：" + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
+                    Text("更新构建：" + update.revision.take(7), modifier = Modifier.padding(top = 6.dp))
+                    if (update.releaseNotes.isNotBlank()) {
+                        Text(update.releaseNotes, modifier = Modifier.padding(top = 10.dp))
+                    }
+                    if (downloadingUpdate) {
+                        CircularProgressIndicator(modifier = Modifier.padding(top = 12.dp).size(22.dp))
+                        Text("正在下载并校验安装包", modifier = Modifier.padding(top = 6.dp))
+                    }
+                    updateError?.let { Text(it, modifier = Modifier.padding(top = 8.dp)) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !downloadingUpdate,
+                    onClick = {
+                        val apk = downloadedUpdate
+                        if (apk != null) {
+                            if (!context.packageManager.canRequestPackageInstalls()) {
+                                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)))
+                                updateError = "请允许 MISEBASE 安装应用，返回后再次点击“安装更新”。"
+                            } else {
+                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(AppUpdateManager.installUri(context, apk), "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(installIntent)
+                            }
+                        } else {
+                            downloadingUpdate = true
+                            updateError = null
+                            updateScope.launch {
+                                runCatching { AppUpdateManager.download(context.applicationContext, update) }
+                                    .onSuccess { file ->
+                                        downloadedUpdate = file
+                                        if (!context.packageManager.canRequestPackageInstalls()) {
+                                            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)))
+                                            updateError = "安装包已下载。请授权后返回，再点击“安装更新”。"
+                                        } else {
+                                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(AppUpdateManager.installUri(context, file), "application/vnd.android.package-archive")
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(installIntent)
+                                        }
+                                    }
+                                    .onFailure { error ->
+                                        updateError = error.message ?: "更新下载失败，请稍后重试。"
+                                    }
+                                downloadingUpdate = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        when {
+                            downloadingUpdate -> "正在下载"
+                            downloadedUpdate != null -> "安装更新"
+                            else -> "下载并安装"
+                        },
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    availableUpdate = null
+                    downloadedUpdate = null
+                    updateError = null
+                }) { Text("稍后") }
+            },
+        )
+    }
 }
 
 @Suppress("LongMethod") // 设置页由多个独立分节组成，统一编排入口状态
 @Composable
 internal fun SettingsScreen(
     state: SettingsUiState,
+    checkingUpdates: Boolean = false,
+    updateCheckMessage: String? = null,
+    onCheckUpdates: () -> Unit = {},
     onOpenUnits: () -> Unit,
     onOpenBatchHistory: () -> Unit,
     onOpenInventoryLedger: () -> Unit,
@@ -281,6 +403,11 @@ internal fun SettingsScreen(
             FailureLogSection(entries = state.failureLogs, onCopy = onCopyFailureLogs)
             RecycleBinSection(state = state, onRestore = onRestoreRecycleItem, onDelete = { permanentDeleteTarget = it }, onDismissMessage = onDismissRecycleMessage)
             AboutSection(state = state, onShowLicenses = onShowLicenses)
+            AppUpdateSection(
+                checking = checkingUpdates,
+                message = updateCheckMessage,
+                onCheck = onCheckUpdates,
+            )
             Spacer(modifier = Modifier.height(CulinarySpacing.block))
             CulinaryRule()
             Spacer(modifier = Modifier.height(CulinarySpacing.md))
@@ -361,6 +488,40 @@ internal fun SettingsScreen(
             onDismiss = { showSeedClearConfirm = false },
         )
     }
+}
+
+
+@Composable
+private fun AppUpdateSection(
+    checking: Boolean,
+    message: String?,
+    onCheck: () -> Unit,
+) {
+    SectionHeader(title = "应用更新")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = !checking, onClick = onCheck)
+            .padding(vertical = CulinarySpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (checking) "正在检查更新…" else "检查更新",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (checking) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+    }
+    message?.let {
+        Text(
+            text = it,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = CulinarySpacing.xs),
+        )
+    }
+    CulinaryRule()
 }
 
 @Composable
