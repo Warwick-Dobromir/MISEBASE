@@ -34,6 +34,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.database.dao.ArchiveCategoryDao
 import com.culinary.core.database.dao.KitchenStudioRecordDao
+import com.culinary.core.data.kitchen.KitchenArchiveEntry
+import com.culinary.core.data.kitchen.KitchenArchiveKind
+import com.culinary.core.data.kitchen.KitchenArchiveReader
 import com.culinary.core.database.entity.KitchenStudioRecordEntity
 import com.culinary.core.domain.model.ArchiveLibrary
 import com.culinary.core.domain.model.KitchenRecordKind
@@ -41,6 +44,7 @@ import com.culinary.core.domain.repository.ArchiveCategoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -81,6 +85,7 @@ private data class KitchenStudioDraft(
 private data class KitchenStudioUiState(
     val record: KitchenStudioRecordEntity? = null,
     val categories: List<com.culinary.core.database.entity.ArchiveCategoryEntity> = emptyList(),
+    val availableLinks: List<KitchenArchiveEntry> = emptyList(),
     val draft: KitchenStudioDraft = KitchenStudioDraft(),
     val loading: Boolean = true,
     val saving: Boolean = false,
@@ -96,6 +101,7 @@ class KitchenStudioRecordViewModel
         private val recordDao: KitchenStudioRecordDao,
         private val categoryDao: ArchiveCategoryDao,
         private val categoryRepository: ArchiveCategoryRepository,
+        private val archiveReader: KitchenArchiveReader,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(KitchenStudioUiState())
         val state: StateFlow<KitchenStudioUiState> = mutableState
@@ -110,12 +116,16 @@ class KitchenStudioRecordViewModel
             currentId = id
             viewModelScope.launch {
                 val categories = categoryDao.listActive(kind.library.name)
+                val availableLinks = archiveReader.observeEntries().first().filter {
+                    it.kind == KitchenArchiveKind.RECIPE || it.kind == KitchenArchiveKind.COCKTAIL
+                }
                 if (id != null && !editable) {
                     recordDao.observeRecord(kind.value, id).collect { record ->
                         mutableState.value =
                             mutableState.value.copy(
                                 record = record,
                                 categories = categories,
+                                availableLinks = availableLinks,
                                 draft = record?.toDraft(kind) ?: KitchenStudioDraft(),
                                 loading = false,
                                 error = if (record == null) "未找到这条记录" else null,
@@ -127,6 +137,7 @@ class KitchenStudioRecordViewModel
                         KitchenStudioUiState(
                             record = record,
                             categories = categories,
+                            availableLinks = availableLinks,
                             draft = record?.toDraft(kind) ?: KitchenStudioDraft(),
                             loading = false,
                             error = if (id != null && record == null) "未找到这条记录" else null,
