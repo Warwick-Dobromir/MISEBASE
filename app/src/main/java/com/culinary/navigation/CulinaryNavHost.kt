@@ -1361,6 +1361,7 @@ private fun NavGraphBuilder.kitchenStudioGraph(navController: NavHostController)
             editable = true,
             onBack = { navController.popBackStack() },
             onEdit = {},
+            onDuplicate = {},
         )
     }
 }
