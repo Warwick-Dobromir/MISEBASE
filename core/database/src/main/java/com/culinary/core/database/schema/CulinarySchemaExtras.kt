@@ -86,7 +86,7 @@ internal object CulinarySchemaExtras {
                     "NEW.min_range_unit_id IS NOT OLD.min_range_unit_id",
                 ),
         )
-        installAppendOnly(db, "inventory_ledger")
+        installInventoryLedgerAppendOnly(db)
         installAppendOnly(db, "production_plan_snapshot")
         installAppendOnly(db, "change_log")
         installCalculationRecordImmutability(db)
@@ -155,6 +155,22 @@ internal object CulinarySchemaExtras {
     }
 
     /** 库存流水只追加：UPDATE/DELETE 一律拒绝（A06 §6.3 / §10.1）。 */
+    /** 流水对正常档案仍然只追加；仅当档案已删除或关联档案缺失时允许调试数据回收。 */
+    private fun installInventoryLedgerAppendOnly(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TRIGGER IF EXISTS `trg_inventory_ledger_no_delete`")
+        db.execSQL(
+            "CREATE TRIGGER IF NOT EXISTS trg_inventory_ledger_no_update " +
+                "BEFORE UPDATE ON inventory_ledger " +
+                "BEGIN SELECT RAISE(ABORT, 'inventory_ledger is append-only'); END",
+        )
+        db.execSQL(
+            "CREATE TRIGGER IF NOT EXISTS trg_inventory_ledger_no_delete " +
+                "BEFORE DELETE ON inventory_ledger " +
+                "WHEN EXISTS (SELECT 1 FROM inventory_archive " +
+                "WHERE id = OLD.archive_id AND status = 'ACTIVE' AND deleted_at IS NULL) " +
+                "BEGIN SELECT RAISE(ABORT, 'active inventory ledger is append-only'); END",
+        )
+    }
     private fun installAppendOnly(
         db: SupportSQLiteDatabase,
         table: String,
