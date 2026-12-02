@@ -100,6 +100,9 @@ class ArchiveLibraryViewModel
                         KitchenArchiveKind.SAUCE -> ArchiveLibrary.SAUCE
                         KitchenArchiveKind.INGREDIENT -> ArchiveLibrary.INGREDIENT
                         KitchenArchiveKind.RECIPE -> ArchiveLibrary.RECIPE
+                        KitchenArchiveKind.COCKTAIL -> ArchiveLibrary.COCKTAIL
+                        KitchenArchiveKind.SEASONAL_MENU -> ArchiveLibrary.SEASONAL_MENU
+                        KitchenArchiveKind.HISTORICAL_MENU -> ArchiveLibrary.HISTORICAL_MENU
                         else -> return@launch
                     }
                 when (
