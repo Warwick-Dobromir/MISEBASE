@@ -264,7 +264,20 @@ class InventoryArchiveRepositoryImpl
             read { archiveProductDao.findByProduct(productId)?.archiveId }
 
         override suspend fun archiveForIngredient(ingredientId: IngredientId): Outcome<String?> =
-            read { archiveProductDao.findArchiveIdByIngredient(ingredientId.value) }
+            guard {
+                val archiveIds = archiveProductDao.listArchiveIdsByIngredient(ingredientId.value)
+                when (archiveIds.size) {
+                    0 -> Outcome.success(null)
+                    1 -> Outcome.success(archiveIds.single())
+                    else ->
+                        Outcome.failure(
+                            CulinaryError.Validation(
+                                field = "archive",
+                                rule = "该食材关联了多个库存档案，必须先明确指定出库档案，不能自动选择",
+                            ),
+                        )
+                }
+            }
 
         // ---- 批次 ----
 
