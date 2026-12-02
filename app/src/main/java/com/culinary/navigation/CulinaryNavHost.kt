@@ -1327,6 +1327,7 @@ private fun NavGraphBuilder.kitchenStudioGraph(navController: NavHostController)
             editable = true,
             onBack = { navController.popBackStack() },
             onEdit = {},
+            onDuplicate = {},
         )
     }
     composable(
@@ -1344,6 +1345,7 @@ private fun NavGraphBuilder.kitchenStudioGraph(navController: NavHostController)
             editable = false,
             onBack = { navController.popBackStack() },
             onEdit = { navController.navigate(kitchenStudioEditRoute(kind, id)) },
+            onDuplicate = { newId -> navController.navigate(kitchenStudioEditRoute("SEASONAL_MENU", newId)) },
         )
     }
     composable(
