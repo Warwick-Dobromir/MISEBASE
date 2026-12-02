@@ -349,7 +349,24 @@ class ArchiveEditViewModel
 
         fun onBrandChange(value: String) = update("brand") { it.copy(brand = value) }
 
-        fun onPackageLabelChange(value: String) = update("packageLabel") { it.copy(packageLabel = value) }
+        fun onPackageLabelChange(value: String) {
+            _uiState.update { state ->
+                // 商品规格是采购规格的默认来源；只有采购规格仍为空或仍与旧商品规格一致时才联动。
+                // 一旦用户单独修改采购规格，就保留其自定义值，不再被商品规格覆盖。
+                val shouldSyncPurchaseSpecification =
+                    state.purchaseSpecification.isBlank() ||
+                        state.purchaseSpecification == state.packageLabel
+                val updated = state.copy(
+                    packageLabel = value,
+                    purchaseSpecification = if (shouldSyncPurchaseSpecification) {
+                        value
+                    } else {
+                        state.purchaseSpecification
+                    },
+                )
+                if (shouldSyncPurchaseSpecification) refreshAutomaticConversion(updated) else updated
+            }
+        }
 
 
         fun onShelfLifeChange(value: String) = update("shelfLife") { it.copy(shelfLifeDays = value) }
