@@ -114,72 +114,148 @@ class ArchiveCategorySeeder
          */
         private fun seedThreeLevelLibraryCategories(db: SupportSQLiteDatabase) {
             data class Path(val root: String, val middle: String, val leaf: String)
+
             fun pathFor(library: String, raw: String): Path? = when (library) {
                 "SAUCE" -> when (raw) {
                     "乳化酱汁", "蛋黄乳化酱", "基础母酱", "棕色基础酱汁" ->
-                        Path("基础酱汁", "经典母酱", raw)
+                        Path("酱汁", "基础母酱", raw)
                     "冷制酱汁", "冷制调味汁", "冷制乳化酱汁", "冷制调味油" ->
-                        Path("冷制酱汁", "冷制调味", raw)
+                        Path("酱汁", "冷制酱汁", raw)
                     "复合酱汁", "复合热酱汁", "番茄复合酱汁", "热制黄油酱汁" ->
-                        Path("复合酱汁", "复合调味", raw)
+                        Path("酱汁", "复合酱汁", raw)
                     else -> null
                 }
                 "INGREDIENT" -> {
+                    if (raw == "食材") return null
                     val middle = when {
-                        raw.contains("乳") || raw.contains("蛋") || raw.contains("奶") || raw.contains("芝士") || raw.contains("黄油") -> "乳制品与蛋类"
-                        raw.contains("肉") || raw.contains("禽") || raw.contains("水产") || raw.contains("海鲜") -> "肉类与水产"
-                        raw.contains("蔬") || raw.contains("水果") || raw.contains("香草") || raw.contains("菌") -> "蔬果与香草"
-                        raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") || raw.contains("茶") -> "饮品与酒水原料"
+                        raw.contains("乳") || raw.contains("蛋") || raw.contains("奶") ||
+                            raw.contains("芝士") || raw.contains("黄油") -> "乳制品与蛋类"
+                        raw.contains("肉") || raw.contains("禽") || raw.contains("水产") ||
+                            raw.contains("海鲜") -> "肉类与水产"
+                        raw.contains("蔬") || raw.contains("水果") || raw.contains("香草") ||
+                            raw.contains("菌") -> "蔬果与香草"
+                        raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") ||
+                            raw.contains("茶") -> "饮品与酒水原料"
                         else -> "粮食、干货与调味"
                     }
-                    Path("食材原料", middle, raw)
+                    Path("食材", middle, raw)
                 }
                 "RECIPE" -> when (raw) {
-                    "STOCK", "汤底 / 高汤" -> Path("基础制备", "汤底与高汤", "汤底 / 高汤")
-                    "PREP", "预制件" -> Path("基础制备", "预制准备", "预制件")
-                    "COMPONENT", "组件" -> Path("菜品组成", "中间组件", "组件")
-                    "DISH", "菜品" -> Path("完整菜品", "正式出品", "菜品")
-                    "OTHER", "其他" -> Path("其他菜谱", "待整理", "其他")
-                    else -> Path("其他菜谱", "待整理", raw)
+                    "菜谱" -> null
+                    "STOCK", "汤底 / 高汤" -> Path("菜谱", "基础制备", "汤底 / 高汤")
+                    "PREP", "预制件" -> Path("菜谱", "基础制备", "预制件")
+                    "COMPONENT", "组件" -> Path("菜谱", "菜品组成", "组件")
+                    "DISH", "菜品" -> Path("菜谱", "完整菜品", "菜品")
+                    "OTHER", "其他" -> Path("菜谱", "其他菜谱", "其他")
+                    else -> Path("菜谱", "其他菜谱", raw)
                 }
-                "COCKTAIL" -> when {
-                    raw.contains("无酒精") -> Path("无酒精饮品", "无酒精特调", raw)
-                    raw.contains("预制") -> Path("含酒精饮品", "预调与批量", raw)
-                    else -> Path("含酒精饮品", "经典与原创", raw)
+                "COCKTAIL" -> when (raw) {
+                    "含酒精饮品", "无酒精饮品" -> null
+                    else -> if (raw.contains("无酒精")) {
+                        Path("无酒精饮品", "无酒精特调", raw)
+                    } else {
+                        Path("含酒精饮品", "经典与原创", raw)
+                    }
                 }
-                "SEASONAL_MENU" -> Path("当季菜单", "菜单版本", raw)
-                "HISTORICAL_MENU" -> Path("历史菜单", "归档年份", raw)
+                "SEASONAL_MENU" -> {
+                    if (raw == "当季菜单") null
+                    else if (raw.matches(Regex("\\d{4}"))) Path("当季菜单", raw, "菜单")
+                    else Path("当季菜单", "未指定年份", raw)
+                }
+                "HISTORICAL_MENU" -> {
+                    if (raw == "历史菜单") null
+                    else if (raw.matches(Regex("\\d{4}"))) Path("历史菜单", raw, "菜单")
+                    else Path("历史菜单", "未指定年份", raw)
+                }
                 else -> null
             }
+
+            fun ensureNode(
+                library: String,
+                parentId: String?,
+                name: String,
+                sortOrder: Int,
+                pathKey: String,
+            ): String {
+                val normalized = normalize(name)
+                val existingId = db.query(
+                    "SELECT id FROM archive_category WHERE library = ? AND parent_id IS ? " +
+                        "AND normalized_name = ? AND status = 'ACTIVE' ORDER BY id LIMIT 1",
+                    arrayOf(library, parentId, normalized),
+                ).useRows { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                if (existingId != null) return existingId
+                val id = categoryPathId(library, pathKey)
+                insertCategory(
+                    db = db,
+                    id = id,
+                    library = library,
+                    parentId = parentId,
+                    name = name,
+                    normalizedName = normalized,
+                    englishName = null,
+                    sortOrder = sortOrder,
+                )
+                return db.query(
+                    "SELECT id FROM archive_category WHERE library = ? AND parent_id IS ? " +
+                        "AND normalized_name = ? AND status = 'ACTIVE' ORDER BY id LIMIT 1",
+                    arrayOf(library, parentId, normalized),
+                ).useRows { cursor ->
+                    check(cursor.moveToFirst()) { "category node insert failed: $library/$pathKey" }
+                    cursor.getString(0)
+                }
+            }
+
+            fun ensurePath(library: String, path: Path, sortOrder: Int): String {
+                val rootId = ensureNode(library, null, path.root, sortOrder, path.root)
+                val middleId = ensureNode(
+                    library,
+                    rootId,
+                    path.middle,
+                    sortOrder,
+                    "${path.root}/${path.middle}",
+                )
+                return ensureNode(
+                    library,
+                    middleId,
+                    path.leaf,
+                    sortOrder,
+                    "${path.root}/${path.middle}/${path.leaf}",
+                )
+            }
+
             val libraries = listOf("SAUCE", "INGREDIENT", "RECIPE", "COCKTAIL", "SEASONAL_MENU", "HISTORICAL_MENU")
             val existing = db.query(
                 "SELECT id, library, name FROM archive_category WHERE status = 'ACTIVE' AND parent_id IS NULL",
             ).useRows { cursor ->
                 buildList {
-                    while (cursor.moveToNext()) add(Triple(cursor.getString(0), cursor.getString(1), cursor.getString(2)))
+                    while (cursor.moveToNext()) {
+                        add(Triple(cursor.getString(0), cursor.getString(1), cursor.getString(2)))
+                    }
                 }
             }
             val now = clock.now().toEpochMilli()
+
             libraries.forEach { library ->
                 val paths = when (library) {
                     "SAUCE" -> listOf(
-                        Path("基础酱汁", "经典母酱", "乳化酱汁"),
-                        Path("冷制酱汁", "冷制调味", "冷制酱汁"),
-                        Path("复合酱汁", "复合调味", "复合酱汁"),
+                        Path("酱汁", "基础母酱", "乳化酱汁"),
+                        Path("酱汁", "基础母酱", "蛋黄乳化酱"),
+                        Path("酱汁", "冷制酱汁", "冷制调味汁"),
+                        Path("酱汁", "复合酱汁", "复合热酱汁"),
                     )
                     "INGREDIENT" -> listOf(
-                        Path("食材原料", "蔬果与香草", "蔬菜"),
-                        Path("食材原料", "肉类与水产", "肉类"),
-                        Path("食材原料", "乳制品与蛋类", "乳制品"),
-                        Path("食材原料", "粮食、干货与调味", "干货与调味"),
-                        Path("食材原料", "饮品与酒水原料", "饮品原料"),
+                        Path("食材", "蔬果与香草", "蔬菜"),
+                        Path("食材", "肉类与水产", "肉类"),
+                        Path("食材", "乳制品与蛋类", "乳制品"),
+                        Path("食材", "粮食、干货与调味", "干货与调味"),
+                        Path("食材", "饮品与酒水原料", "饮品原料"),
                     )
                     "RECIPE" -> listOf(
-                        Path("基础制备", "汤底与高汤", "汤底 / 高汤"),
-                        Path("基础制备", "预制准备", "预制件"),
-                        Path("菜品组成", "中间组件", "组件"),
-                        Path("完整菜品", "正式出品", "菜品"),
-                        Path("其他菜谱", "待整理", "其他"),
+                        Path("菜谱", "基础制备", "汤底 / 高汤"),
+                        Path("菜谱", "基础制备", "预制件"),
+                        Path("菜谱", "菜品组成", "组件"),
+                        Path("菜谱", "完整菜品", "菜品"),
+                        Path("菜谱", "其他菜谱", "其他"),
                     )
                     "COCKTAIL" -> listOf(
                         Path("含酒精饮品", "经典与原创", "经典搅拌酒"),
@@ -201,33 +277,20 @@ class ArchiveCategorySeeder
                         Path("历史菜单", "2027", "秋季"),
                     )
                 }
-                val rootIds = mutableMapOf<String, String>()
-                val middleIds = mutableMapOf<String, String>()
-                paths.forEachIndexed { index, path ->
-                    val rootId = categoryPathId(library, path.root)
-                    val middleId = categoryPathId(library, "${path.root}/${path.middle}")
-                    val leafId = categoryPathId(library, "${path.root}/${path.middle}/${path.leaf}")
-                    insertCategory(db, rootId, library, null, path.root, normalize(path.root), null, index)
-                    insertCategory(db, middleId, library, rootId, path.middle, normalize(path.middle), null, index)
-                    insertCategory(db, leafId, library, middleId, path.leaf, normalize(path.leaf), null, index)
-                    rootIds[path.root] = rootId
-                    middleIds["${path.root}/${path.middle}"] = middleId
-                }
+
+                paths.forEachIndexed { index, path -> ensurePath(library, path, index) }
+
                 existing.filter { it.second == library }.forEach { (oldId, _, oldName) ->
                     val target = pathFor(library, oldName) ?: return@forEach
-                    val rootId = categoryPathId(library, target.root)
-                    val middleId = categoryPathId(library, "${target.root}/${target.middle}")
-                    val leafId = categoryPathId(library, "${target.root}/${target.middle}/${target.leaf}")
-                    insertCategory(db, rootId, library, null, target.root, normalize(target.root), null, 0)
-                    insertCategory(db, middleId, library, rootId, target.middle, normalize(target.middle), null, 0)
-                    insertCategory(db, leafId, library, middleId, target.leaf, normalize(target.leaf), null, 0)
+                    val targetLeafId = ensurePath(library, target, 0)
                     db.execSQL(
                         "UPDATE archive_category_assignment SET category_id = ?, updated_at = ? WHERE category_id = ?",
-                        arrayOf(leafId, now, oldId),
+                        arrayOf(targetLeafId, now, oldId),
                     )
-                    if (oldId != leafId) {
+                    if (oldId != targetLeafId) {
                         db.execSQL(
-                            "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
+                            "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, " +
+                                "revision = revision + 1 WHERE id = ?",
                             arrayOf(now, oldId),
                         )
                     }
