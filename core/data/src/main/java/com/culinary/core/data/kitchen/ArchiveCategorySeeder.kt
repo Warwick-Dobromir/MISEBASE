@@ -118,13 +118,28 @@ class ArchiveCategorySeeder
 
             val roots = inventoryPreset()
             val rootIds = linkedMapOf<String, String>()
+            val presetNodeIds = linkedMapOf<String, String>()
             roots.forEachIndexed { index, root ->
                 // 同名同级分类可能已由旧版初始化或用户创建；复用其真实 ID，避免
                 // INSERT OR IGNORE 静默忽略后，子节点却引用不存在的确定性 ID。
-                val rootId = insertInventoryPresetNode(db, root, null, index, root.name) ?: return@forEachIndexed
+                val rootId = insertInventoryPresetNode(
+                    db = db,
+                    node = root,
+                    parentId = null,
+                    sortOrder = index,
+                    path = root.name,
+                    persistedIds = presetNodeIds,
+                ) ?: return@forEachIndexed
                 rootIds[root.name] = rootId
                 val otherGroup = node("其他类别", node("其他"))
-                insertInventoryPresetNode(db, otherGroup, rootId, root.children.size, root.name + "/其他类别")
+                insertInventoryPresetNode(
+                    db = db,
+                    node = otherGroup,
+                    parentId = rootId,
+                    sortOrder = root.children.size,
+                    path = root.name + "/其他类别",
+                    persistedIds = presetNodeIds,
+                )
             }
 
             // 只处理可识别的旧一级分类：档案归入对应“其他”叶节点，旧子分类整体保留并迁入新根。
@@ -144,7 +159,9 @@ class ArchiveCategorySeeder
                 if (parentId != null) return@forEach
                 val rootName = aliases[normalized] ?: return@forEach
                 val targetRootId = rootIds[rootName] ?: return@forEach
-                val targetLeafId = inventoryPresetId(rootName + "/其他类别/其他")
+                // 必须使用数据库中实际存在的叶节点 ID；它可能是复用的旧 ID，
+                // 不能假定与本版预设生成的确定性 ID 相同。
+                val targetLeafId = presetNodeIds[rootName + "/其他类别/其他"] ?: return@forEach
                 val now = clock.now().toEpochMilli()
                 db.execSQL(
                     "UPDATE inventory_archive SET category_id = ?, updated_at = ?, revision = revision + 1 " +
@@ -291,6 +308,7 @@ class ArchiveCategorySeeder
             parentId: String?,
             sortOrder: Int,
             path: String,
+            persistedIds: MutableMap<String, String>,
         ): String? {
             val normalizedName = normalize(node.name)
             val existing = db.query(
@@ -327,8 +345,16 @@ class ArchiveCategorySeeder
                 check(inserted) { "inventory preset category was not persisted: $path" }
             }
 
+            persistedIds[path] = id
             node.children.forEachIndexed { index, child ->
-                insertInventoryPresetNode(db, child, id, index, path + "/" + child.name)
+                insertInventoryPresetNode(
+                    db = db,
+                    node = child,
+                    parentId = id,
+                    sortOrder = index,
+                    path = path + "/" + child.name,
+                    persistedIds = persistedIds,
+                )
             }
             return id
         }
