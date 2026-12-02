@@ -55,7 +55,6 @@ object InventoryRoutes {
     const val ARG_KIND = "kind"
     const val ARG_SAUCE_ID = "sauceId"
     const val ARG_RECIPE_VERSION_ID = "recipeVersionId"
-    const val ARG_BATCH_ID = "batchId"
     const val ARG_NOTE = "note"
     const val ARG_SCOPE = "scope"
     const val ARG_SCOPE_REF = "scopeRef"
