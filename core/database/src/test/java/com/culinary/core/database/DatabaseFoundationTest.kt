@@ -95,6 +95,7 @@ class DatabaseFoundationTest {
         )
 
         seedUnits(sqlite)
+        seedUnits(sqlite)
 
         val usableBoxes = sqlite.query(
             "SELECT COUNT(*) FROM unit WHERE name = '盒' AND symbol = '盒' " +
