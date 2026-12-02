@@ -43,7 +43,36 @@ class KitchenStudioSeedSeeder
         private val clock: Clock,
     ) {
         suspend fun ensureSeeded(): Outcome<Unit> {
-            if (metadataDao.find(SEED_KEY)?.value == SEED_VERSION) return Outcome.success(Unit)
+            if (metadataDao.find(SEED_KEY)?.value == SEED_VERSION) {
+                if (metadataDao.find(PHOTO_SEED_KEY)?.value == PHOTO_SEED_VERSION) return Outcome.success(Unit)
+                val photoMigrationAt = clock.now().toEpochMilli()
+                return transactionRunner.write {
+                    COCKTAILS.forEach { seed ->
+                        val photo = cocktailPhoto(seed.seedId) ?: return@forEach
+                        val recordId = stableId(seed.seedId)
+                        val existingRecord = recordDao.find("COCKTAIL", recordId) ?: return@forEach
+                        if (existingRecord.imageUri == null) {
+                            val detailsWithCredit = JSONObject(existingRecord.detailsJson)
+                                .put("imageCredit", photo.author)
+                                .put("imageLicense", photo.license)
+                                .put("imageLicenseUrl", photo.licenseUrl)
+                                .put("imageSourceUrl", photo.sourceUrl)
+                            recordDao.updateSeedImageIfMissing(
+                                id = recordId,
+                                imageUri = photo.uri,
+                                detailsJson = detailsWithCredit.toString(),
+                                updatedAt = photoMigrationAt,
+                            )
+                        }
+                    }
+                    metadataDao.put(AppMetadataEntity(PHOTO_SEED_KEY, PHOTO_SEED_VERSION, photoMigrationAt))
+                }.let { result ->
+                    when (result) {
+                        is Outcome.Success -> Outcome.success(Unit)
+                        is Outcome.Failure -> result
+                    }
+                }
+            }
             val units = unitRepository.all().associateBy { it.code }
             val missingUnits = BEVERAGE_INGREDIENTS.map { it.unitCode }.distinct().filter { units[it] == null }
             if (missingUnits.isNotEmpty()) {
@@ -218,6 +247,7 @@ class KitchenStudioSeedSeeder
                     }
                 }
                 metadataDao.put(AppMetadataEntity(SEED_KEY, SEED_VERSION, now))
+                metadataDao.put(AppMetadataEntity(PHOTO_SEED_KEY, PHOTO_SEED_VERSION, now))
             }.let { result ->
                 when (result) {
                     is Outcome.Success -> Outcome.success(Unit)
@@ -361,7 +391,9 @@ class KitchenStudioSeedSeeder
 
         private companion object {
             const val SEED_KEY = "kitchen_studio_seed_version"
-            const val SEED_VERSION = "studio-library-v2"
+            const val SEED_VERSION = "studio-library-v1"
+            const val PHOTO_SEED_KEY = "kitchen_studio_cocktail_photo_seed_version"
+            const val PHOTO_SEED_VERSION = "commons-cocktail-photos-v1"
             const val ID_NAMESPACE = "MISEBASE-KITCHEN-STUDIO-SEED"
             private val COCKTAIL_PHOTOS = mapOf(
                 "BVC-001" to CocktailPhoto(
