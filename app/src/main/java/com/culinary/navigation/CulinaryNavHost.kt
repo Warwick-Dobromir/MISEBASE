@@ -240,7 +240,7 @@ fun CulinaryNavHost(
 
     // 冷启动（新进程）一律回到首页；同一进程内的旋转/重建仍保留用户当前路由。
     val activity = context as? com.culinary.MainActivity
-    LaunchedEffect(navController, activity?.timerNavigationRequest) {
+    LaunchedEffect(navController, activity?.timerNavigationRequest, activity?.expiryNavigationRequest) {
         if (NavigationProcessState.markStarted()) {
             navController.resetToHomeIfRestored()
         }
@@ -251,6 +251,10 @@ fun CulinaryNavHost(
         ) {
             navController.navigate(HOME_TIMER_ROUTE) { launchSingleTop = true }
             activity.intent.removeExtra(TimerOverlayService.EXTRA_OPEN_TIMER)
+        }
+        if (activity?.intent?.getBooleanExtra("open_inventory_expiry_action", false) == true) {
+            navController.navigate(InventoryRoutes.expiryAction()) { launchSingleTop = true }
+            activity.intent.removeExtra("open_inventory_expiry_action")
         }
     }
 
