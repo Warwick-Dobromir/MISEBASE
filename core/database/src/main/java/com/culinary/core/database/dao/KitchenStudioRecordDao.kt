@@ -28,7 +28,8 @@ interface KitchenStudioRecordDao {
     @Query("SELECT * FROM kitchen_studio_record WHERE kind = :kind AND status = 'ACTIVE' ORDER BY sort_order, name COLLATE NOCASE")
     suspend fun listByKind(kind: String): List<KitchenStudioRecordEntity>
 
-    @Query("SELECT * FROM kitchen_studio_record WHERE kind IN ('COCKTAIL', 'SEASONAL_MENU', 'HISTORICAL_MENU') AND status = 'ACTIVE'")
+    @Query("SELECT * FROM kitchen_studio_record WHERE kind IN ('COCKTAIL', 'SEASONAL_MENU', 'HISTORICAL_MENU') AND status = 'ACTIVE' " +
+            "ORDER BY kind, CASE WHEN kind = 'HISTORICAL_MENU' THEN archived_at END DESC, sort_order, name COLLATE NOCASE")
     fun observeAll(): Flow<List<KitchenStudioRecordEntity>>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
