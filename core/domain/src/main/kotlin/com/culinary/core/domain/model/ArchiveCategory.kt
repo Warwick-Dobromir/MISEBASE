@@ -1,6 +1,6 @@
 package com.culinary.core.domain.model
 
-/** 七大档案库；分类树与 assignment 用这个枚举隔离。 */
+/** 十类档案库；分类树与 assignment 用这个枚举隔离。 */
 enum class ArchiveLibrary {
     SAUCE,
     INGREDIENT,
