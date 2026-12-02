@@ -75,6 +75,11 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
             "STARTUP_${recovery.reason.name}",
             recovery.detail.orEmpty(),
         )
+        FailureReportExporter.writeInternal(
+            context = appContext,
+            reason = recovery.reason,
+            detail = recovery.detail,
+        )
     }
 
     // 主页只在品牌动画结束后初始化；先让 NavHost 完成两帧绘制，再启动揭幕，
