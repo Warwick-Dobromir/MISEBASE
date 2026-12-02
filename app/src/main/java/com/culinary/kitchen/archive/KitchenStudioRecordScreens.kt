@@ -1,0 +1,517 @@
+package com.culinary.kitchen.archive
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.culinary.core.database.dao.ArchiveCategoryDao
+import com.culinary.core.database.dao.KitchenStudioRecordDao
+import com.culinary.core.database.entity.KitchenStudioRecordEntity
+import com.culinary.core.domain.model.ArchiveLibrary
+import com.culinary.core.domain.model.KitchenRecordKind
+import com.culinary.core.domain.repository.ArchiveCategoryRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+import javax.inject.Inject
+
+private enum class KitchenStudioKind(val value: String, val library: ArchiveLibrary) {
+    COCKTAIL("COCKTAIL", ArchiveLibrary.COCKTAIL),
+    SEASONAL_MENU("SEASONAL_MENU", ArchiveLibrary.SEASONAL_MENU),
+    HISTORICAL_MENU("HISTORICAL_MENU", ArchiveLibrary.HISTORICAL_MENU),
+    ;
+
+    companion object {
+        fun from(value: String): KitchenStudioKind = entries.first { it.value == value }
+    }
+}
+
+private data class KitchenStudioDraft(
+    val name: String = "",
+    val englishName: String = "",
+    val subtitle: String = "",
+    val description: String = "",
+    val imageUri: String = "",
+    val categoryId: String? = null,
+    val fieldA: String = "",
+    val fieldB: String = "",
+    val fieldC: String = "",
+    val fieldD: String = "",
+    val fieldE: String = "",
+    val effectiveFrom: Long? = null,
+    val effectiveTo: Long? = null,
+)
+
+private data class KitchenStudioUiState(
+    val record: KitchenStudioRecordEntity? = null,
+    val categories: List<com.culinary.core.database.entity.ArchiveCategoryEntity> = emptyList(),
+    val draft: KitchenStudioDraft = KitchenStudioDraft(),
+    val loading: Boolean = true,
+    val saving: Boolean = false,
+    val error: String? = null,
+    val saved: Boolean = false,
+    val archived: Boolean = false,
+)
+
+@HiltViewModel
+class KitchenStudioRecordViewModel
+    @Inject
+    constructor(
+        private val recordDao: KitchenStudioRecordDao,
+        private val categoryDao: ArchiveCategoryDao,
+        private val categoryRepository: ArchiveCategoryRepository,
+    ) : ViewModel() {
+        private val mutableState = MutableStateFlow(KitchenStudioUiState())
+        val state: StateFlow<KitchenStudioUiState> = mutableState
+
+        private var currentKind: KitchenStudioKind = KitchenStudioKind.COCKTAIL
+        private var currentId: String? = null
+
+        fun load(kindValue: String, id: String?) {
+            val kind = KitchenStudioKind.from(kindValue)
+            if (currentKind == kind && currentId == id && !mutableState.value.loading) return
+            currentKind = kind
+            currentId = id
+            viewModelScope.launch {
+                val categories = categoryDao.listActive(kind.library.name)
+                val record = id?.let { recordDao.find(kind.value, it) }
+                mutableState.value =
+                    KitchenStudioUiState(
+                        record = record,
+                        categories = categories,
+                        draft = record?.toDraft(kind) ?: KitchenStudioDraft(),
+                        loading = false,
+                        error = if (id != null && record == null) "未找到这条记录" else null,
+                    )
+            }
+        }
+
+        fun updateDraft(transform: (KitchenStudioDraft) -> KitchenStudioDraft) {
+            mutableState.value = mutableState.value.copy(draft = transform(mutableState.value.draft))
+        }
+
+        fun save() {
+            val state = mutableState.value
+            val draft = state.draft
+            if (draft.name.isBlank()) {
+                mutableState.value = state.copy(error = "名称不能为空")
+                return
+            }
+            val details = encodeDetails(currentKind, draft)
+            if (details == null) {
+                mutableState.value = state.copy(error = "菜单项目格式不正确，请检查每行字段")
+                return
+            }
+            viewModelScope.launch {
+                mutableState.value = mutableState.value.copy(saving = true, error = null)
+                val now = System.currentTimeMillis()
+                val id = currentId ?: UUID.randomUUID().toString()
+                val existing = currentId?.let { recordDao.find(currentKind.value, it) }
+                val record =
+                    if (existing == null) {
+                        KitchenStudioRecordEntity(
+                            id = id,
+                            kind = currentKind.value,
+                            categoryId = draft.categoryId,
+                            name = draft.name.trim(),
+                            englishName = draft.englishName.trim().ifBlank { null },
+                            subtitle = draft.subtitle.trim().ifBlank { null },
+                            description = draft.description.trim().ifBlank { null },
+                            imageUri = draft.imageUri.trim().ifBlank { null },
+                            detailsJson = details,
+                            sortOrder = recordDao.maxSortOrder(currentKind.value)?.plus(1) ?: 0,
+                            effectiveFrom = draft.effectiveFrom,
+                            effectiveTo = draft.effectiveTo,
+                            createdAt = now,
+                            updatedAt = now,
+                        ).also { recordDao.insert(it) }
+                    } else {
+                        recordDao.updateMutable(
+                            id = id,
+                            kind = currentKind.value,
+                            name = draft.name.trim(),
+                            englishName = draft.englishName.trim().ifBlank { null },
+                            subtitle = draft.subtitle.trim().ifBlank { null },
+                            description = draft.description.trim().ifBlank { null },
+                            imageUri = draft.imageUri.trim().ifBlank { null },
+                            categoryId = draft.categoryId,
+                            detailsJson = details,
+                            priceMinor = null,
+                            sortOrder = existing.sortOrder,
+                            sourceId = existing.sourceId,
+                            effectiveFrom = draft.effectiveFrom,
+                            effectiveTo = draft.effectiveTo,
+                            updatedAt = now,
+                        )
+                        recordDao.find(currentKind.value, id) ?: existing
+                    }
+                val recordKind = KitchenRecordKind.valueOf(currentKind.value)
+                if (draft.categoryId == null) {
+                    categoryRepository.clearAssignment(recordKind, id)
+                } else {
+                    categoryRepository.assign(recordKind, id, draft.categoryId)
+                }
+                currentId = id
+                mutableState.value = mutableState.value.copy(record = record, saving = false, saved = true)
+            }
+        }
+
+        fun archiveCurrentMenu() {
+            if (currentKind != KitchenStudioKind.SEASONAL_MENU) return
+            val menu = mutableState.value.record ?: return
+            viewModelScope.launch {
+                val now = System.currentTimeMillis()
+                val snapshotJson =
+                    JSONObject()
+                        .put("id", menu.id)
+                        .put("name", menu.name)
+                        .put("englishName", menu.englishName)
+                        .put("subtitle", menu.subtitle)
+                        .put("description", menu.description)
+                        .put("imageUri", menu.imageUri)
+                        .put("categoryId", menu.categoryId)
+                        .put("detailsJson", menu.detailsJson)
+                        .put("effectiveFrom", menu.effectiveFrom)
+                        .put("effectiveTo", menu.effectiveTo)
+                        .put("capturedAt", now)
+                        .toString()
+                val snapshot =
+                    KitchenStudioRecordEntity(
+                        id = UUID.randomUUID().toString(),
+                        kind = KitchenStudioKind.HISTORICAL_MENU.value,
+                        categoryId = null,
+                        name = menu.name,
+                        englishName = menu.englishName,
+                        subtitle = menu.subtitle,
+                        description = menu.description,
+                        imageUri = menu.imageUri,
+                        detailsJson = menu.detailsJson,
+                        status = "ACTIVE",
+                        sourceId = menu.id,
+                        snapshotJson = snapshotJson,
+                        effectiveFrom = menu.effectiveFrom,
+                        effectiveTo = menu.effectiveTo,
+                        archivedAt = now,
+                        createdAt = now,
+                        updatedAt = now,
+                    )
+                recordDao.archiveMenuAndSnapshot(menu, snapshot)
+                mutableState.value = mutableState.value.copy(archived = true)
+            }
+        }
+
+        fun delete() {
+            val id = currentId ?: return
+            viewModelScope.launch {
+                recordDao.archiveMutable(id, System.currentTimeMillis())
+                mutableState.value = mutableState.value.copy(archived = true)
+            }
+        }
+    }
+
+private fun KitchenStudioRecordEntity.toDraft(kind: KitchenStudioKind): KitchenStudioDraft {
+    val json = runCatching { JSONObject(detailsJson) }.getOrDefault(JSONObject())
+    return KitchenStudioDraft(
+        name = name,
+        englishName = englishName.orEmpty(),
+        subtitle = subtitle.orEmpty(),
+        description = description.orEmpty(),
+        imageUri = imageUri.orEmpty(),
+        categoryId = categoryId,
+        fieldA = json.optString("fieldA"),
+        fieldB = if (kind == KitchenStudioKind.SEASONAL_MENU) menuItemsToText(json.optJSONArray("items")) else json.optString("fieldB"),
+        fieldC = json.optString("fieldC"),
+        fieldD = json.optString("fieldD"),
+        fieldE = json.optString("fieldE"),
+        effectiveFrom = effectiveFrom,
+        effectiveTo = effectiveTo,
+    )
+}
+
+private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): String? {
+    val json =
+        JSONObject()
+            .put("fieldA", draft.fieldA)
+            .put("fieldC", draft.fieldC)
+            .put("fieldD", draft.fieldD)
+            .put("fieldE", draft.fieldE)
+    if (kind == KitchenStudioKind.SEASONAL_MENU) {
+        val items = JSONArray()
+        draft.fieldB.lineSequence().filter { it.isNotBlank() }.forEachIndexed { index, line ->
+            val parts = line.split("｜")
+            if (parts.size < 3 || parts[1].isBlank()) return null
+            val price = parts[2].trim().removePrefix("¥").toDoubleOrNull() ?: return null
+            items.put(
+                JSONObject()
+                    .put("category", parts[0].trim())
+                    .put("name", parts[1].trim())
+                    .put("priceMinor", (price * 100).toLong())
+                    .put("description", parts.getOrNull(3)?.trim().orEmpty())
+                    .put("sourceKind", parts.getOrNull(4)?.trim().orEmpty())
+                    .put("sourceId", parts.getOrNull(5)?.trim().orEmpty())
+                    .put("sortOrder", index),
+            )
+        }
+        json.put("items", items)
+    } else {
+        json.put("fieldB", draft.fieldB)
+    }
+    return json.toString()
+}
+
+private fun menuItemsToText(items: JSONArray?): String {
+    if (items == null) return ""
+    return buildList {
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            val price = item.optLong("priceMinor") / 100.0
+            add(
+                listOf(
+                    item.optString("category"),
+                    item.optString("name"),
+                    String.format(java.util.Locale.ROOT, "%.2f", price),
+                    item.optString("description"),
+                    item.optString("sourceKind"),
+                    item.optString("sourceId"),
+                ).joinToString("｜"),
+            )
+        }
+    }.joinToString("\n")
+}
+
+@Composable
+fun KitchenStudioRecordRoute(
+    kind: String,
+    id: String?,
+    editable: Boolean,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    viewModel: KitchenStudioRecordViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsState()
+    LaunchedEffect(kind, id) { viewModel.load(kind, id) }
+    KitchenStudioRecordScreen(
+        kind = KitchenStudioKind.from(kind),
+        state = state,
+        editable = editable,
+        onDraftChange = viewModel::updateDraft,
+        onSave = viewModel::save,
+        onEdit = onEdit,
+        onBack = onBack,
+        onArchive = viewModel::archiveCurrentMenu,
+        onDelete = viewModel::delete,
+    )
+    LaunchedEffect(state.saved, state.archived) {
+        if (state.saved || state.archived) onBack()
+    }
+}
+
+@Composable
+private fun KitchenStudioRecordScreen(
+    kind: KitchenStudioKind,
+    state: KitchenStudioUiState,
+    editable: Boolean,
+    onDraftChange: ((KitchenStudioDraft) -> KitchenStudioDraft) -> Unit,
+    onSave: () -> Unit,
+    onEdit: () -> Unit,
+    onBack: () -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val draft = state.draft
+    var categoryMenuOpen by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = when (kind) {
+                    KitchenStudioKind.COCKTAIL -> "调酒"
+                    KitchenStudioKind.SEASONAL_MENU -> "当季菜单"
+                    KitchenStudioKind.HISTORICAL_MENU -> "历史菜单"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (!editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
+                Text("编辑", modifier = Modifier.clickable(onClick = onEdit).padding(8.dp), color = MaterialTheme.colorScheme.primary)
+            }
+            if (editable) {
+                Text(
+                    if (state.saving) "保存中" else "保存",
+                    modifier = Modifier.clickable(enabled = !state.saving, onClick = onSave).padding(8.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        StudioField("名称", draft.name, editable) { onDraftChange { it.copy(name = it) } }
+        StudioField("英文名称", draft.englishName, editable) { onDraftChange { it.copy(englishName = it) } }
+        StudioField("副标题", draft.subtitle, editable) { onDraftChange { it.copy(subtitle = it) } }
+        StudioField("简介", draft.description, editable, minLines = 2) { onDraftChange { it.copy(description = it) } }
+        StudioField("图片地址", draft.imageUri, editable) { onDraftChange { it.copy(imageUri = it) } }
+        if (editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
+            Column {
+                Text("分类", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { categoryMenuOpen = true }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        state.categories.firstOrNull { it.id == draft.categoryId }?.name ?: "选择分类",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                DropdownMenu(expanded = categoryMenuOpen, onDismissRequest = { categoryMenuOpen = false }) {
+                    DropdownMenuItem(text = { Text("未分类") }, onClick = {
+                        onDraftChange { it.copy(categoryId = null) }
+                        categoryMenuOpen = false
+                    })
+                    state.categories.filter { it.parentId != null }.forEach { category ->
+                        DropdownMenuItem(text = { Text(category.name) }, onClick = {
+                            onDraftChange { it.copy(categoryId = category.id) }
+                            categoryMenuOpen = false
+                        })
+                    }
+                }
+            }
+        } else {
+            StudioReadField("分类", state.categories.firstOrNull { it.id == draft.categoryId }?.name ?: "未分类")
+        }
+        Spacer(Modifier.height(10.dp))
+        when (kind) {
+            KitchenStudioKind.COCKTAIL -> {
+                Text("配方与制作", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                StudioField("基酒 / 风味基底", draft.fieldA, editable) { onDraftChange { it.copy(fieldA = it) } }
+                StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, editable, minLines = 4) { onDraftChange { it.copy(fieldB = it) } }
+                StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { onDraftChange { it.copy(fieldC = it) } }
+                StudioField("杯型 / 冰型", draft.fieldD, editable) { onDraftChange { it.copy(fieldD = it) } }
+                StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { onDraftChange { it.copy(fieldE = it) } }
+            }
+            KitchenStudioKind.SEASONAL_MENU -> {
+                Text("菜单信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                StudioField("季节 / 版本", draft.fieldA, editable) { onDraftChange { it.copy(fieldA = it) } }
+                StudioField(
+                    "菜单项目（每行：分类｜名称｜售价｜菜单文案｜关联类型｜关联ID）",
+                    draft.fieldB,
+                    editable,
+                    minLines = 8,
+                ) { onDraftChange { it.copy(fieldB = it) } }
+                StudioField("菜单说明", draft.fieldC, editable, minLines = 2) { onDraftChange { it.copy(fieldC = it) } }
+                StudioField("生效起始时间（毫秒时间戳）", draft.fieldD, editable) { onDraftChange { it.copy(fieldD = it) } }
+                StudioField("生效结束时间（毫秒时间戳）", draft.fieldE, editable) { onDraftChange { it.copy(fieldE = it) } }
+            }
+            KitchenStudioKind.HISTORICAL_MENU -> {
+                Text("归档快照", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                StudioReadField("季节 / 版本", draft.fieldA)
+                StudioReadField("归档菜单项目", draft.fieldB)
+                StudioReadField("菜单说明", draft.fieldC)
+                StudioReadField("生效起始时间", draft.fieldD)
+                StudioReadField("生效结束时间", draft.fieldE)
+                StudioReadField("归档时间", state.record?.archivedAt?.toString().orEmpty())
+            }
+        }
+        if (state.error != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        if (!editable && kind == KitchenStudioKind.SEASONAL_MENU && state.record != null) {
+            Spacer(Modifier.height(20.dp))
+            Text("归档为历史菜单", modifier = Modifier.clickable(onClick = onArchive).padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
+        }
+        if (!editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
+            Spacer(Modifier.height(12.dp))
+            Text("删除档案", modifier = Modifier.clickable { showDeleteConfirm = true }.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.error)
+        }
+        if (showDeleteConfirm) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                title = { Text("确认删除") },
+                text = { Text("删除后，该档案将从当前资料库隐藏。") },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        showDeleteConfirm = false
+                        onDelete()
+                    }) { Text("删除") }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StudioField(
+    label: String,
+    value: String,
+    editable: Boolean,
+    minLines: Int = 1,
+    onValueChange: (String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(7.dp))
+        if (editable) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                minLines = minLines,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            )
+        } else {
+            Text(value.ifBlank { "—" }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        }
+        Spacer(Modifier.height(9.dp))
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+    }
+}
+
+@Composable
+private fun StudioReadField(label: String, value: String) {
+    StudioField(label = label, value = value, editable = false, onValueChange = {})
+}
