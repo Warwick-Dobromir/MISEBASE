@@ -885,9 +885,12 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
                     navController.navigate(InventoryRoutes.pendingStock()) {
                         popUpTo(SCAN_ROUTE) { inclusive = false }
                     }
+                } else if (navController.previousBackStackEntry?.destination?.route == InventoryRoutes.ARCHIVE) {
+                    // 编辑已有档案：直接关闭编辑页，复用原详情页，避免重复压入档案详情。
+                    navController.popBackStack()
                 } else {
+                    // 新建档案：只移除编辑页，保留打开编辑器前的分类/列表页面。
                     navController.navigate(InventoryRoutes.archive(archiveId)) {
-                        // 只移除编辑页，保留打开档案前的分类/列表页面，返回时回到真实来源。
                         popUpTo(InventoryRoutes.ARCHIVE_EDIT) { inclusive = true }
                     }
                 }
