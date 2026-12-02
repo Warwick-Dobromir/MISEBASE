@@ -138,6 +138,12 @@
     <string name="kitchen_category_ingredients_eyebrow" translatable="false">INGREDIENTS</string>
     <string name="kitchen_category_recipes">菜谱</string>
     <string name="kitchen_category_recipes_eyebrow" translatable="false">RECIPES</string>
+    <string name="kitchen_category_cocktails">调酒</string>
+    <string name="kitchen_category_cocktails_eyebrow" translatable="false">COCKTAILS</string>
+    <string name="kitchen_category_seasonal_menus">当季菜单</string>
+    <string name="kitchen_category_seasonal_menus_eyebrow" translatable="false">SEASONAL MENU</string>
+    <string name="kitchen_category_historical_menus">历史菜单</string>
+    <string name="kitchen_category_historical_menus_eyebrow" translatable="false">MENU ARCHIVE</string>
     <string name="kitchen_category_techniques">烹饪技术</string>
     <string name="kitchen_category_techniques_eyebrow" translatable="false">COOKING TECHNIQUES</string>
     <string name="kitchen_category_production_standards">制作标准</string>
@@ -171,6 +177,9 @@
     <string name="kitchen_library_new_sauce">新建酱汁</string>
     <string name="kitchen_library_new_ingredient">新建食材</string>
     <string name="kitchen_library_new_recipe">新建菜谱</string>
+    <string name="kitchen_library_new_cocktail">新建调酒</string>
+    <string name="kitchen_library_new_seasonal_menu">新建当季菜单</string>
+    <string name="kitchen_library_new_historical_menu">历史菜单不可新建</string>
     <string name="kitchen_library_new_technique">新建烹饪技术</string>
     <string name="kitchen_library_new_production_standard">新建制作标准</string>
     <string name="kitchen_library_new_storage_standard">新建储存标准</string>
@@ -184,6 +193,18 @@
     <string name="kitchen_library_title_recipes">菜谱</string>
     <string name="kitchen_library_subtitle_recipes" translatable="false">RECIPE COLLECTION</string>
     <string name="kitchen_library_search_recipes">搜索菜谱名称</string>
+    <string name="kitchen_library_title_cocktails">调酒</string>
+    <string name="kitchen_library_subtitle_cocktails" translatable="false">COCKTAIL COLLECTION</string>
+    <string name="kitchen_library_search_cocktails">搜索调酒名称</string>
+    <string name="kitchen_library_title_seasonal_menus">当季菜单</string>
+    <string name="kitchen_library_subtitle_seasonal_menus" translatable="false">CURRENT MENU</string>
+    <string name="kitchen_library_search_seasonal_menus">搜索菜单名称</string>
+    <string name="kitchen_library_title_historical_menus">历史菜单</string>
+    <string name="kitchen_library_subtitle_historical_menus" translatable="false">MENU ARCHIVE</string>
+    <string name="kitchen_library_search_historical_menus">搜索历史菜单</string>
+    <string name="kitchen_type_cocktail">调酒</string>
+    <string name="kitchen_type_seasonal_menu">当季菜单</string>
+    <string name="kitchen_type_historical_menu">历史菜单</string>
     <string name="kitchen_library_title_techniques">烹饪技术</string>
     <string name="kitchen_library_subtitle_techniques" translatable="false">COOKING TECHNIQUES</string>
     <string name="kitchen_library_search_techniques">搜索技术名称</string>
