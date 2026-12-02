@@ -80,23 +80,23 @@ jobs:
           MISEBASE_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
         run: ./gradlew :app:assembleDebug -PdebugWithReleaseSigning=true --no-daemon --stacktrace --console=plain
 
-      - name: Regenerate Room v22 schema outside the Gradle build cache
+      - name: Regenerate Room v23 schema outside the Gradle build cache
         run: |
           set -euo pipefail
           ./gradlew :core:database:kspDebugKotlin --rerun-tasks --no-daemon --stacktrace --console=plain
-          SCHEMA="core/database/schemas/com.culinary.core.database.CulinaryDatabase/22.json"
+          SCHEMA="core/database/schemas/com.culinary.core.database.CulinaryDatabase/23.json"
           if [ ! -s "$SCHEMA" ]; then
-            echo "Room v22 schema was not generated at $SCHEMA"
+            echo "Room v23 schema was not generated at $SCHEMA"
             find core/database/schemas -maxdepth 5 -type f -print | sort || true
             exit 1
           fi
           ls -lh "$SCHEMA"
 
-      - name: Export Room v22 schema for migration review
+      - name: Export Room v23 schema for migration review
         uses: actions/upload-artifact@v4
         with:
-          name: AVELOR-room-schema-v22
-          path: core/database/schemas/com.culinary.core.database.CulinaryDatabase/22.json
+          name: AVELOR-room-schema-v23
+          path: core/database/schemas/com.culinary.core.database.CulinaryDatabase/23.json
           if-no-files-found: error
           retention-days: 30
 
@@ -109,7 +109,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.culinary' versionCode='22' versionName='1.3.0'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.culinary' versionCode='23' versionName='1.3.1'"
           CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"
           printf '%s\n' "$CERT_OUTPUT"
           ACTUAL="$(printf '%s\n' "$CERT_OUTPUT" | grep -i 'certificate SHA-256 digest:' | head -n 1 | sed -E 's/.*digest:[[:space:]]*//' | tr -d ': ' | tr '[:upper:]' '[:lower:]')"
@@ -146,7 +146,7 @@ jobs:
           # Replace only the APK asset. Do not delete/recreate the release.
           gh release upload "$KEEP_TAG" "$APK" --clobber
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          gh release edit "$KEEP_TAG" --notes "$(printf 'MISEBASE_BUILD_REVISION: %s\nMISEBASE_APK_SHA256: %s\n\n此发行版用于 MISEBASE 应用内更新。Android versionName/versionCode 保持不变。' "$GITHUB_SHA" "$APK_SHA256")"
+          gh release edit "$KEEP_TAG" --notes "$(printf 'MISEBASE_BUILD_REVISION: %s\nMISEBASE_APK_SHA256: %s\n\n此发行版用于 MISEBASE 应用内更新。Android versionName=1.3.1 / versionCode=23。' "$GITHUB_SHA" "$APK_SHA256")"
           echo "Published APK for commit ${GITHUB_SHA} (sha256=${APK_SHA256})."
 
           # Historical cleanup is best-effort and cannot invalidate publication.
@@ -176,10 +176,10 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add core/database/schemas/com.culinary.core.database.CulinaryDatabase/22.json
+          git add core/database/schemas/com.culinary.core.database.CulinaryDatabase/23.json
           if git diff --cached --quiet; then
-            echo "Room v22 schema is already committed."
+            echo "Room v23 schema is already committed."
           else
-            git commit -m "chore(database): export Room schema v22"
+            git commit -m "chore(database): export Room schema v23"
             git push origin HEAD:main
           fi
