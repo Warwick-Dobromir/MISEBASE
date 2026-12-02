@@ -156,6 +156,9 @@ class ArchiveCategoryRepositoryImpl
                 KitchenRecordKind.TECHNIQUE -> ArchiveLibrary.TECHNIQUE
                 KitchenRecordKind.PRODUCTION_STANDARD -> ArchiveLibrary.PRODUCTION_STANDARD
                 KitchenRecordKind.STORAGE_STANDARD -> ArchiveLibrary.STORAGE_STANDARD
+                KitchenRecordKind.COCKTAIL -> ArchiveLibrary.COCKTAIL
+                KitchenRecordKind.SEASONAL_MENU -> ArchiveLibrary.SEASONAL_MENU
+                KitchenRecordKind.HISTORICAL_MENU -> ArchiveLibrary.HISTORICAL_MENU
             }
 
         override suspend fun listByLibrary(library: ArchiveLibrary): Outcome<List<ArchiveCategory>> =
