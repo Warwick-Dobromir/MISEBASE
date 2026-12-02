@@ -48,9 +48,18 @@ class StartupViewModel
                         is Outcome.Success -> Unit
                         is Outcome.Failure -> {
                             // 分类初始化失败不能伪装成 Ready，否则用户只会看到空目录且无从诊断。
+                            val causeDetail = generateSequence(seeded.error.cause) { it.cause }
+                                .take(4)
+                                .joinToString(" <- ") { cause ->
+                                    "${cause::class.java.simpleName}: ${cause.message.orEmpty()}"
+                                }
                             resolvedStartup = StartupState.Recovery(
                                 reason = RecoveryReason.CATEGORY_SEED_FAILED,
-                                detail = seeded.error.toString(),
+                                detail = buildString {
+                                    append(seeded.error.code)
+                                    append(": ")
+                                    append(causeDetail.ifBlank { seeded.error.toString() })
+                                },
                             )
                         }
                     }

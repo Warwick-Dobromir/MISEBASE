@@ -107,6 +107,7 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                 if (brandSequenceFinished) {
                     RecoveryScreen(
                         reason = current.reason,
+                        detail = current.detail,
                         onRetry = viewModel::retry,
                     )
                 }

@@ -206,6 +206,7 @@ fun IncompatibleScreen(
 @Composable
 fun RecoveryScreen(
     reason: RecoveryReason,
+    detail: String? = null,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -213,6 +214,7 @@ fun RecoveryScreen(
         title = stringResource(R.string.startup_recovery_title),
         body = stringResource(R.string.startup_recovery_body, reason.name),
         modifier = modifier,
+        diagnostic = detail,
         action = {
             CulinaryButton(
                 text = stringResource(R.string.action_retry),
@@ -227,6 +229,7 @@ private fun CenteredMessage(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    diagnostic: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
@@ -252,6 +255,15 @@ private fun CenteredMessage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (!diagnostic.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(CulinarySpacing.sm))
+            Text(
+                text = diagnostic,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         Spacer(modifier = Modifier.height(CulinarySpacing.lg))
         action?.invoke()
     }
