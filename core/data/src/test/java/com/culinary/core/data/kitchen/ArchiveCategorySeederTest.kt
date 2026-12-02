@@ -66,6 +66,11 @@ class ArchiveCategorySeederTest {
             insertLibraryCategory("legacy-sauce-root", "SAUCE", null, "酱汁")
             insertLibraryCategory("legacy-sauce-base", "SAUCE", "legacy-sauce-root", "基础母酱")
             insertLibraryCategory("legacy-sauce-leaf", "SAUCE", "legacy-sauce-base", "乳化酱汁")
+            database.openHelper.writableDatabase.execSQL(
+                "INSERT INTO archive_category_assignment " +
+                    "(id, record_kind, record_id, category_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                arrayOf("legacy-sauce-assignment", "SAUCE", "legacy-sauce-record", "legacy-sauce-leaf", NOW, NOW),
+            )
 
             insertLibraryCategory("legacy-cocktail-root", "COCKTAIL", null, "调酒")
             insertLibraryCategory("legacy-cocktail-alcoholic", "COCKTAIL", "legacy-cocktail-root", "含酒精饮品")
@@ -93,7 +98,13 @@ class ArchiveCategorySeederTest {
             val sauceMiddle = categoryId("SAUCE", sauceRoot, "基础母酱")
             assertThat(sauceRoot).isNotNull()
             assertThat(sauceMiddle).isNotNull()
-            assertThat(parentOf(categoryId("SAUCE", sauceMiddle, "乳化酱汁")!!)).isEqualTo(sauceMiddle)
+            val sauceLeaf = categoryId("SAUCE", sauceMiddle, "乳化酱汁")
+            assertThat(parentOf(sauceLeaf!!)).isEqualTo(sauceMiddle)
+            val migratedAssignment = database.openHelper.writableDatabase.query(
+                "SELECT category_id FROM archive_category_assignment WHERE record_id = ?",
+                arrayOf("legacy-sauce-record"),
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            assertThat(migratedAssignment).isEqualTo(sauceLeaf)
 
             assertThat(categoryStatus("COCKTAIL", "调酒")).isEqualTo("ARCHIVED")
             assertThat(categoryId("COCKTAIL", null, "含酒精饮品")).isNotNull()
