@@ -355,7 +355,11 @@ class BuildRecipeIssuePlanUseCase(
                     is Outcome.Success -> result.value
                 }
             requiredInArchiveUnit = converted.amount
-            spot = availableOf(archive)
+            spot =
+                when (val result = availableOf(archive)) {
+                    is Outcome.Failure -> return result.error
+                    is Outcome.Success -> result.value
+                }
         }
         val useSpot = minOf(spot, requiredInArchiveUnit)
         if (archive != null && useSpot > EPSILON) {
@@ -510,13 +514,13 @@ class BuildRecipeIssuePlanUseCase(
         return null
     }
 
-    private suspend fun availableOf(archive: InventoryArchive): Double {
+    private suspend fun availableOf(archive: InventoryArchive): Outcome<Double> {
         val batches =
             when (val result = repository.listFifoBatches(archive.id)) {
-                is Outcome.Failure -> return 0.0
+                is Outcome.Failure -> return result
                 is Outcome.Success -> result.value
             }
-        return batches.filter { !it.isFrozen }.sumOf { it.available }
+        return Outcome.success(batches.filter { !it.isFrozen }.sumOf { it.available })
     }
 
     @Suppress("LongMethod")
