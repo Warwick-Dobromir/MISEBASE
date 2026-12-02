@@ -45,6 +45,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 
@@ -166,8 +169,8 @@ class KitchenStudioRecordViewModel
                             imageUri = draft.imageUri.trim().ifBlank { null },
                             detailsJson = details,
                             sortOrder = recordDao.maxSortOrder(currentKind.value)?.plus(1) ?: 0,
-                            effectiveFrom = draft.fieldD.toLongOrNull(),
-                            effectiveTo = draft.fieldE.toLongOrNull(),
+                            effectiveFrom = parseStudioDate(draft.fieldD),
+                            effectiveTo = parseStudioDate(draft.fieldE),
                             createdAt = now,
                             updatedAt = now,
                         ).also { recordDao.insert(it) }
@@ -438,7 +441,7 @@ private fun KitchenStudioRecordScreen(
             KitchenStudioKind.COCKTAIL -> {
                 Text("配方与制作", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                 StudioField("基酒 / 风味基底", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
-                StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, editable, minLines = 4) { value -> onDraftChange { draft -> draft.copy(fieldB = value) } }
+                if (editable) {\n                    StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, true, minLines = 4) { value -> onDraftChange { current -> current.copy(fieldB = value) } }\n                } else {\n                    CocktailIngredientList(draft.fieldB)\n                }
                 StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
                 StudioField("杯型 / 冰型", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
                 StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
@@ -453,17 +456,17 @@ private fun KitchenStudioRecordScreen(
                     minLines = 8,
                 ) { value -> onDraftChange { draft -> draft.copy(fieldB = value) } }
                 StudioField("菜单说明", draft.fieldC, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
-                StudioField("生效起始时间（毫秒时间戳）", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
-                StudioField("生效结束时间（毫秒时间戳）", draft.fieldE, editable) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
+                StudioField("生效日期", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
+                StudioField("结束日期", draft.fieldE, editable) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
             }
             KitchenStudioKind.HISTORICAL_MENU -> {
                 Text("归档快照", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                 StudioReadField("季节 / 版本", draft.fieldA)
-                StudioReadField("归档菜单项目", draft.fieldB)
+                SeasonalMenuItems(state.record?.detailsJson.orEmpty())
                 StudioReadField("菜单说明", draft.fieldC)
                 StudioReadField("生效起始时间", draft.fieldD)
                 StudioReadField("生效结束时间", draft.fieldE)
-                StudioReadField("归档时间", state.record?.archivedAt?.toString().orEmpty())
+                StudioReadField("归档时间", state.record?.archivedAt?.let(::formatStudioDateTime).orEmpty())
             }
         }
         if (state.error != null) {
