@@ -1145,9 +1145,9 @@ private fun ArchiveEditScreen(
             )
 
         is EditPicker.Unit ->
-            OptionPickerDialog(
+            UnitDimensionPickerDialog(
                 title = "选择库存单位",
-                options = state.options.units.map { PickerOption(it.id.value, "${it.name} (${it.symbol})") },
+                units = state.options.units,
                 selectedId = state.unitId,
                 allowNone = false,
                 onDismiss = { picker = null },
@@ -1171,9 +1171,9 @@ private fun ArchiveEditScreen(
             )
 
         is EditPicker.PurchaseUnit ->
-            OptionPickerDialog(
+            UnitDimensionPickerDialog(
                 title = "选择采购单位",
-                options = state.options.units.map { PickerOption(it.id.value, it.name + " (" + it.symbol + ")") },
+                units = state.options.units,
                 selectedId = state.purchaseUnitId,
                 allowNone = true,
                 onDismiss = { picker = null },
@@ -1657,6 +1657,126 @@ private fun InventoryCategoryPathPickerDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun UnitDimensionPickerDialog(
+    title: String,
+    units: List<StockUnit>,
+    selectedId: String?,
+    allowNone: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: (String?) -> Unit,
+) {
+    var selectedDimension by remember(title) {
+        mutableStateOf(
+            units.firstOrNull { it.id.value == selectedId }?.dimension,
+        )
+    }
+    var query by remember(title) { mutableStateOf("") }
+    val dimensions = listOf(
+        com.culinary.core.domain.model.UnitDimension.MASS to "重量",
+        com.culinary.core.domain.model.UnitDimension.VOLUME to "体积",
+        com.culinary.core.domain.model.UnitDimension.COUNT to "数量",
+    )
+    val filteredUnits = remember(units, selectedDimension, query) {
+        val keyword = query.trim()
+        units.filter { it.dimension == selectedDimension }
+            .filter { keyword.isEmpty() || it.name.contains(keyword, true) || it.symbol.contains(keyword, true) }
+            .sortedWith(compareBy<StockUnit>({ it.isApproximate }, { it.name }))
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.72f)
+                .padding(horizontal = CulinarySpacing.pageHorizontal),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = CulinarySpacing.sm),
+            )
+            if (selectedDimension == null) {
+                if (allowNone) {
+                    PickerRow(
+                        label = "不指定",
+                        selected = selectedId.isNullOrBlank(),
+                        onClick = { onSelect(null) },
+                    )
+                }
+                dimensions.forEach { (dimension, label) ->
+                    PickerRow(
+                        label = label,
+                        selected = false,
+                        onClick = {
+                            selectedDimension = dimension
+                            query = ""
+                        },
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedDimension = null }
+                        .padding(bottom = CulinarySpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "‹ 计量分类",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    Spacer(modifier = Modifier.width(CulinarySpacing.sm))
+                    Text(
+                        dimensions.first { it.first == selectedDimension }.second,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("搜索单位") },
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(top = CulinarySpacing.sm),
+                ) {
+                    if (filteredUnits.isEmpty()) {
+                        item(key = "empty") {
+                            Text(
+                                "当前分类没有可用单位。",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = CulinarySpacing.md),
+                            )
+                        }
+                    } else {
+                        items(filteredUnits, key = { it.id.value }) { unit ->
+                            PickerRow(
+                                label = "${unit.name} (${unit.symbol})" +
+                                    if (unit.isApproximate) " · 近似" else "",
+                                selected = unit.id.value == selectedId,
+                                onClick = { onSelect(unit.id.value) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun OptionPickerDialog(
     title: String,
     options: List<PickerOption>,
@@ -1753,52 +1873,50 @@ private fun UnitConversionEditor(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (index == 0) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xs),
-                    ) {
-                        Text(
-                            "单位换算",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            "+",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clickable { onValueChange((rows + "").joinToString("\n")) }
-                                .padding(horizontal = CulinarySpacing.xs, vertical = CulinarySpacing.xxs),
-                        )
-                    }
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+                Text(
+                    if (index == 0) "单位换算" else "",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(104.dp),
+                )
                 ArchiveEditorInlineField(
                     value = row,
                     onValueChange = { changed ->
                         onValueChange(rows.toMutableList().apply { this[index] = changed }.joinToString("\n"))
                     },
                     placeholder = if (index == 0) "例如：1 瓶 = 250 ml" else "例如：1 箱 = 12 瓶",
-                    modifier = Modifier.weight(1.7f),
+                    modifier = Modifier.weight(1f),
                 )
-                if (rows.size > 1) {
-                    Text(
-                        "×",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .clickable {
-                                onValueChange(
-                                    rows.filterIndexed { rowIndex, _ -> rowIndex != index }
-                                        .ifEmpty { listOf("") }
-                                        .joinToString("\n"),
-                                )
-                            }
-                            .padding(start = CulinarySpacing.sm, end = CulinarySpacing.xs),
-                    )
+                if (index == 0) {
+                    IconButton(
+                        onClick = { onValueChange((rows + "").joinToString("\n")) },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Text(
+                            "+",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else if (rows.size > 1) {
+                    IconButton(
+                        onClick = {
+                            onValueChange(
+                                rows.filterIndexed { rowIndex, _ -> rowIndex != index }
+                                    .ifEmpty { listOf("") }
+                                    .joinToString("\n"),
+                            )
+                        },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Text(
+                            "×",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.size(40.dp))
                 }
             }
         }
