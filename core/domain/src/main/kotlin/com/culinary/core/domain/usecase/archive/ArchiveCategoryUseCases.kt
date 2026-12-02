@@ -16,13 +16,6 @@ class ListArchiveCategoriesUseCase(
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
 }
 
-/** 按 ID 读取单个分类；用于分类详情页标题与路径解析，避免遍历整棵分类树。 */
-class GetArchiveCategoryUseCase(
-    private val repository: ArchiveCategoryRepository? = null,
-) {
-    suspend operator fun invoke(id: String): ArchiveCategory? = repository?.get(id)
-}
-
 class GetArchiveCategoryForRecordUseCase(
     private val repository: ArchiveCategoryRepository? = null,
 ) {
