@@ -1390,7 +1390,7 @@ private fun hasUnconvertibleArchiveSpecification(
         return false
     }
     val match = Regex(
-        """^\\s*(?:(\\d+(?:[.,]\\d+)?)\\s*[×xX*]\\s*)?(\\d+(?:[.,]\\d+)?)\\s*([^\\s/]+)\\s*/\\s*([^\\s/]+)\\s*$""",
+        """^\s*(?:(\d+(?:[.,]\d+)?)\s*[×xX*]\s*)?(\d+(?:[.,]\d+)?)\s*([^\s/]+)\s*/\s*([^\s/]+)\s*$""",
     ).matchEntire(specification) ?: return false
 
     fun resolve(label: String): StockUnit? =
