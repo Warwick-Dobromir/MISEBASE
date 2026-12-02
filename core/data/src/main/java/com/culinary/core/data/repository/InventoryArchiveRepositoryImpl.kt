@@ -196,7 +196,20 @@ class InventoryArchiveRepositoryImpl
                 }
             }
         override suspend fun findArchiveForSauce(sauceId: String): Outcome<InventoryArchive?> =
-            read { archiveDao.findBySauce(sauceId)?.let { toArchive(it) } }
+            guard {
+                val archives = archiveDao.listBySauce(sauceId)
+                when (archives.size) {
+                    0 -> Outcome.success(null)
+                    1 -> Outcome.success(toArchive(archives.single()))
+                    else ->
+                        Outcome.failure(
+                            CulinaryError.Validation(
+                                field = "archive",
+                                rule = "该酱汁关联了多个库存档案，必须先明确指定出库档案，不能自动选择",
+                            ),
+                        )
+                }
+            }
 
         override suspend fun archiveLinks(archiveId: String): Outcome<List<ArchiveProductLink>> =
             read {
