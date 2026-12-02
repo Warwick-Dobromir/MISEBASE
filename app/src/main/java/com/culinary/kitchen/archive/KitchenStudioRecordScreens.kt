@@ -479,7 +479,8 @@ private fun KitchenStudioRecordScreen(
 ) {
     val draft = state.draft
     var categoryMenuOpen by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }\n    var showArchiveConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showArchiveConfirm by remember { mutableStateOf(false) }
     Column(
         modifier =
             Modifier
@@ -566,7 +567,11 @@ private fun KitchenStudioRecordScreen(
             KitchenStudioKind.COCKTAIL -> {
                 Text("配方与制作", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                 StudioField("基酒 / 风味基底", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
-                if (editable) {\n                    StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, true, minLines = 4) { value -> onDraftChange { current -> current.copy(fieldB = value) } }\n                } else {\n                    CocktailIngredientList(draft.fieldB)\n                }
+                if (editable) {
+                    StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, true, minLines = 4) { value -> onDraftChange { current -> current.copy(fieldB = value) } }
+                } else {
+                    CocktailIngredientList(draft.fieldB)
+                }
                 StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
                 StudioField("杯型 / 冰型", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
                 StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
@@ -597,7 +602,7 @@ private fun KitchenStudioRecordScreen(
                                 ).joinToString("｜")
                                 onDraftChange { current ->
                                     if (current.fieldB.contains(source.id)) current
-                                    else current.copy(fieldB = listOf(current.fieldB, line).filter(String::isNotBlank).joinToString("\\n"))
+                                    else current.copy(fieldB = listOf(current.fieldB, line).filter(String::isNotBlank).joinToString("\n"))
                                 }
                             }.padding(vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
