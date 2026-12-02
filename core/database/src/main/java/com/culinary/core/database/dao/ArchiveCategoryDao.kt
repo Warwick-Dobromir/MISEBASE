@@ -39,7 +39,7 @@ interface ArchiveCategoryDao {
 
     /** 同 library 下同一父分类的兄弟节点（v9 分类管理：同级重名校验与 sort_order 计算）。 */
     @Query(
-        "SELECT * FROM archive_category WHERE library = :library AND parent_id IS :parentId " +
+        "SELECT * FROM archive_category WHERE status = 'ACTIVE' AND library = :library AND parent_id IS :parentId " +
             "ORDER BY sort_order, name",
     )
     suspend fun listByParent(library: String, parentId: String?): List<ArchiveCategoryEntity>
