@@ -75,7 +75,6 @@ import com.culinary.core.designsystem.component.StatusBadge
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
-import com.culinary.core.domain.model.ArchiveCategory
 import com.culinary.core.domain.repository.ArchiveCategoryRepository
 import com.culinary.core.domain.model.ArchiveListFilter
 import com.culinary.core.domain.model.InventoryArchiveRow
@@ -89,11 +88,10 @@ import kotlin.math.pow
 import kotlin.math.sign
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.launch
 
 data class InventoryCategoryUiState(
@@ -223,7 +221,7 @@ class InventoryCategoryViewModel @Inject constructor(
             when (val result = categoryUseCases.rename(id, name)) {
                 is Outcome.Success -> {
                     _uiState.update { it.copy(message = "已重命名为「${result.value.name}」") }
-                    load()
+                    load(force = true)
                 }
                 is Outcome.Failure -> _uiState.update { it.copy(error = InventoryErrorMessages.describe(result.error)) }
             }
@@ -233,7 +231,7 @@ class InventoryCategoryViewModel @Inject constructor(
     fun deleteCategory(id: String) {
         viewModelScope.launch {
             when (val result = categoryUseCases.delete(id)) {
-                is Outcome.Success -> { _uiState.update { it.copy(message = "已删除子库") }; load() }
+                is Outcome.Success -> { _uiState.update { it.copy(message = "已删除子库") }; load(force = true) }
                 is Outcome.Failure -> _uiState.update { it.copy(error = InventoryErrorMessages.describe(result.error)) }
             }
         }
