@@ -220,9 +220,9 @@ fun CulinaryNavHost(
     }
     val detailContext =
         when (currentRoute) {
-            SaucesRoutes.DETAIL -> "酱汁库"
-            IngredientsRoutes.DETAIL -> "食材库"
-            RecipesRoutes.DETAIL -> "菜谱库"
+            SaucesRoutes.DETAIL -> "酱汁"
+            IngredientsRoutes.DETAIL -> "食材"
+            RecipesRoutes.DETAIL -> "菜谱"
             CHAT_ROUTE, CHAT_DETAIL_ROUTE -> "内部通讯"
             KITCHEN_REFERENCE_DETAIL_ROUTE ->
                 when (
