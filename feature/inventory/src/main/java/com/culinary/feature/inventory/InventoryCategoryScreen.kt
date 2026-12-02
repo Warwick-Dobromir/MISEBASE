@@ -80,6 +80,7 @@ import com.culinary.core.domain.model.ArchiveListFilter
 import com.culinary.core.domain.model.InventoryArchiveRow
 import com.culinary.core.domain.model.InventoryCategoryNode
 import com.culinary.core.domain.usecase.inventory.InventoryCategoryUseCases
+import com.culinary.core.domain.usecase.archive.GetArchiveCategoryUseCase
 import com.culinary.core.domain.usecase.inventory.ListInventoryArchivesUseCase
 import com.culinary.core.domain.usecase.inventory.ListInventoryCategoryTreeUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -112,6 +113,7 @@ data class InventoryCategoryUiState(
 class InventoryCategoryViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val listCategoryTree: ListInventoryCategoryTreeUseCase,
+    private val getCategory: GetArchiveCategoryUseCase,
     private val listArchives: ListInventoryArchivesUseCase,
     private val categoryUseCases: InventoryCategoryUseCases,
 ) : ViewModel() {
@@ -160,22 +162,8 @@ class InventoryCategoryViewModel @Inject constructor(
         ))
     }
 
-    private suspend fun findCategory(id: String): ArchiveCategory? {
-        val roots = when (val result = listCategoryTree(null)) {
-            is Outcome.Failure -> return null
-            is Outcome.Success -> result.value
-        }
-        val queue = ArrayDeque(roots)
-        while (queue.isNotEmpty()) {
-            val node = queue.removeFirst()
-            if (node.category.id == id) return node.category
-            when (val nested = listCategoryTree(node.category.id)) {
-                is Outcome.Success -> nested.value.forEach(queue::addLast)
-                is Outcome.Failure -> Unit
-            }
-        }
-        return null
-    }
+    /** 直接按主键读取当前分类，不再从根节点遍历并逐节点查询整棵树。 */
+    private suspend fun findCategory(id: String): ArchiveCategory? = getCategory(id)
 
     fun search(query: String) {
         _uiState.update { it.copy(searchQuery = query, isSearching = query.isNotBlank(), error = null) }
