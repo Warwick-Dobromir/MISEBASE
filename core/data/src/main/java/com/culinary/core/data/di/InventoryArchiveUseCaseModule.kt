@@ -20,6 +20,7 @@ import com.culinary.core.domain.usecase.inventory.ConfirmPendingStockUseCase
 import com.culinary.core.domain.usecase.inventory.CreatePrintJobUseCase
 import com.culinary.core.domain.usecase.inventory.FreezeBatchUseCase
 import com.culinary.core.domain.usecase.inventory.GetInventoryArchiveDetailUseCase
+import com.culinary.core.domain.usecase.inventory.DeleteInventoryArchiveUseCase
 import com.culinary.core.domain.usecase.inventory.GetLocationCapacityLimitUseCase
 import com.culinary.core.domain.usecase.inventory.InventoryCategoryUseCases
 import com.culinary.core.domain.usecase.inventory.InventoryLedgerUseCases
@@ -93,6 +94,13 @@ object InventoryArchiveUseCaseModule {
         repository: InventoryArchiveRepository,
         categoryRepository: ArchiveCategoryRepository,
     ): ListInventoryArchivesUseCase = ListInventoryArchivesUseCase(repository, categoryRepository)
+
+    @Provides
+    @Singleton
+    fun provideDeleteInventoryArchiveUseCase(
+        repository: InventoryArchiveRepository,
+        clock: Clock,
+    ): DeleteInventoryArchiveUseCase = DeleteInventoryArchiveUseCase(repository, clock)
 
     @Provides
     @Singleton
