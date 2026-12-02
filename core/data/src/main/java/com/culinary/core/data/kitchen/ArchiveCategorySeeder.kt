@@ -138,7 +138,8 @@ class ArchiveCategorySeeder
                             raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") || raw.contains("茶") -> "酒水与调饮原料"
                             else -> "粮食、干货与调味"
                         }
-                        Path(root, middle, if (raw == middle) "其他" else raw)
+                        val leaf = if (raw == middle && middle == "酒水与调饮原料") "调酒基底与辅料" else if (raw == middle) "其他" else raw
+                        Path(root, middle, leaf)
                     }
                     "RECIPE" -> when (raw) {
                         "菜谱" -> null
@@ -375,7 +376,7 @@ class ArchiveCategorySeeder
                         Path("动物性食材", "肉类与水产", "肉类"),
                         Path("动物性食材", "乳制品与蛋类", "乳制品"),
                         Path("基础干货与调味", "粮食、干货与调味", "干货与调味"),
-                        Path("饮品原料", "酒水与调饮原料", "饮品原料"),
+                        Path("饮品原料", "酒水与调饮原料", "调酒基底与辅料"),
                     )
                     "RECIPE" -> listOf(
                         Path("基础制备", "汤底与高汤", "汤底 / 高汤"),
