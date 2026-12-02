@@ -145,7 +145,7 @@ jobs:
           # Replace only the APK asset. Do not delete/recreate the release.
           gh release upload "$KEEP_TAG" "$APK" --clobber
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          gh release edit "$KEEP_TAG" --notes "$(printf 'MISEBASE_BUILD_REVISION: %s\\nMISEBASE_APK_SHA256: %s\\n\\n此发行版用于 MISEBASE 应用内更新。Android versionName/versionCode 保持不变。' "$GITHUB_SHA" "$APK_SHA256")"
+          gh release edit "$KEEP_TAG" --notes "$(printf 'MISEBASE_BUILD_REVISION: %s\nMISEBASE_APK_SHA256: %s\n\n此发行版用于 MISEBASE 应用内更新。Android versionName/versionCode 保持不变。' "$GITHUB_SHA" "$APK_SHA256")"
           echo "Published APK for commit ${GITHUB_SHA} (sha256=${APK_SHA256})."
 
           # Historical cleanup is best-effort and cannot invalidate publication.
