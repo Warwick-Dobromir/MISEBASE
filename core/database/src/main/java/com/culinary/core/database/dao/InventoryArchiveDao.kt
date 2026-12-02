@@ -33,8 +33,11 @@ interface InventoryArchiveDao {
     )
     suspend fun listUncategorized(): List<InventoryArchiveEntity>
 
-    @Query("SELECT * FROM inventory_archive WHERE sauce_id = :sauceId LIMIT 1")
-    suspend fun findBySauce(sauceId: String): InventoryArchiveEntity?
+    @Query(
+        "SELECT * FROM inventory_archive WHERE sauce_id = :sauceId " +
+            "AND status = 'ACTIVE' AND deleted_at IS NULL ORDER BY id",
+    )
+    suspend fun listBySauce(sauceId: String): List<InventoryArchiveEntity>
 
     @Query("SELECT * FROM inventory_archive WHERE normalized_name = :normalizedName AND deleted_at IS NULL LIMIT 1")
     suspend fun findByNormalizedName(normalizedName: String): InventoryArchiveEntity?
