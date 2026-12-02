@@ -76,6 +76,21 @@ class KitchenStudioSeedSeeder
                         is Outcome.Success -> Unit
                         is Outcome.Failure -> error("Failed to seed ingredient ${seed.name}: ${saved.error}")
                     }
+                    val ingredientCategoryId = ensureCategoryPath(
+                        "INGREDIENT",
+                        listOf("食材原料", "饮品与酒水原料", "酒水与调饮原料"),
+                        now,
+                    )
+                    assignmentDao.insert(
+                        ArchiveCategoryAssignmentEntity(
+                            id = stableId("ASSIGN:INGREDIENT:$id"),
+                            recordKind = "INGREDIENT",
+                            recordId = id,
+                            categoryId = ingredientCategoryId,
+                            createdAt = now,
+                            updatedAt = now,
+                        ),
+                    )
                 }
 
                 val cocktailIds = COCKTAILS.map { stableId(it.seedId) }
