@@ -363,7 +363,7 @@ class ArchiveEditViewModel
                     state.purchaseSpecification.isBlank() ||
                         state.purchaseSpecification == state.packageLabel
                 val inferredPackageUnitId = inferArchivePackageUnitId(value, state.options.units)
-                var updated = state.copy(
+                val updated = state.copy(
                     packageLabel = value,
                     purchaseSpecification = if (shouldSyncPurchaseSpecification) value else state.purchaseSpecification,
                     unitId = if (state.unitIdAutoSelected) inferredPackageUnitId.orEmpty() else state.unitId,
@@ -1403,7 +1403,7 @@ private fun normalizeArchiveConversionRows(
  * 从“500g/盒”或“2×500g/盒”中识别包装单位。
  * 只接受单位库中唯一匹配且启用的单位；模糊匹配时不自动选择。
  */
-private fun inferArchivePackageUnitId(
+internal fun inferArchivePackageUnitId(
     specification: String,
     units: List<StockUnit>,
 ): String? {
