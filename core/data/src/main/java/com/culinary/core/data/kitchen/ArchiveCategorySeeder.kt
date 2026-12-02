@@ -169,16 +169,33 @@ class ArchiveCategorySeeder
                     arrayOf(targetLeafId, now, oldId),
                 )
                 if (oldId != targetRootId) {
+                    // 旧分类的子节点迁入预设根时，可能与预设目录中已有的同名兄弟节点冲突。
+                    // 只迁移不会触发唯一索引的节点；冲突节点及其子树留在原根下，
+                    // 并保留原根为 ACTIVE，避免丢分类或让整个启动事务回滚。
                     db.execSQL(
-                        "UPDATE archive_category SET parent_id = ?, updated_at = ?, revision = revision + 1 " +
-                            "WHERE parent_id = ? AND status = 'ACTIVE'",
-                        arrayOf(targetRootId, now, oldId),
+                        "UPDATE archive_category AS legacy_child " +
+                            "SET parent_id = ?, updated_at = ?, revision = revision + 1 " +
+                            "WHERE legacy_child.parent_id = ? AND legacy_child.status = 'ACTIVE' " +
+                            "AND NOT EXISTS (" +
+                            "SELECT 1 FROM archive_category AS target_sibling " +
+                            "WHERE target_sibling.library = legacy_child.library " +
+                            "AND target_sibling.parent_id = ? " +
+                            "AND target_sibling.normalized_name = legacy_child.normalized_name " +
+                            "AND target_sibling.status = 'ACTIVE' AND target_sibling.id <> legacy_child.id" +
+                            ")",
+                        arrayOf(targetRootId, now, oldId, targetRootId),
                     )
-                    db.execSQL(
-                        "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, revision = revision + 1 " +
-                            "WHERE id = ?",
-                        arrayOf(now, oldId),
-                    )
+                    val hasRemainingChildren = db.query(
+                        "SELECT 1 FROM archive_category WHERE parent_id = ? AND status = 'ACTIVE' LIMIT 1",
+                        arrayOf(oldId),
+                    ).useRows { it.moveToFirst() }
+                    if (!hasRemainingChildren) {
+                        db.execSQL(
+                            "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, revision = revision + 1 " +
+                                "WHERE id = ?",
+                            arrayOf(now, oldId),
+                        )
+                    }
                 }
             }
             putMetadata(db, INVENTORY_PRESET_KEY, INVENTORY_PRESET_VERSION)
