@@ -34,7 +34,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.common.Outcome
-import com.culinary.core.designsystem.component.ArchiveListItem
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.component.Eyebrow
 import com.culinary.core.designsystem.component.StatusTone
@@ -184,7 +183,7 @@ private fun ArchiveListScreen(
                 CulinaryTextButton(text = "＋ 新建档案", onClick = onNewArchive)
             }
             Text(
-                text = "共 \${state.total} 个档案 · 当前显示 \${state.rows.size} 个",
+                text = "共 ${state.total} 个档案 · 当前显示 ${state.rows.size} 个",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = CulinarySpacing.xs),
@@ -339,7 +338,7 @@ private fun ArchiveListRowItem(
                 val details = listOfNotNull(
                     row.archive.englishName?.takeIf { it.isNotBlank() },
                     row.categoryName ?: "未分类",
-                    "\${row.batchCount} 个批次",
+                    "${row.batchCount} 个批次",
                 )
                 Text(
                     text = details.joinToString(" · "),
@@ -358,7 +357,7 @@ private fun ArchiveListRowItem(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = " \${row.archive.stockUnit.symbol}",
+                        text = " ${row.archive.stockUnit.symbol}",
                         style = CulinaryTextStyles.unit,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 2.dp),
