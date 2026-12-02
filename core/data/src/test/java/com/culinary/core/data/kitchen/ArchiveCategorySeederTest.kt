@@ -60,6 +60,21 @@ class ArchiveCategorySeederTest {
             assertThat(activePresetRootCount()).isEqualTo(12)
         }
 
+    @Test
+    fun `legacy test cleanup preserves formal child when promotion would collide`() =
+        runBlocking {
+            insertCategory("preset-vegetable-root", null, "蔬菜与菌菇")
+            insertCategory("legacy-test-group", null, "测试分类")
+            insertCategory("formal-child-under-test", "legacy-test-group", "蔬菜与菌菇")
+
+            val result = seeder.ensureSeeded()
+
+            assertThat(result).isInstanceOf(Outcome.Success::class.java)
+            assertThat(parentOf("formal-child-under-test")).isEqualTo("legacy-test-group")
+            assertThat(parentOf("legacy-test-group")).isNull()
+            assertThat(activePresetRootCount()).isEqualTo(12)
+        }
+
     private fun insertLegacyRoot(id: String, name: String) {
         insertCategory(id, null, name)
     }
