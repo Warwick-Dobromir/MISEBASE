@@ -168,7 +168,7 @@ class ArchiveQuantityConverter(
     ): ConversionResolution {
         val units = unitRepository.all()
         val adjacency = mutableMapOf<UnitId, MutableList<Pair<UnitId, Double>>>()
-        val pattern = Regex("""^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(.+?)\\s*=\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(.+?)\\s*$""")
+        val pattern = Regex("""^\s*([0-9]+(?:\.[0-9]+)?)\s*(.+?)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(.+?)\s*$""")
 
         fun resolve(label: String): Unit? =
             units.filter {
@@ -177,21 +177,34 @@ class ArchiveQuantityConverter(
                     label.trim().equals(it.code, ignoreCase = true)
             }.singleOrNull()
 
+        var invalidRow = false
         expression.orEmpty().lineSequence().forEach { raw ->
-            val match = pattern.matchEntire(raw.trim()) ?: return@forEach
+            if (raw.isBlank()) return@forEach
+            val match = pattern.matchEntire(raw.trim())
+            if (match == null) {
+                invalidRow = true
+                return@forEach
+            }
             val leftAmount = match.groupValues[1].toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO }
-                ?: return@forEach
             val rightAmount = match.groupValues[3].toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO }
-                ?: return@forEach
-            val leftUnit = resolve(match.groupValues[2]) ?: return@forEach
-            val rightUnit = resolve(match.groupValues[4]) ?: return@forEach
-            if (leftUnit.id == rightUnit.id) return@forEach
+            val leftUnit = resolve(match.groupValues[2])
+            val rightUnit = resolve(match.groupValues[4])
+            if (leftAmount == null || rightAmount == null || leftUnit == null || rightUnit == null ||
+                leftUnit.id == rightUnit.id
+            ) {
+                invalidRow = true
+                return@forEach
+            }
             val rightPerLeft = rightAmount.divide(leftAmount, 18, RoundingMode.HALF_UP).toDouble()
-            if (!rightPerLeft.isFinite() || rightPerLeft <= 0.0) return@forEach
+            if (!rightPerLeft.isFinite() || rightPerLeft <= 0.0) {
+                invalidRow = true
+                return@forEach
+            }
             adjacency.getOrPut(leftUnit.id) { mutableListOf() }.add(rightUnit.id to rightPerLeft)
             adjacency.getOrPut(rightUnit.id) { mutableListOf() }.add(leftUnit.id to (1.0 / rightPerLeft))
         }
 
+        if (invalidRow) return ConversionResolution(conflict = true)
         if (adjacency.isEmpty()) return ConversionResolution()
         val factors = mutableMapOf(source.id to 1.0)
         val queue = ArrayDeque<UnitId>()

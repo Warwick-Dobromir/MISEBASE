@@ -1212,7 +1212,7 @@ private fun generateDefaultArchiveConversion(
 ): String? {
     if (specification.isBlank() || stockUnitId.isBlank()) return null
     val match = Regex(
-        """^\\s*(?:(\\d+(?:[.,]\\d+)?)\\s*[×xX*]\\s*)?(\\d+(?:[.,]\\d+)?)\\s*([^\\s/]+)\\s*/\\s*([^\\s/]+)\\s*$""",
+        """^\s*(?:(\d+(?:[.,]\d+)?)\s*[×xX*]\s*)?(\d+(?:[.,]\d+)?)\s*([^\s/]+)\s*/\s*([^\s/]+)\s*$""",
     ).matchEntire(specification) ?: return null
     val multiplier = match.groupValues[1].ifBlank { "1" }.replace(',', '.').toBigDecimalOrNull() ?: return null
     val amount = match.groupValues[2].replace(',', '.').toBigDecimalOrNull() ?: return null
