@@ -886,6 +886,7 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
                 navController.currentBackStackEntry?.savedStateHandle?.set("archive_barcode_current", currentBarcode)
                 navController.navigate(ARCHIVE_BARCODE_SCAN_ROUTE)
             },
+            onDeleted = { navController.popBackStack() },
         )
     }
     composable(

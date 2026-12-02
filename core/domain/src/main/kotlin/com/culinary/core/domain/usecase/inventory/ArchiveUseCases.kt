@@ -518,3 +518,13 @@ class ListArchiveProductLinksUseCase(
     suspend operator fun invoke(archiveId: String): Outcome<List<ArchiveProductLink>> =
         repository.archiveLinks(archiveId)
 }
+
+
+/** 删除零库存档案；库存校验由 Repository 在写入边界再次执行。 */
+class DeleteInventoryArchiveUseCase(
+    private val repository: InventoryArchiveRepository,
+    private val clock: Clock,
+) {
+    suspend operator fun invoke(archiveId: String): Outcome<Unit> =
+        repository.softDeleteArchive(archiveId, clock.now())
+}

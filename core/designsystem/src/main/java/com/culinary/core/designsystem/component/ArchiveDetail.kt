@@ -73,6 +73,7 @@ fun ArchiveDetailBar(
     backLabel: String? = null,
     issueLabel: String? = null,
     onIssue: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -109,6 +110,18 @@ fun ArchiveDetailBar(
                         .clickable(role = Role.Button, onClick = onIssue)
                         .defaultMinSize(minHeight = 44.dp)
                         .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.sm),
+                )
+            }
+            if (onDelete != null) {
+                Icon(
+                    imageVector = CulinaryIcons.Trash,
+                    contentDescription = "删除库存档案",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = onDelete)
+                        .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                        .padding(horizontal = CulinarySpacing.xs, vertical = CulinarySpacing.sm)
+                        .size(20.dp),
                 )
             }
             Text(
