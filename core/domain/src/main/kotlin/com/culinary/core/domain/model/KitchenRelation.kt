@@ -8,6 +8,9 @@ enum class KitchenRecordKind {
     TECHNIQUE,
     PRODUCTION_STANDARD,
     STORAGE_STANDARD,
+    COCKTAIL,
+    SEASONAL_MENU,
+    HISTORICAL_MENU,
 }
 
 /** 一条可跳转的厨房档案关系；标签在导入时快照，ID 用于精确定位。 */
