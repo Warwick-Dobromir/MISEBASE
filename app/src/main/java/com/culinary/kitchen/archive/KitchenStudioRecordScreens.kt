@@ -99,22 +99,35 @@ class KitchenStudioRecordViewModel
         private var currentKind: KitchenStudioKind = KitchenStudioKind.COCKTAIL
         private var currentId: String? = null
 
-        fun load(kindValue: String, id: String?) {
+        fun load(kindValue: String, id: String?, editable: Boolean) {
             val kind = KitchenStudioKind.from(kindValue)
             if (currentKind == kind && currentId == id && !mutableState.value.loading) return
             currentKind = kind
             currentId = id
             viewModelScope.launch {
                 val categories = categoryDao.listActive(kind.library.name)
-                val record = id?.let { recordDao.find(kind.value, it) }
-                mutableState.value =
-                    KitchenStudioUiState(
-                        record = record,
-                        categories = categories,
-                        draft = record?.toDraft(kind) ?: KitchenStudioDraft(),
-                        loading = false,
-                        error = if (id != null && record == null) "未找到这条记录" else null,
-                    )
+                if (id != null && !editable) {
+                    recordDao.observeRecord(kind.value, id).collect { record ->
+                        mutableState.value =
+                            mutableState.value.copy(
+                                record = record,
+                                categories = categories,
+                                draft = record?.toDraft(kind) ?: KitchenStudioDraft(),
+                                loading = false,
+                                error = if (record == null) "未找到这条记录" else null,
+                            )
+                    }
+                } else {
+                    val record = id?.let { recordDao.find(kind.value, it) }
+                    mutableState.value =
+                        KitchenStudioUiState(
+                            record = record,
+                            categories = categories,
+                            draft = record?.toDraft(kind) ?: KitchenStudioDraft(),
+                            loading = false,
+                            error = if (id != null && record == null) "未找到这条记录" else null,
+                        )
+                }
             }
         }
 
@@ -321,7 +334,7 @@ fun KitchenStudioRecordRoute(
     viewModel: KitchenStudioRecordViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
-    LaunchedEffect(kind, id) { viewModel.load(kind, id) }
+    LaunchedEffect(kind, id, editable) { viewModel.load(kind, id, editable) }
     KitchenStudioRecordScreen(
         kind = KitchenStudioKind.from(kind),
         state = state,
