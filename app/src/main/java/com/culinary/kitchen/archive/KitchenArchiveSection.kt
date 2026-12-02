@@ -39,6 +39,30 @@ enum class KitchenArchiveSection(
         searchHintRes = R.string.kitchen_library_search_recipes,
         newLabelRes = R.string.kitchen_library_new_recipe,
     ),
+    COCKTAILS(
+        routeValue = "cocktails",
+        kind = KitchenArchiveKind.COCKTAIL,
+        titleRes = R.string.kitchen_library_title_cocktails,
+        subtitleRes = R.string.kitchen_library_subtitle_cocktails,
+        searchHintRes = R.string.kitchen_library_search_cocktails,
+        newLabelRes = R.string.kitchen_library_new_cocktail,
+    ),
+    SEASONAL_MENUS(
+        routeValue = "seasonal-menus",
+        kind = KitchenArchiveKind.SEASONAL_MENU,
+        titleRes = R.string.kitchen_library_title_seasonal_menus,
+        subtitleRes = R.string.kitchen_library_subtitle_seasonal_menus,
+        searchHintRes = R.string.kitchen_library_search_seasonal_menus,
+        newLabelRes = R.string.kitchen_library_new_seasonal_menu,
+    ),
+    HISTORICAL_MENUS(
+        routeValue = "historical-menus",
+        kind = KitchenArchiveKind.HISTORICAL_MENU,
+        titleRes = R.string.kitchen_library_title_historical_menus,
+        subtitleRes = R.string.kitchen_library_subtitle_historical_menus,
+        searchHintRes = R.string.kitchen_library_search_historical_menus,
+        newLabelRes = R.string.kitchen_library_new_historical_menu,
+    ),
     ;
 
     companion object {
@@ -55,6 +79,9 @@ fun KitchenArchiveKind.typeLabelRes(): Int =
         KitchenArchiveKind.TECHNIQUE -> R.string.kitchen_type_technique
         KitchenArchiveKind.PRODUCTION_STANDARD -> R.string.kitchen_type_production_standard
         KitchenArchiveKind.STORAGE_STANDARD -> R.string.kitchen_type_storage_standard
+        KitchenArchiveKind.COCKTAIL -> R.string.kitchen_type_cocktail
+        KitchenArchiveKind.SEASONAL_MENU -> R.string.kitchen_type_seasonal_menu
+        KitchenArchiveKind.HISTORICAL_MENU -> R.string.kitchen_type_historical_menu
     }
 
 @StringRes
@@ -80,6 +107,9 @@ fun KitchenArchiveKind.toReferenceType(): KitchenReferenceType? =
         KitchenArchiveKind.SAUCE,
         KitchenArchiveKind.INGREDIENT,
         KitchenArchiveKind.RECIPE,
+        KitchenArchiveKind.COCKTAIL,
+        KitchenArchiveKind.SEASONAL_MENU,
+        KitchenArchiveKind.HISTORICAL_MENU,
         -> null
     }
 
