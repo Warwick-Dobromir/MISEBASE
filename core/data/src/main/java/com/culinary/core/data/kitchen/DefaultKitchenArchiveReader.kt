@@ -2,6 +2,8 @@ package com.culinary.core.data.kitchen
 
 import com.culinary.core.database.dao.ArchiveCategoryAssignmentDao
 import com.culinary.core.database.dao.ArchiveCategoryDao
+import com.culinary.core.database.dao.KitchenStudioRecordDao
+import com.culinary.core.database.entity.KitchenStudioRecordEntity
 import com.culinary.core.database.entity.ArchiveCategoryEntity
 import com.culinary.core.domain.model.Ingredient
 import com.culinary.core.domain.model.KitchenReference
@@ -31,6 +33,7 @@ class DefaultKitchenArchiveReader
         private val listKitchenReferences: ListKitchenReferencesUseCase,
         private val categoryDao: ArchiveCategoryDao,
         private val assignmentDao: ArchiveCategoryAssignmentDao,
+        private val studioRecordDao: KitchenStudioRecordDao,
     ) : KitchenArchiveReader {
         override fun observeCategories(library: KitchenArchiveKind): Flow<List<KitchenArchiveCategory>> =
             combine(categoryDao.observeAllActive(), assignmentDao.observeAll()) { categories, assignments ->
@@ -72,10 +75,11 @@ class DefaultKitchenArchiveReader
                 ) { sauces, ingredients, recipes, references ->
                     RawLists(sauces, ingredients, recipes, references)
                 }
-            return combine(lists, categoryDao.observeAllActive(), assignmentDao.observeAll()) {
+            return combine(lists, categoryDao.observeAllActive(), assignmentDao.observeAll(), studioRecordDao.observeAll()) {
                 raw,
                 categories,
                 assignments,
+                studioRecords,
                 ->
                 val categoryById = categories.associateBy { it.id }
                 val assignmentByRecord =
@@ -92,6 +96,9 @@ class DefaultKitchenArchiveReader
                     }
                     raw.references.forEach { reference ->
                         add(reference.toArchiveEntry(categoryById, assignmentByRecord))
+                    }
+                    studioRecords.forEach { record ->
+                        add(record.toArchiveEntry(categoryById, assignmentByRecord))
                     }
                 }
             }
@@ -232,6 +239,37 @@ class DefaultKitchenArchiveReader
                 cursor = cursor.parentId?.let(categoryById::get)
             }
             return path
+        }
+
+
+        private fun KitchenStudioRecordEntity.toArchiveEntry(
+            categoryById: Map<String, ArchiveCategoryEntity>,
+            assignments: Map<Pair<String, String>, com.culinary.core.database.entity.ArchiveCategoryAssignmentEntity>,
+        ): KitchenArchiveEntry {
+            val archiveKind =
+                when (kind) {
+                    "COCKTAIL" -> KitchenArchiveKind.COCKTAIL
+                    "SEASONAL_MENU" -> KitchenArchiveKind.SEASONAL_MENU
+                    "HISTORICAL_MENU" -> KitchenArchiveKind.HISTORICAL_MENU
+                    else -> return KitchenArchiveEntry(
+                        id = id,
+                        kind = KitchenArchiveKind.COCKTAIL,
+                        name = name,
+                        subtitle = subtitle,
+                        category = null,
+                        searchText = name,
+                    )
+                }
+            return entry(
+                kind = archiveKind,
+                id = id,
+                name = name,
+                subtitle = subtitle ?: description,
+                legacyCategory = categoryId?.let(categoryById::get)?.name,
+                searchText = listOfNotNull(name, englishName, subtitle, description, detailsJson).joinToString(" "),
+                categoryById = categoryById,
+                assignments = assignments,
+            )
         }
 
         private fun KitchenReferenceKind.toArchiveKind(): KitchenArchiveKind =
