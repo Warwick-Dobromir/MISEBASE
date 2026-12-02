@@ -601,6 +601,8 @@ class ArchiveCategorySeeder
         private fun <T> Cursor.useRows(block: (Cursor) -> T): T = use(block)
 
         private companion object {
+            const val INVENTORY_PRESET_KEY = "inventory_category_preset_version"
+            const val INVENTORY_PRESET_VERSION = "1"
             const val TEST_BATCH = "UI-CATEGORY-TEST-V1"
             const val TEST_STATE_KEY = "archive_category_test_state"
             const val TEST_STATE_DISABLED = "disabled"
