@@ -289,6 +289,26 @@ private fun RequirementRow(line: RequirementPreviewLine) {
                 tone = if (line.isOptional) StatusTone.Warning else StatusTone.Neutral,
             )
         }
+        when {
+            line.productCandidateCount == 0 -> Text(
+                text = "尚未关联库存商品；当前按未配置处理",
+                style = MaterialTheme.typography.bodySmall,
+                color = CulinaryColorScheme.current.danger,
+                modifier = Modifier.padding(top = CulinarySpacing.xxs),
+            )
+            line.productCandidateCount > 1 -> Text(
+                text = "关联了 ${line.productCandidateCount} 个商品，尚未指定本菜谱使用哪一个",
+                style = MaterialTheme.typography.bodySmall,
+                color = CulinaryColorScheme.current.danger,
+                modifier = Modifier.padding(top = CulinarySpacing.xxs),
+            )
+            line.productName != null -> Text(
+                text = "库存商品：${line.productName}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = CulinarySpacing.xxs),
+            )
+        }
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text =
