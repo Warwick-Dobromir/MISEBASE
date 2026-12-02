@@ -213,6 +213,8 @@ class ArchiveCategorySeeder
                 "HISTORICAL_MENU" to "历史菜单",
             )
 
+            val now = clock.now().toEpochMilli()
+
             fun ensurePath(library: String, path: Path, sortOrder: Int): String {
                 val libraryEntry = when (library) {
                     "SAUCE" -> "酱汁"
@@ -246,7 +248,7 @@ class ArchiveCategorySeeder
                     arrayOf(targetId, now, oldId),
                 )
                 val oldChildren = db.query(
-                    "SELECT id, normalized_name FROM archive_category WHERE parent_id = ? ORDER BY sort_order, id",
+                    "SELECT id, normalized_name FROM archive_category WHERE parent_id = ? AND status = 'ACTIVE' ORDER BY sort_order, id",
                     arrayOf(oldId),
                 ).useRows { cursor ->
                     buildList {
@@ -269,8 +271,7 @@ class ArchiveCategorySeeder
                     } else {
                         mergeCategoryTree(childId, matchingTarget)
                         db.execSQL(
-                            "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', updated_at = ?, " +
-                                "revision = revision + 1 WHERE id = ?",
+                            "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
                             arrayOf(now, childId),
                         )
                     }
@@ -287,29 +288,51 @@ class ArchiveCategorySeeder
                 }
                 duplicateRoots.forEach { duplicateRootId ->
                     val children = db.query(
-                        "SELECT id, normalized_name FROM archive_category WHERE parent_id = ? ORDER BY sort_order, id",
+                        "SELECT id FROM archive_category WHERE parent_id = ? AND status = 'ACTIVE' ORDER BY sort_order, id",
                         arrayOf(duplicateRootId),
-                    ).useRows { cursor ->
-                        buildList {
-                            while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1))
+                    ).useRows { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+                    children.forEach { childId ->
+                        val childName = db.query(
+                            "SELECT name FROM archive_category WHERE id = ?",
+                            arrayOf(childId),
+                        ).useRows { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else "" }
+                        val mappedRootName = when (library) {
+                            "SAUCE" -> when (childName) {
+                                "基础母酱" -> "基础酱汁"
+                                "冷制酱汁" -> "冷制与调味酱汁"
+                                "复合酱汁" -> "复合酱汁"
+                                else -> childName
+                            }
+                            "INGREDIENT" -> when (childName) {
+                                "蔬果与香草" -> "植物性食材"
+                                "肉类与水产", "乳制品与蛋类" -> "动物性食材"
+                                "粮食、干货与调味" -> "基础干货与调味"
+                                "饮品与酒水原料" -> "饮品原料"
+                                else -> childName
+                            }
+                            "SEASONAL_MENU" -> "年度菜单"
+                            "HISTORICAL_MENU" -> "历史归档"
+                            else -> childName
                         }
-                    }
-                    children.forEach { (childId, normalizedName) ->
-                        val existingRootChild = db.query(
+                        val mappedRoot = db.query(
                             "SELECT id FROM archive_category WHERE library = ? AND parent_id IS NULL " +
-                                "AND normalized_name = ? AND id <> ? AND status = 'ACTIVE' LIMIT 1",
-                            arrayOf(library, normalizedName, duplicateRootId),
+                                "AND normalized_name = ? AND status = 'ACTIVE' LIMIT 1",
+                            arrayOf(library, normalize(mappedRootName)),
                         ).useRows { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-                        if (existingRootChild == null) {
+                        if (mappedRoot != null && library in listOf("SEASONAL_MENU", "HISTORICAL_MENU")) {
                             db.execSQL(
-                                "UPDATE archive_category SET parent_id = NULL, updated_at = ?, revision = revision + 1 WHERE id = ?",
+                                "UPDATE archive_category SET parent_id = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
+                                arrayOf(mappedRoot, now, childId),
+                            )
+                        } else if (mappedRoot != null && mappedRoot != childId) {
+                            mergeCategoryTree(childId, mappedRoot)
+                            db.execSQL(
+                                "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
                                 arrayOf(now, childId),
                             )
                         } else {
-                            mergeCategoryTree(childId, existingRootChild)
                             db.execSQL(
-                                "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', updated_at = ?, " +
-                                    "revision = revision + 1 WHERE id = ?",
+                                "UPDATE archive_category SET parent_id = NULL, updated_at = ?, revision = revision + 1 WHERE id = ?",
                                 arrayOf(now, childId),
                             )
                         }
@@ -331,8 +354,6 @@ class ArchiveCategorySeeder
                     }
                 }
             }
-            val now = clock.now().toEpochMilli()
-
             libraries.forEach { library ->
                 val paths = when (library) {
                     "SAUCE" -> listOf(
