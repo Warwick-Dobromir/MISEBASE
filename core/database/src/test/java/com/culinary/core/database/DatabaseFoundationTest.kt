@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.google.common.truth.Truth.assertThat
+import com.culinary.core.database.seed.seedUnits
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Before
