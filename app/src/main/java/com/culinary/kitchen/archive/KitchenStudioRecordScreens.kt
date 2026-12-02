@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -676,6 +677,118 @@ private fun KitchenStudioRecordScreen(
         }
     }
 }
+
+
+private fun parseStudioDate(value: String): Long? =
+    value.trim().takeIf(String::isNotEmpty)?.let {
+        runCatching {
+            SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { isLenient = false }.parse(it)?.time
+        }.getOrNull()
+    }
+
+private fun formatStudioDate(value: Long): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(value))
+
+private fun formatStudioDateTime(value: Long): String =
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(value))
+
+@Composable
+private fun CocktailIngredientList(value: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("配方组成", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        value.lineSequence().filter { it.isNotBlank() }.forEach { line ->
+            val parts = line.split("｜")
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(parts.firstOrNull().orEmpty(), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    listOfNotNull(parts.getOrNull(1), parts.getOrNull(2)).joinToString(" "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        }
+    }
+}
+
+@Composable
+private fun SeasonalMenuItems(detailsJson: String) {
+    val items = remember(detailsJson) {
+        runCatching {
+            val array = JSONObject(detailsJson).optJSONArray("items") ?: JSONArray()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    add(
+                        MenuDisplayItem(
+                            category = item.optString("category"),
+                            name = item.optString("name"),
+                            priceMinor = item.optLong("priceMinor"),
+                            description = item.optString("description"),
+                            sourceKind = item.optString("sourceKind"),
+                            sortOrder = item.optInt("sortOrder", index),
+                        ),
+                    )
+                }
+            }.sortedBy(MenuDisplayItem::sortOrder)
+        }.getOrDefault(emptyList())
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("菜单项目", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        var currentCategory = ""
+        items.forEach { item ->
+            if (item.category != currentCategory) {
+                currentCategory = item.category
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    currentCategory.ifBlank { "其他" }.uppercase(Locale.ROOT),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 1.1.sp,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    if (item.description.isNotBlank()) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        if (item.sourceKind == "COCKTAIL") "制作资料 · 调酒" else "制作资料 · 菜谱",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    "¥" + String.format(Locale.ROOT, "%.2f", item.priceMinor / 100.0),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(Modifier.height(9.dp))
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        }
+        if (items.isEmpty()) {
+            Text("尚未添加菜单项目", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private data class MenuDisplayItem(
+    val category: String,
+    val name: String,
+    val priceMinor: Long,
+    val description: String,
+    val sourceKind: String,
+    val sortOrder: Int,
+)
 
 @Composable
 private fun StudioField(
