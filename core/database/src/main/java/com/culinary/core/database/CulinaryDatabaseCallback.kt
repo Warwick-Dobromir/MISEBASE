@@ -33,6 +33,29 @@ class CulinaryDatabaseCallback : RoomDatabase.Callback() {
                     "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL))",
             )
             db.execSQL(
+                "DELETE FROM inventory_freeze_record WHERE batch_id IN (SELECT id FROM inventory_batch " +
+                    "WHERE archive_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inventory_archive " +
+                    "WHERE inventory_archive.id = inventory_batch.archive_id AND inventory_archive.status = 'ACTIVE' " +
+                    "AND inventory_archive.deleted_at IS NULL))",
+            )
+            db.execSQL(
+                "DELETE FROM inventory_location_transfer WHERE batch_id IN (SELECT id FROM inventory_batch " +
+                    "WHERE archive_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inventory_archive " +
+                    "WHERE inventory_archive.id = inventory_batch.archive_id AND inventory_archive.status = 'ACTIVE' " +
+                    "AND inventory_archive.deleted_at IS NULL))",
+            )
+            db.execSQL(
+                "DELETE FROM inventory_reservation WHERE batch_id IN (SELECT id FROM inventory_batch " +
+                    "WHERE archive_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inventory_archive " +
+                    "WHERE inventory_archive.id = inventory_batch.archive_id AND inventory_archive.status = 'ACTIVE' " +
+                    "AND inventory_archive.deleted_at IS NULL))",
+            )
+            db.execSQL(
+                "DELETE FROM inventory_stocktake_line WHERE archive_id IS NULL OR NOT EXISTS (" +
+                    "SELECT 1 FROM inventory_archive WHERE inventory_archive.id = inventory_stocktake_line.archive_id " +
+                    "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL)",
+            )
+            db.execSQL(
                 "DELETE FROM inventory_batch WHERE archive_id IS NOT NULL AND NOT EXISTS (" +
                     "SELECT 1 FROM inventory_archive WHERE inventory_archive.id = inventory_batch.archive_id " +
                     "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL) " +
