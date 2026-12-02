@@ -100,6 +100,18 @@ class IssuePlanningTest {
         }
 
     @Test
+    fun `recipe issue plan fails when expanded ingredients cannot cover the sauce gap`() =
+        runBlocking {
+            seedColdButterSauce(sauceStock = 0.0)
+            repository.batches["butter-batch"] =
+                repository.batches.getValue("butter-batch").copy(onHand = 10.0)
+
+            val error = buildRecipePlan(RECIPE_VERSION, 1.0).failureError()
+
+            assertThat(error.code).isEqualTo(ErrorCode.INV_003)
+        }
+
+    @Test
     fun `a small sauce gap rounds production up to the minimum batch size`() =
         runBlocking {
             seedColdButterSauce(sauceStock = 35.0)
