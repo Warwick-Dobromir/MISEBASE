@@ -77,19 +77,16 @@ import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
 import com.culinary.core.domain.model.ArchiveCategory
 import com.culinary.core.domain.model.ArchiveListFilter
-import com.culinary.core.domain.model.ArchiveLibrary
 import com.culinary.core.domain.model.InventoryArchiveRow
 import com.culinary.core.domain.model.InventoryCategoryNode
 import com.culinary.core.domain.usecase.inventory.InventoryCategoryUseCases
 import com.culinary.core.domain.usecase.inventory.ListInventoryArchivesUseCase
 import com.culinary.core.domain.usecase.inventory.ListInventoryCategoryTreeUseCase
-import com.culinary.core.domain.usecase.archive.ListArchiveCategoriesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.pow
 import kotlin.math.sign
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -115,7 +112,6 @@ data class InventoryCategoryUiState(
 class InventoryCategoryViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val listCategoryTree: ListInventoryCategoryTreeUseCase,
-    private val listCategories: ListArchiveCategoriesUseCase,
     private val listArchives: ListInventoryArchivesUseCase,
     private val categoryUseCases: InventoryCategoryUseCases,
 ) : ViewModel() {
@@ -124,6 +120,7 @@ class InventoryCategoryViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(InventoryCategoryUiState(categoryId = categoryId))
     val uiState: StateFlow<InventoryCategoryUiState> = _uiState.asStateFlow()
 
+    init { load() }
 
     fun load() {
         viewModelScope.launch {
@@ -163,14 +160,22 @@ class InventoryCategoryViewModel @Inject constructor(
         ))
     }
 
-    /**
-     * 从一次性分类快照中定位当前节点。
-     *
-     * 不再从根节点开始逐层调用 listCategoryTree：旧实现会对每个访问过的节点
-     * 单独查询数据库，最坏形成 O(N) 次 Room 往返，四级分类数量较多时会明显卡顿。
-     */
-    private suspend fun findCategory(id: String): ArchiveCategory? =
-        listCategories(ArchiveLibrary.INVENTORY).first().firstOrNull { it.id == id }
+    private suspend fun findCategory(id: String): ArchiveCategory? {
+        val roots = when (val result = listCategoryTree(null)) {
+            is Outcome.Failure -> return null
+            is Outcome.Success -> result.value
+        }
+        val queue = ArrayDeque(roots)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.category.id == id) return node.category
+            when (val nested = listCategoryTree(node.category.id)) {
+                is Outcome.Success -> nested.value.forEach(queue::addLast)
+                is Outcome.Failure -> Unit
+            }
+        }
+        return null
+    }
 
     fun search(query: String) {
         _uiState.update { it.copy(searchQuery = query, isSearching = query.isNotBlank(), error = null) }
