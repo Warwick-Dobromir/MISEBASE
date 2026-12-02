@@ -102,8 +102,10 @@ class KitchenStudioSeedSeeder
                     }
                     val categoryId = ensureCategoryPath("COCKTAIL", categoryPath, now)
                     val recordId = stableId(seed.seedId)
-                    if (recordDao.find("COCKTAIL", recordId) == null) {
-                        val detail = cocktailDetails(seed)
+                    val photo = cocktailPhoto(seed.seedId)
+                    val existingRecord = recordDao.find("COCKTAIL", recordId)
+                    if (existingRecord == null) {
+                        val detail = cocktailDetails(seed, photo)
                         insertRecord(
                             KitchenStudioRecordEntity(
                                 id = recordId,
@@ -113,12 +115,25 @@ class KitchenStudioSeedSeeder
                                 englishName = seed.englishName,
                                 subtitle = if (seed.alcoholic) "含酒精 · ${seed.style}" else "无酒精 · ${seed.style}",
                                 description = seed.description,
+                                imageUri = photo?.uri,
                                 detailsJson = detail.toString(),
                                 sortOrder = index,
                                 createdAt = now,
                                 updatedAt = now,
                             ),
                             now,
+                        )
+                    } else if (photo != null && existingRecord.imageUri == null) {
+                        val detailsWithCredit = JSONObject(existingRecord.detailsJson)
+                            .put("imageCredit", photo.author)
+                            .put("imageLicense", photo.license)
+                            .put("imageLicenseUrl", photo.licenseUrl)
+                            .put("imageSourceUrl", photo.sourceUrl)
+                        recordDao.updateSeedImageIfMissing(
+                            id = recordId,
+                            imageUri = photo.uri,
+                            detailsJson = detailsWithCredit.toString(),
+                            updatedAt = now,
                         )
                     }
                 }
@@ -249,7 +264,9 @@ class KitchenStudioSeedSeeder
             return requireNotNull(parentId)
         }
 
-        private fun cocktailDetails(seed: CocktailSeed): JSONObject {
+        private fun cocktailPhoto(seedId: String): CocktailPhoto? = COCKTAIL_PHOTOS[seedId]
+
+        private fun cocktailDetails(seed: CocktailSeed, photo: CocktailPhoto?): JSONObject {
             val rows = JSONArray()
             val text = seed.ingredients.joinToString("\n") { item ->
                 val ingredientId = stableId(item.seedId)
@@ -274,10 +291,22 @@ class KitchenStudioSeedSeeder
                 .put("alcoholClass", if (seed.alcoholic) "含酒精" else "无酒精")
                 .put("style", seed.style)
                 .put("flavor", seed.flavor)
+                .put("imageCredit", photo?.author)
+                .put("imageLicense", photo?.license)
+                .put("imageLicenseUrl", photo?.licenseUrl)
+                .put("imageSourceUrl", photo?.sourceUrl)
         }
 
         private fun stableId(value: String): String =
             UUID.nameUUIDFromBytes("$ID_NAMESPACE:$value".toByteArray(Charsets.UTF_8)).toString()
+
+        private data class CocktailPhoto(
+            val uri: String,
+            val author: String,
+            val license: String,
+            val licenseUrl: String,
+            val sourceUrl: String,
+        )
 
         private data class IngredientSeed(
             val seedId: String,
@@ -332,8 +361,95 @@ class KitchenStudioSeedSeeder
 
         private companion object {
             const val SEED_KEY = "kitchen_studio_seed_version"
-            const val SEED_VERSION = "studio-library-v1"
+            const val SEED_VERSION = "studio-library-v2"
             const val ID_NAMESPACE = "MISEBASE-KITCHEN-STUDIO-SEED"
+            private val COCKTAIL_PHOTOS = mapOf(
+                "BVC-001" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Negroni_served_in_Vancouver_BC.jpg",
+                    "Geoff Peters",
+                    "CC BY 2.0",
+                    "https://creativecommons.org/licenses/by/2.0/",
+                    "https://commons.wikimedia.org/wiki/File:Negroni_served_in_Vancouver_BC.jpg",
+                ),
+                "BVC-002" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Oldfashioned-cocktail.png",
+                    "Edcross",
+                    "Public domain",
+                    "https://creativecommons.org/publicdomain/zero/1.0/",
+                    "https://commons.wikimedia.org/wiki/File:Oldfashioned-cocktail.png",
+                ),
+                "BVC-003" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Dry_Martini-2.jpg",
+                    "Hayford Peirce; derivative by Sigmundausfaller",
+                    "Public domain",
+                    "https://creativecommons.org/publicdomain/zero/1.0/",
+                    "https://commons.wikimedia.org/wiki/File:Dry_Martini-2.jpg",
+                ),
+                "BVC-004" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Whiskey_Sour_Served_Up.jpg",
+                    "Will Shenton",
+                    "CC BY-SA 3.0",
+                    "https://creativecommons.org/licenses/by-sa/3.0/",
+                    "https://commons.wikimedia.org/wiki/File:Whiskey_Sour_Served_Up.jpg",
+                ),
+                "BVC-005" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Daiquiri%2C_Floridita_bar%2C_Havana%2C_Cuba.jpg",
+                    "Mike Fleming",
+                    "CC BY 2.0",
+                    "https://creativecommons.org/licenses/by/2.0/",
+                    "https://commons.wikimedia.org/wiki/File:Daiquiri,_Floridita_bar,_Havana,_Cuba.jpg",
+                ),
+                "BVC-006" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/MargaritaReal.jpg",
+                    "Akke Monasso",
+                    "CC BY-SA 3.0",
+                    "https://creativecommons.org/licenses/by-sa/3.0/",
+                    "https://commons.wikimedia.org/wiki/File:MargaritaReal.jpg",
+                ),
+                "BVC-007" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Mojito%2C_Mazatl%C3%A1n%2C_30_de_noviembre_de_2022.jpg",
+                    "El Nuevo Doge",
+                    "CC0",
+                    "https://creativecommons.org/publicdomain/zero/1.0/",
+                    "https://commons.wikimedia.org/wiki/File:Mojito,_Mazatl%C3%A1n,_30_de_noviembre_de_2022.jpg",
+                ),
+                "BVC-008" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Aperol_Spritz_-_July_2024_-_Sarah_Stierch.jpg",
+                    "Missvain",
+                    "CC0",
+                    "https://creativecommons.org/publicdomain/zero/1.0/",
+                    "https://commons.wikimedia.org/wiki/File:Aperol_Spritz_-_July_2024_-_Sarah_Stierch.jpg",
+                ),
+                "BVC-009" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Espresso_martini_-_November_2024_-_Sarah_Stierch.jpg",
+                    "Missvain",
+                    "CC0",
+                    "https://creativecommons.org/publicdomain/zero/1.0/",
+                    "https://commons.wikimedia.org/wiki/File:Espresso_martini_-_November_2024_-_Sarah_Stierch.jpg",
+                ),
+                "BVC-010" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/French_75.jpg",
+                    "garyjwood",
+                    "CC BY-SA 2.0",
+                    "https://creativecommons.org/licenses/by-sa/2.0/",
+                    "https://commons.wikimedia.org/wiki/File:French_75.jpg",
+                ),
+                "BVC-011" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Canadia-style_Shirley_Temple.jpg",
+                    "Ryan Forsythe",
+                    "CC BY-SA 2.0",
+                    "https://creativecommons.org/licenses/by-sa/2.0/",
+                    "https://commons.wikimedia.org/wiki/File:Canadia-style_Shirley_Temple.jpg",
+                ),
+                "BVC-012" to CocktailPhoto(
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Drinks_-_Virgin_Mojito%2C_Orange_Juice.jpg",
+                    "Aditijuneja2023",
+                    "CC BY-SA 4.0",
+                    "https://creativecommons.org/licenses/by-sa/4.0/",
+                    "https://commons.wikimedia.org/wiki/File:Drinks_-_Virgin_Mojito,_Orange_Juice.jpg",
+                ),
+            )
+
             val BEVERAGE_INGREDIENTS = listOf(
                 IngredientSeed("BVG-001", "伦敦干金酒", "London Dry Gin", "ml", "杜松子主导的蒸馏酒。", "按原厂标签储存，开封后密封避光。"),
                 IngredientSeed("BVG-002", "波本威士忌", "Bourbon Whiskey", "ml", "带有香草、焦糖与橡木风味的威士忌。", "密封避光，远离热源。"),
