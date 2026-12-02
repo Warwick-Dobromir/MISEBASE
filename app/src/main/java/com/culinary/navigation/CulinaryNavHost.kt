@@ -232,7 +232,10 @@ fun CulinaryNavHost(
             SaucesRoutes.DETAIL -> "酱汁"
             IngredientsRoutes.DETAIL -> "食材"
             RecipesRoutes.DETAIL -> "菜谱"
-            KITCHEN_STUDIO_DETAIL_ROUTE ->
+            KITCHEN_STUDIO_DETAIL_ROUTE,
+            KITCHEN_STUDIO_EDIT_ROUTE,
+            KITCHEN_STUDIO_NEW_ROUTE,
+            ->
                 when (backStackEntry?.arguments?.getString(KITCHEN_STUDIO_KIND_ARG)) {
                     "COCKTAIL" -> "调酒"
                     "SEASONAL_MENU" -> "当季菜单"
