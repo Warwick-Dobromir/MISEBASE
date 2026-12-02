@@ -235,7 +235,7 @@ class CulinaryDatabaseMigrationTest {
 
 
     @Test
-    fun migratesFullDatabaseHistoryToV22AndCreatesIdentityAndChatSchema() {
+    fun migratesFullDatabaseHistoryToV23AndCreatesStudioIdentityAndChatSchema() {
         helper.createDatabase(DATABASE_NAME, 1).close()
 
         val migrated = helper.runMigrationsAndValidate(
