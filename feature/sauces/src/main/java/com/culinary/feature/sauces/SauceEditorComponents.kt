@@ -5,6 +5,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -345,36 +350,65 @@ internal fun DifficultyField(
     }
 }
 
-/** 系统照片选择器：不申请存储权限，不引入额外图片库。 */
+/** 图片来源：系统相机拍摄或系统相册选择，均进入原有图片字节处理流程。 */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun rememberSauceImagePicker(onPicked: (PendingSauceImage) -> Unit): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val launcher =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-            if (uri != null) {
-                scope.launch {
-                    val loaded =
-                        withContext(Dispatchers.IO) {
-                            runCatching {
-                                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                                if (bytes == null || bytes.isEmpty()) {
-                                    null
-                                } else {
-                                    PendingSauceImage(
-                                        bytes = bytes,
-                                        mimeType = context.contentResolver.getType(uri) ?: "image/jpeg",
-                                    )
-                                }
-                            }.getOrNull()
-                        }
-                    loaded?.let(onPicked)
-                }
+    var showSourceSheet by remember { mutableStateOf(false) }
+    var cameraFile by remember { mutableStateOf<java.io.File?>(null) }
+
+    fun loadImage(uri: Uri) {
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    if (bytes == null || bytes.isEmpty()) null else {
+                        PendingSauceImage(bytes = bytes, mimeType = context.contentResolver.getType(uri) ?: "image/jpeg")
+                    }
+                }.getOrNull()
+            }
+            loaded?.let(onPicked)
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) loadImage(uri)
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val file = cameraFile
+        val uri = file?.let { androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) }
+        if (saved && uri != null) loadImage(uri) else file?.delete()
+        cameraFile = null
+    }
+
+    fun launchCamera() {
+        runCatching {
+            val directory = java.io.File(context.cacheDir, "camera_images").apply { mkdirs() }
+            java.io.File.createTempFile("sauce_", ".jpg", directory)
+        }.onSuccess { file ->
+            cameraFile = file
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            cameraLauncher.launch(uri)
+        }
+    }
+
+    if (showSourceSheet) {
+        ModalBottomSheet(onDismissRequest = { showSourceSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                Text("拍摄照片", Modifier.fillMaxWidth().clickable {
+                    showSourceSheet = false
+                    launchCamera()
+                }.padding(vertical = 18.dp))
+                Text("从相册选择", Modifier.fillMaxWidth().clickable {
+                    showSourceSheet = false
+                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }.padding(vertical = 18.dp))
             }
         }
-    return {
-        launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
+    return { showSourceSheet = true }
 }
 
 internal fun ByteArray.toImageBitmapOrNull() =
