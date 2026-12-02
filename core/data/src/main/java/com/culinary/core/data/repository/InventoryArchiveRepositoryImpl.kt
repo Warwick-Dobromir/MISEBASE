@@ -161,20 +161,11 @@ class InventoryArchiveRepositoryImpl
             }
 
         override suspend fun softDeleteArchive(id: String, at: Instant): Outcome<Unit> =
-            guard {
+            when (
                 transactionRunner.write {
-                    val existing =
-                        archiveDao.findById(id)
-                            ?: return@write Outcome.failure(
-                                CulinaryError.NotFound(entity = "inventory_archive", id = id),
-                            )
+                    val existing = archiveDao.findById(id) ?: return@write false
                     // 在同一事务内校验库存、关闭档案、清除流水与批次，冻结库存同样计入。
-                    val onHand = batchDao.sumOnHand(id)
-                    if (onHand > EPSILON) {
-                        return@write Outcome.failure(
-                            CulinaryError.Conflict(entity = "inventory_archive_has_stock"),
-                        )
-                    }
+                    if (batchDao.sumOnHand(id) > EPSILON) return@write false
                     val stamp = at.toEpochMilli()
                     archiveDao.update(
                         existing.copy(
@@ -186,8 +177,21 @@ class InventoryArchiveRepositoryImpl
                     )
                     ledgerDao.deleteByArchive(id)
                     batchDao.deleteByArchive(id)
-                    Outcome.success(Unit)
-                }
+                    true
+                },
+            ) {
+                is Outcome.Failure -> result
+                is Outcome.Success ->
+                    if (result.value) {
+                        Outcome.success(Unit)
+                    } else {
+                        val exists = archiveDao.findById(id) != null
+                        if (exists) {
+                            Outcome.failure(CulinaryError.Conflict(entity = "inventory_archive_has_stock"))
+                        } else {
+                            Outcome.failure(CulinaryError.NotFound(entity = "inventory_archive", id = id))
+                        }
+                    }
             }
         override suspend fun findArchiveForSauce(sauceId: String): Outcome<InventoryArchive?> =
             read { archiveDao.findBySauce(sauceId)?.let { toArchive(it) } }
