@@ -209,12 +209,16 @@ class ListInventoryArchivesUseCase(
         filter: ArchiveListFilter = ArchiveListFilter.ALL,
         query: String = "",
         categoryId: String? = null,
+        refreshCapacity: Boolean = true,
     ): Outcome<InventoryArchiveList> {
-        // Refresh logical expiry partitions on the normal inventory entry path so daily
-        // percentage-threshold changes do not require a physical stock movement.
-        when (val refresh = repository.listCapacityCells()) {
-            is Outcome.Failure -> return Outcome.failure(refresh.error)
-            is Outcome.Success -> Unit
+        // Refresh logical expiry partitions on normal inventory entry paths. Lightweight
+        // category browsing opts out because it only displays archive rows and must not
+        // perform capacity maintenance as a side effect of navigation.
+        if (refreshCapacity) {
+            when (val refresh = repository.listCapacityCells()) {
+                is Outcome.Failure -> return Outcome.failure(refresh.error)
+                is Outcome.Success -> Unit
+            }
         }
         val archives =
             when (val result = repository.listArchives()) {
