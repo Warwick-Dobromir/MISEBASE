@@ -152,8 +152,8 @@ class KitchenStudioRecordViewModel
                             imageUri = draft.imageUri.trim().ifBlank { null },
                             detailsJson = details,
                             sortOrder = recordDao.maxSortOrder(currentKind.value)?.plus(1) ?: 0,
-                            effectiveFrom = draft.effectiveFrom,
-                            effectiveTo = draft.effectiveTo,
+                            effectiveFrom = draft.fieldD.toLongOrNull(),
+                            effectiveTo = draft.fieldE.toLongOrNull(),
                             createdAt = now,
                             updatedAt = now,
                         ).also { recordDao.insert(it) }
@@ -384,11 +384,11 @@ private fun KitchenStudioRecordScreen(
             }
         }
         Spacer(Modifier.height(18.dp))
-        StudioField("名称", draft.name, editable) { onDraftChange { it.copy(name = it) } }
-        StudioField("英文名称", draft.englishName, editable) { onDraftChange { it.copy(englishName = it) } }
-        StudioField("副标题", draft.subtitle, editable) { onDraftChange { it.copy(subtitle = it) } }
-        StudioField("简介", draft.description, editable, minLines = 2) { onDraftChange { it.copy(description = it) } }
-        StudioField("图片地址", draft.imageUri, editable) { onDraftChange { it.copy(imageUri = it) } }
+        StudioField("名称", draft.name, editable) { value -> onDraftChange { draft -> draft.copy(name = value) } }
+        StudioField("英文名称", draft.englishName, editable) { value -> onDraftChange { draft -> draft.copy(englishName = value) } }
+        StudioField("副标题", draft.subtitle, editable) { value -> onDraftChange { draft -> draft.copy(subtitle = value) } }
+        StudioField("简介", draft.description, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(description = value) } }
+        StudioField("图片地址", draft.imageUri, editable) { value -> onDraftChange { draft -> draft.copy(imageUri = value) } }
         if (editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
             Column {
                 Text("分类", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -408,7 +408,7 @@ private fun KitchenStudioRecordScreen(
                         onDraftChange { it.copy(categoryId = null) }
                         categoryMenuOpen = false
                     })
-                    state.categories.filter { it.parentId != null }.forEach { category ->
+                    state.categories.filter { category -> state.categories.none { it.parentId == category.id } }.forEach { category ->
                         DropdownMenuItem(text = { Text(category.name) }, onClick = {
                             onDraftChange { it.copy(categoryId = category.id) }
                             categoryMenuOpen = false
@@ -423,24 +423,24 @@ private fun KitchenStudioRecordScreen(
         when (kind) {
             KitchenStudioKind.COCKTAIL -> {
                 Text("配方与制作", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                StudioField("基酒 / 风味基底", draft.fieldA, editable) { onDraftChange { it.copy(fieldA = it) } }
-                StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, editable, minLines = 4) { onDraftChange { it.copy(fieldB = it) } }
-                StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { onDraftChange { it.copy(fieldC = it) } }
-                StudioField("杯型 / 冰型", draft.fieldD, editable) { onDraftChange { it.copy(fieldD = it) } }
-                StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { onDraftChange { it.copy(fieldE = it) } }
+                StudioField("基酒 / 风味基底", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
+                StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, editable, minLines = 4) { onDraftChange { draft -> draft.copy(fieldB = value) } }
+                StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { onDraftChange { draft -> draft.copy(fieldC = value) } }
+                StudioField("杯型 / 冰型", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
+                StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { onDraftChange { draft -> draft.copy(fieldE = value) } }
             }
             KitchenStudioKind.SEASONAL_MENU -> {
                 Text("菜单信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                StudioField("季节 / 版本", draft.fieldA, editable) { onDraftChange { it.copy(fieldA = it) } }
+                StudioField("季节 / 版本", draft.fieldA, editable) { onDraftChange { draft -> draft.copy(fieldA = value) } }
                 StudioField(
                     "菜单项目（每行：分类｜名称｜售价｜菜单文案｜关联类型｜关联ID）",
                     draft.fieldB,
                     editable,
                     minLines = 8,
-                ) { onDraftChange { it.copy(fieldB = it) } }
-                StudioField("菜单说明", draft.fieldC, editable, minLines = 2) { onDraftChange { it.copy(fieldC = it) } }
-                StudioField("生效起始时间（毫秒时间戳）", draft.fieldD, editable) { onDraftChange { it.copy(fieldD = it) } }
-                StudioField("生效结束时间（毫秒时间戳）", draft.fieldE, editable) { onDraftChange { it.copy(fieldE = it) } }
+                ) { onDraftChange { draft -> draft.copy(fieldB = value) } }
+                StudioField("菜单说明", draft.fieldC, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
+                StudioField("生效起始时间（毫秒时间戳）", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
+                StudioField("生效结束时间（毫秒时间戳）", draft.fieldE, editable) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
             }
             KitchenStudioKind.HISTORICAL_MENU -> {
                 Text("归档快照", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
