@@ -191,9 +191,14 @@ class KitchenStudioRecordViewModel
             val links = state.availableLinks.associateBy { it.kind.name to it.id }
             if (currentKind == KitchenStudioKind.SEASONAL_MENU) {
                 val itemArray = JSONObject(details).optJSONArray("items") ?: JSONArray()
+                val existingItems = state.record?.let { JSONObject(it.detailsJson).optJSONArray("items") } ?: JSONArray()
+                val existingLinkIds = (0 until existingItems.length()).mapNotNull { index ->
+                    existingItems.optJSONObject(index)?.optString("sourceId")?.takeIf(String::isNotBlank)
+                }.toSet()
                 val invalidLink = (0 until itemArray.length()).any { index ->
                     val item = itemArray.optJSONObject(index) ?: return@any true
-                    links[item.optString("sourceKind") to item.optString("sourceId")] == null
+                    val sourceId = item.optString("sourceId")
+                    links[item.optString("sourceKind") to sourceId] == null && sourceId !in existingLinkIds
                 }
                 if (itemArray.length() == 0 || invalidLink) {
                     mutableState.value = state.copy(error = "菜单至少需要一个有效关联项目；请从下方选择菜谱或调酒")
@@ -202,9 +207,14 @@ class KitchenStudioRecordViewModel
             }
             if (currentKind == KitchenStudioKind.COCKTAIL) {
                 val ingredientArray = JSONObject(details).optJSONArray("ingredients") ?: JSONArray()
+                val existingIngredients = state.record?.let { JSONObject(it.detailsJson).optJSONArray("ingredients") } ?: JSONArray()
+                val existingIngredientIds = (0 until existingIngredients.length()).mapNotNull { index ->
+                    existingIngredients.optJSONObject(index)?.optString("ingredientArchiveId")?.takeIf(String::isNotBlank)
+                }.toSet()
                 val invalidIngredient = (0 until ingredientArray.length()).any { index ->
                     val ingredient = ingredientArray.optJSONObject(index) ?: return@any true
-                    links[KitchenArchiveKind.INGREDIENT.name to ingredient.optString("ingredientArchiveId")] == null
+                    val ingredientId = ingredient.optString("ingredientArchiveId")
+                    links[KitchenArchiveKind.INGREDIENT.name to ingredientId] == null && ingredientId !in existingIngredientIds
                 }
                 if (ingredientArray.length() == 0 || invalidIngredient) {
                     mutableState.value = state.copy(error = "调酒至少需要一个有效食材；请从下方食材库选择")
