@@ -1381,9 +1381,13 @@ private fun generateDefaultArchiveConversion(
     val packageUnit = resolve(match.groupValues[4]) ?: return null
     if (purchaseUnitId.isNotBlank() && packageUnit.id.value != purchaseUnitId) return null
     val stockUnit = units.firstOrNull { it.id.value == stockUnitId } ?: return null
-    // 包装规格描述的是“每个采购包装内含多少内容物”，允许包装计数单位
-    // 与内容物单位跨维度，例如 1 瓶 = 250 ml；这不是库存单位间的物理换算链。
     if (contentUnit.isApproximate || stockUnit.isApproximate) return null
+    // 跨维度时，规格描述的是包装内含物，而不是库存单位本身：
+    // 例如库存/采购单位均为“瓶”，规格 250ml/瓶，应生成 1 瓶 = 250 ml。
+    if (contentUnit.dimension != stockUnit.dimension) {
+        val packageContent = multiplier.multiply(amount).stripTrailingZeros()
+        return "1 ${packageUnit.symbol} = ${packageContent.toPlainString()} ${contentUnit.symbol}"
+    }
     val stockAmount = multiplier.multiply(amount)
         .multiply(java.math.BigDecimal.valueOf(contentUnit.baseFactor))
         .divide(java.math.BigDecimal.valueOf(stockUnit.baseFactor), 12, java.math.RoundingMode.HALF_UP)
