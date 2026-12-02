@@ -118,28 +118,48 @@ class ArchiveCategorySeeder
 
             val roots = inventoryPreset()
             roots.forEachIndexed { index, root ->
+                // 预设根节点沿用旧分类 ID 规则，避免同名根分类重复出现。
                 insertInventoryPresetNode(db, root, null, index, root.name)
+                val otherGroup = node("其他类别", node("其他"))
+                insertInventoryPresetNode(db, otherGroup, inventoryPresetId(root.name), root.children.size, root.name + "/其他类别")
             }
 
-            // 仅迁移名称可明确对应的旧分类。未匹配的自建分类不会删除、归档或改名。
+            // 只处理可识别的旧一级分类：档案归入对应“其他”叶节点，旧子分类整体保留并迁入新根。
+            // 无法识别的自建分类以及原本未分类的档案完全不动。
             val aliases = inventoryLegacyAliases()
             val existing = db.query(
-                "SELECT id, normalized_name FROM archive_category " +
+                "SELECT id, parent_id, normalized_name FROM archive_category " +
                     "WHERE library = 'INVENTORY' AND status = 'ACTIVE'",
             ).useRows { cursor ->
                 buildList {
-                    while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1))
+                    while (cursor.moveToNext()) {
+                        add(Triple(cursor.getString(0), cursor.getString(1), cursor.getString(2)))
+                    }
                 }
             }
-            existing.forEach { (oldId, normalized) ->
-                val targetPath = aliases[normalized] ?: return@forEach
-                val targetId = inventoryPresetId(targetPath)
-                if (oldId == targetId) return@forEach
+            existing.forEach { (oldId, parentId, normalized) ->
+                if (parentId != null) return@forEach
+                val rootName = aliases[normalized] ?: return@forEach
+                val targetRootId = categoryId("INVENTORY", rootName)
+                val targetLeafId = inventoryPresetId(rootName + "/其他类别/其他")
+                val now = clock.now().toEpochMilli()
                 db.execSQL(
                     "UPDATE inventory_archive SET category_id = ?, updated_at = ?, revision = revision + 1 " +
                         "WHERE category_id = ? AND deleted_at IS NULL",
-                    arrayOf(targetId, clock.now().toEpochMilli(), oldId),
+                    arrayOf(targetLeafId, now, oldId),
                 )
+                if (oldId != targetRootId) {
+                    db.execSQL(
+                        "UPDATE archive_category SET parent_id = ?, updated_at = ?, revision = revision + 1 " +
+                            "WHERE parent_id = ? AND status = 'ACTIVE'",
+                        arrayOf(targetRootId, now, oldId),
+                    )
+                    db.execSQL(
+                        "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, revision = revision + 1 " +
+                            "WHERE id = ?",
+                        arrayOf(now, oldId),
+                    )
+                }
             }
             putMetadata(db, INVENTORY_PRESET_KEY, INVENTORY_PRESET_VERSION)
         }
@@ -269,7 +289,7 @@ class ArchiveCategorySeeder
             sortOrder: Int,
             path: String,
         ) {
-            val id = inventoryPresetId(path)
+            val id = if (parentId == null) categoryId("INVENTORY", node.name) else inventoryPresetId(path)
             insertCategory(
                 db = db,
                 id = id,
@@ -293,18 +313,18 @@ class ArchiveCategorySeeder
             fun add(path: String, vararg names: String) {
                 names.forEach { mapping[normalize(it)] = path }
             }
-            add("蔬菜与菌菇", "蔬菜", "菌菇", "蔬菜菌菇")
-            add("水果", "鲜果", "水果类")
-            add("肉类与禽类", "肉类", "肉类禽类", "禽肉")
-            add("水产与贝类", "水产", "海鲜", "鱼类贝类")
-            add("乳制品与蛋类", "乳制品", "奶制品", "蛋类")
-            add("粮食与淀粉", "粮食", "主食", "淀粉")
-            add("调味品与干货", "调味品", "调味料", "干货")
-            add("预包装与加工食品", "加工食品", "预包装食品", "即食食品")
-            add("饮品与甜品原料", "饮品原料", "甜品原料", "咖啡茶饮")
-            add("酒水", "酒类", "酒水饮料", "饮酒")
-            add("非食品耗材", "耗材", "非食品", "厨房耗材")
-            add("生活与杂项", "生活用品", "杂项", "日用品")
+            add("蔬菜与菌菇", "蔬菜与菌菇", "蔬菜", "菌菇", "蔬菜菌菇")
+            add("水果", "水果", "鲜果", "水果类")
+            add("肉类与禽类", "肉类与禽类", "肉类", "肉类禽类", "禽肉")
+            add("水产与贝类", "水产与贝类", "水产", "海鲜", "鱼类贝类")
+            add("乳制品与蛋类", "乳制品与蛋类", "乳制品", "奶制品", "蛋类")
+            add("粮食与淀粉", "粮食与淀粉", "粮食", "主食", "淀粉")
+            add("调味品与干货", "调味品与干货", "调味品", "调味料", "干货")
+            add("预包装与加工食品", "预包装与加工食品", "加工食品", "预包装食品", "即食食品")
+            add("饮品与甜品原料", "饮品与甜品原料", "饮品原料", "甜品原料", "咖啡茶饮")
+            add("酒水", "酒水", "酒类", "酒水饮料", "饮酒")
+            add("非食品耗材", "非食品耗材", "耗材", "非食品", "厨房耗材")
+            add("生活与杂项", "生活与杂项", "生活用品", "杂项", "日用品")
             return mapping
         }
 
