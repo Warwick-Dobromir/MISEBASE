@@ -176,6 +176,20 @@ class KitchenStudioRecordViewModel
                 mutableState.value = state.copy(error = "配方或菜单项目格式不正确，请检查必填字段")
                 return
             }
+            if (currentKind == KitchenStudioKind.SEASONAL_MENU) {
+                val itemArray = JSONObject(details).optJSONArray("items") ?: JSONArray()
+                val links = state.availableLinks.associateBy { it.kind.name to it.id }
+                val invalidLink = (0 until itemArray.length()).any { index ->
+                    val item = itemArray.optJSONObject(index) ?: return@any true
+                    val kind = item.optString("sourceKind")
+                    val id = item.optString("sourceId")
+                    links[kind to id] == null
+                }
+                if (itemArray.length() == 0 || invalidLink) {
+                    mutableState.value = state.copy(error = "菜单至少需要一个有效关联项目；请从下方选择菜谱或调酒")
+                    return
+                }
+            }
             viewModelScope.launch {
                 mutableState.value = mutableState.value.copy(saving = true, error = null)
                 val now = System.currentTimeMillis()
@@ -329,6 +343,7 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
                     .put("sortOrder", index),
             )
         }
+        if (items.length() == 0) return null
         json.put("items", items)
     } else {
         if (kind == KitchenStudioKind.COCKTAIL) {
@@ -345,6 +360,7 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
                         .put("sortOrder", index),
                 )
             }
+            if (ingredients.length() == 0 || draft.fieldC.isBlank()) return null
             json.put("ingredients", ingredients)
         }
         json.put("fieldB", draft.fieldB)
