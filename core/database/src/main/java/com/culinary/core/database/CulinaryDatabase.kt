@@ -35,6 +35,7 @@ import com.culinary.core.database.dao.InventoryLifecycleDao
 import com.culinary.core.database.dao.InventoryReservationDao
 import com.culinary.core.database.dao.InventoryStocktakeDao
 import com.culinary.core.database.dao.KitchenReferenceContentDao
+import com.culinary.core.database.dao.KitchenStudioRecordDao
 import com.culinary.core.database.dao.KitchenReferenceDao
 import com.culinary.core.database.dao.KitchenRelationDao
 import com.culinary.core.database.dao.MaterialRequirementDao
@@ -101,6 +102,7 @@ import com.culinary.core.database.entity.InventoryReservationEntity
 import com.culinary.core.database.entity.InventoryStocktakeEntity
 import com.culinary.core.database.entity.InventoryStocktakeLineEntity
 import com.culinary.core.database.entity.KitchenReferenceContentEntity
+import com.culinary.core.database.entity.KitchenStudioRecordEntity
 import com.culinary.core.database.entity.KitchenReferenceEntity
 import com.culinary.core.database.entity.KitchenRelationEntity
 import com.culinary.core.database.entity.MaterialRequirementEntity
@@ -126,7 +128,7 @@ import com.culinary.core.database.entity.WorkPlanEntity
 import com.culinary.core.database.entity.UnitEntity
 
 /** Single source of truth for Room and startup compatibility checks. */
-const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 22
+const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 23
 
 /**
  * CULINARY 数据库（schema v21）。
@@ -217,6 +219,7 @@ const val CULINARY_DATABASE_SCHEMA_VERSION: Int = 22
         ChatConversationEntity::class,
         ChatParticipantEntity::class,
         ChatMessageEntity::class,
+        KitchenStudioRecordEntity::class,
     ],
     version = CULINARY_DATABASE_SCHEMA_VERSION,
     exportSchema = true,
@@ -320,6 +323,8 @@ abstract class CulinaryDatabase : RoomDatabase() {
     abstract fun kitchenReferenceDao(): KitchenReferenceDao
 
     abstract fun kitchenReferenceContentDao(): KitchenReferenceContentDao
+
+    abstract fun kitchenStudioRecordDao(): KitchenStudioRecordDao
 
     abstract fun kitchenRelationDao(): KitchenRelationDao
 
