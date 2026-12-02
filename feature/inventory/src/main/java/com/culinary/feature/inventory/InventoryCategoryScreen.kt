@@ -162,7 +162,7 @@ class InventoryCategoryViewModel @Inject constructor(
         // the slowest query, rather than the sum of three sequential database round trips.
         val childrenTask = async { listCategoryTree(categoryId) }
         val archivesTask = async {
-            listArchives(filter = ArchiveListFilter.ALL, categoryId = categoryId)
+            listArchives(filter = ArchiveListFilter.ALL, categoryId = categoryId, refreshCapacity = false)
         }
         val categoryTask = async { categoryId?.let { categoryRepository.get(it) } }
 
@@ -195,7 +195,7 @@ class InventoryCategoryViewModel @Inject constructor(
                 _uiState.update { it.copy(searchResults = emptyList()) }
                 return@launch
             }
-            when (val result = listArchives(filter = ArchiveListFilter.ALL, query = query, categoryId = categoryId)) {
+            when (val result = listArchives(filter = ArchiveListFilter.ALL, query = query, categoryId = categoryId, refreshCapacity = false)) {
                 is Outcome.Success -> _uiState.update { it.copy(searchResults = result.value.rows, isSearching = false) }
                 is Outcome.Failure -> _uiState.update {
                     it.copy(isSearching = false, error = InventoryErrorMessages.describe(result.error))
