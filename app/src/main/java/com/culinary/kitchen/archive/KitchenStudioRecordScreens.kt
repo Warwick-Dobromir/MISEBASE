@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.culinary.core.common.Outcome
 import com.culinary.core.database.dao.ArchiveCategoryDao
 import com.culinary.core.database.dao.KitchenStudioRecordDao
 import com.culinary.core.data.kitchen.KitchenArchiveEntry
@@ -194,6 +195,7 @@ class KitchenStudioRecordViewModel
             }
             viewModelScope.launch {
                 mutableState.value = mutableState.value.copy(saving = true, error = null)
+                try {
                 val now = System.currentTimeMillis()
                 val id = currentId ?: UUID.randomUUID().toString()
                 val existing = currentId?.let { recordDao.find(currentKind.value, it) }
@@ -216,7 +218,7 @@ class KitchenStudioRecordViewModel
                             updatedAt = now,
                         ).also { recordDao.insert(it) }
                     } else {
-                        recordDao.updateMutable(
+                        val updated = recordDao.updateMutable(
                             id = id,
                             kind = currentKind.value,
                             name = draft.name.trim(),
@@ -229,20 +231,35 @@ class KitchenStudioRecordViewModel
                             priceMinor = null,
                             sortOrder = existing.sortOrder,
                             sourceId = existing.sourceId,
-                            effectiveFrom = draft.effectiveFrom,
-                            effectiveTo = draft.effectiveTo,
+                            effectiveFrom = startDate,
+                            effectiveTo = endDate,
                             updatedAt = now,
                         )
+                        if (updated != 1) {
+                            mutableState.value = mutableState.value.copy(saving = false, error = "档案已变化或不可编辑，请重新打开后再试")
+                            return@launch
+                        }
                         recordDao.find(currentKind.value, id) ?: existing
                     }
                 val recordKind = KitchenRecordKind.valueOf(currentKind.value)
-                if (draft.categoryId == null) {
-                    categoryRepository.clearAssignment(recordKind, id)
-                } else {
-                    categoryRepository.assign(recordKind, id, draft.categoryId)
+                val categoryResult =
+                    if (draft.categoryId == null) {
+                        categoryRepository.clearAssignment(recordKind, id)
+                    } else {
+                        categoryRepository.assign(recordKind, id, draft.categoryId)
+                    }
+                if (categoryResult is Outcome.Failure) {
+                    mutableState.value = mutableState.value.copy(saving = false, error = "分类保存失败：${categoryResult.error}")
+                    return@launch
                 }
                 currentId = id
                 mutableState.value = mutableState.value.copy(record = record, saving = false, saved = true)
+                } catch (exception: Exception) {
+                    mutableState.value = mutableState.value.copy(
+                        saving = false,
+                        error = exception.message ?: "保存失败，请重试",
+                    )
+                }
             }
         }
 
