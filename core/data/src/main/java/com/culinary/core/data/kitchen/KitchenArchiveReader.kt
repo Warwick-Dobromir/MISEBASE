@@ -11,6 +11,9 @@ enum class KitchenArchiveKind {
     TECHNIQUE,
     PRODUCTION_STANDARD,
     STORAGE_STANDARD,
+    COCKTAIL,
+    SEASONAL_MENU,
+    HISTORICAL_MENU,
 }
 
 /**
