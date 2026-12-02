@@ -28,11 +28,23 @@ object AppUpdateManager {
     suspend fun checkLatest(
         context: Context,
         installedRevision: String,
-    ): AvailableAppUpdate? = withContext(Dispatchers.IO) {
+    ): AvailableAppUpdate? = checkLatestInternal(context, installedRevision, force = false).getOrNull()
+
+    /** 手动检查绕过自动检查节流，并允许用户重新查看此前暂缓的同一构建。 */
+    suspend fun checkLatestNow(
+        context: Context,
+        installedRevision: String,
+    ): Result<AvailableAppUpdate?> = checkLatestInternal(context, installedRevision, force = true)
+
+    private suspend fun checkLatestInternal(
+        context: Context,
+        installedRevision: String,
+        force: Boolean,
+    ): Result<AvailableAppUpdate?> = withContext(Dispatchers.IO) {
         val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (now - preferences.getLong("last_check_at", 0L) < CHECK_INTERVAL_MS) {
-            return@withContext null
+        if (!force && now - preferences.getLong("last_check_at", 0L) < CHECK_INTERVAL_MS) {
+            return@withContext Result.success(null)
         }
 
         runCatching {
@@ -48,28 +60,30 @@ object AppUpdateManager {
             val revision = Regex(
                 "MISEBASE_BUILD_REVISION:\\s*([0-9a-f]{40})",
                 RegexOption.IGNORE_CASE,
-            ).find(body)?.groupValues?.get(1) ?: return@runCatching null
+            ).find(body)?.groupValues?.get(1) ?: error("发行版缺少构建标识。")
             val sha256 = Regex(
                 "MISEBASE_APK_SHA256:\\s*([0-9a-f]{64})",
                 RegexOption.IGNORE_CASE,
-            ).find(body)?.groupValues?.get(1) ?: return@runCatching null
+            ).find(body)?.groupValues?.get(1) ?: error("发行版缺少安装包校验信息。")
 
-            val assets = release.optJSONArray("assets") ?: return@runCatching null
+            val assets = release.optJSONArray("assets") ?: error("发行版没有安装包资源。")
             val apk = (0 until assets.length())
                 .asSequence()
                 .map { assets.getJSONObject(it) }
                 .firstOrNull { it.optString("name") == APK_NAME }
-                ?: return@runCatching null
+                ?: error("发行版中没有找到安装包。")
             val downloadUrl = apk.optString("browser_download_url")
-            if (downloadUrl.isBlank()) return@runCatching null
+            check(downloadUrl.isNotBlank()) { "安装包下载地址无效。" }
 
-            // 即使已经是最新构建，也记录本次成功检查，避免每次启动都请求 GitHub。
+            // 只有成功取得并解析发行版信息后才更新自动检查时间。
             preferences.edit().putLong("last_check_at", now).apply()
             if (revision.equals(installedRevision, ignoreCase = true)) return@runCatching null
-            val dismissedRevision = preferences.getString("dismissed_revision", null)
-            val dismissedAt = preferences.getLong("dismissed_at", 0L)
-            if (dismissedRevision == revision && now - dismissedAt < DISMISS_INTERVAL_MS) {
-                return@runCatching null
+            if (!force) {
+                val dismissedRevision = preferences.getString("dismissed_revision", null)
+                val dismissedAt = preferences.getLong("dismissed_at", 0L)
+                if (dismissedRevision == revision && now - dismissedAt < DISMISS_INTERVAL_MS) {
+                    return@runCatching null
+                }
             }
 
             AvailableAppUpdate(
@@ -78,7 +92,7 @@ object AppUpdateManager {
                 downloadUrl = downloadUrl,
                 sha256 = sha256.lowercase(),
             )
-        }.getOrNull()
+        }
     }
 
     suspend fun download(
