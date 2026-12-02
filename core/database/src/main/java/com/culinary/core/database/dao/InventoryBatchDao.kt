@@ -137,4 +137,15 @@ interface InventoryBatchDao {
 
     @Query("DELETE FROM inventory_batch WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM inventory_batch WHERE archive_id = :archiveId")
+    suspend fun deleteByArchive(archiveId: String): Int
+
+    @Query(
+        "DELETE FROM inventory_batch WHERE archive_id IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM inventory_archive WHERE inventory_archive.id = inventory_batch.archive_id " +
+            "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL) " +
+            "AND NOT EXISTS (SELECT 1 FROM inventory_batch_capacity_allocation WHERE batch_id = inventory_batch.id)",
+    )
+    suspend fun deleteOrphaned(): Int
 }
