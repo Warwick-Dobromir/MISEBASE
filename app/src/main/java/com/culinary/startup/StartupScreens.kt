@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -208,6 +209,7 @@ fun RecoveryScreen(
     reason: RecoveryReason,
     detail: String? = null,
     onRetry: () -> Unit,
+    onExportReport: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     CenteredMessage(
@@ -216,10 +218,15 @@ fun RecoveryScreen(
         modifier = modifier,
         diagnostic = detail,
         action = {
-            CulinaryButton(
-                text = stringResource(R.string.action_retry),
-                onClick = onRetry,
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CulinaryButton(
+                    text = stringResource(R.string.action_retry),
+                    onClick = onRetry,
+                )
+                TextButton(onClick = onExportReport) {
+                    Text("导出故障报告")
+                }
+            }
         },
     )
 }
