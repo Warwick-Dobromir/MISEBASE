@@ -182,13 +182,13 @@ private fun ExpiryAlertSection(alert: InventoryExpiryAlert, onClick: () -> Unit)
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            "库存过期警戒",
+            "库存效期警戒",
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.error,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            "检测到 ${alert.expiredProductCount} 种商品、${alert.expiredBatchCount} 个批次存在过期库存，请及时处理。",
+            "过期 ${alert.expiredBatchCount} 批 · 临期 ${alert.nearExpiryBatchCount} 批 · 关注 ${alert.attentionBatchCount} 批，点击查看并处理。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
