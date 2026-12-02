@@ -130,16 +130,44 @@ jobs:
             --title "MISEBASE Android 安装包" \
             --notes "Build commit: ${GITHUB_SHA}\nOriginal MISEBASE signing certificate verified."
 
-          # Delete every other release/tag only after the replacement asset is live.
+          # Keep publication successful even if an unrelated historical release
+          # cannot be removed. The current APK is already live at this point.
           gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq '.[] | select(.tag_name != "mobile-build-signed-52") | .tag_name' |
-          while IFS= read -r old_tag; do
-            [ -n "$old_tag" ] || continue
-            echo "Removing old release: $old_tag"
-            gh release delete "$old_tag" --yes --cleanup-tag
-          done
-          REMAINING="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq 'length')"
-          test "$REMAINING" = "1"
+            --jq '.[] | select(.tag_name != "mobile-build-signed-52") | [.id, .tag_name] | @tsv' \
+            > "$RUNNER_TEMP/old-releases.tsv"
+
+          while IFS=
+
+      - name: Commit generated Room schema to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add core/database/schemas/com.culinary.core.database.CulinaryDatabase/22.json
+          if git diff --cached --quiet; then
+            echo "Room v22 schema is already committed."
+          else
+            git commit -m "chore(database): export Room schema v22"
+            git push origin HEAD:main
+          fi
+\t' read -r release_id old_tag; do
+            [ -n "$release_id" ] || continue
+            echo "Removing old release: $old_tag (release $release_id)"
+            if ! gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"; then
+              echo "::warning::Could not delete historical release $old_tag; keeping the new APK published."
+              continue
+            fi
+            if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/$old_tag" >/dev/null 2>&1; then
+              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/$old_tag" || \
+                echo "::warning::Release $old_tag was removed, but its tag could not be deleted."
+            fi
+          done < "$RUNNER_TEMP/old-releases.tsv"
+
+          REMAINING="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].id' | wc -l | tr -d ' ')"
+          if [ "$REMAINING" != "1" ]; then
+            echo "::warning::Expected one retained release, found $REMAINING. The new APK remains published."
+          fi
           gh release view "$KEEP_TAG" --json tagName,assets --jq '.tagName + " assets=" + (.assets | length | tostring)'
 
       - name: Commit generated Room schema to main
