@@ -124,8 +124,6 @@ object InventoryRoutes {
                 archiveId?.let { "archiveId=$it" },
                 recipeVersionId?.let { "recipeVersionId=$it" },
                 sauceId?.let { "sauceId=$it" },
-                batchId?.let { "batchId=$it" },
-                note?.let { "note=${java.net.URLEncoder.encode(it, "UTF-8")}" },
             ).joinToString("&")
         return if (query.isEmpty()) "inventory/archive-issue" else "inventory/archive-issue?$query"
     }
@@ -138,6 +136,8 @@ object InventoryRoutes {
                 archiveId?.let { "archiveId=$it" },
                 recipeVersionId?.let { "recipeVersionId=$it" },
                 sauceId?.let { "sauceId=$it" },
+                batchId?.let { "batchId=$it" },
+                note?.let { "note=${java.net.URLEncoder.encode(it, "UTF-8")}" },
             ).joinToString("&")
         return if (query.isEmpty()) "inventory/issue" else "inventory/issue?$query"
     }
