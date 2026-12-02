@@ -1210,9 +1210,9 @@ private fun LegacyFlatList(
 
 private fun KitchenArchiveSection.title(): String =
     when (this) {
-        KitchenArchiveSection.SAUCES -> "酱汁库"
-        KitchenArchiveSection.INGREDIENTS -> "食材库"
-        KitchenArchiveSection.RECIPES -> "菜谱库"
+        KitchenArchiveSection.SAUCES -> "酱汁"
+        KitchenArchiveSection.INGREDIENTS -> "食材"
+        KitchenArchiveSection.RECIPES -> "菜谱"
     }
 
 private fun categoryPath(
