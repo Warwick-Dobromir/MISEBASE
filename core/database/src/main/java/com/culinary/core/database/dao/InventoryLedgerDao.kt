@@ -68,6 +68,14 @@ interface InventoryLedgerDao {
     )
     suspend fun ledgerSumsByBatch(): List<InventoryBatchLedgerSum>
 
+    @Query("DELETE FROM inventory_ledger WHERE archive_id = :archiveId")
+    suspend fun deleteByArchive(archiveId: String): Int
+
+    @Query("DELETE FROM inventory_ledger WHERE archive_id IS NULL OR NOT EXISTS (" +
+        "SELECT 1 FROM inventory_archive WHERE inventory_archive.id = inventory_ledger.archive_id " +
+        "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL)")
+    suspend fun deleteOrphaned(): Int
+
     @Query("SELECT COUNT(*) FROM inventory_ledger")
     suspend fun count(): Int
 }
