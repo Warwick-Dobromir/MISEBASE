@@ -18,7 +18,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,7 +92,7 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     val updateScope = rememberCoroutineScope()
 
     // 每次应用回到前台时触发检查；6 小时节流由更新管理器负责，网络请求在 IO 线程执行。
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             AppUpdateManager.checkLatest(appContext, BuildConfig.BUILD_REVISION)?.let { update ->
