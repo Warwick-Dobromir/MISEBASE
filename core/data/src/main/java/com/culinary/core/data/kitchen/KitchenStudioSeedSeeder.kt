@@ -407,14 +407,14 @@ class KitchenStudioSeedSeeder
                     "https://commons.wikimedia.org/wiki/Special:FilePath/Oldfashioned-cocktail.png",
                     "Edcross",
                     "Public domain",
-                    "https://creativecommons.org/publicdomain/zero/1.0/",
+                    "https://commons.wikimedia.org/wiki/Commons:Copyright_tags#Public_domain",
                     "https://commons.wikimedia.org/wiki/File:Oldfashioned-cocktail.png",
                 ),
                 "BVC-003" to CocktailPhoto(
                     "https://commons.wikimedia.org/wiki/Special:FilePath/Dry_Martini-2.jpg",
                     "Hayford Peirce; derivative by Sigmundausfaller",
                     "Public domain",
-                    "https://creativecommons.org/publicdomain/zero/1.0/",
+                    "https://commons.wikimedia.org/wiki/Commons:Copyright_tags#Public_domain",
                     "https://commons.wikimedia.org/wiki/File:Dry_Martini-2.jpg",
                 ),
                 "BVC-004" to CocktailPhoto(
