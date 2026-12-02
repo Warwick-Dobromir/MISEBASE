@@ -569,7 +569,7 @@ private fun KitchenStudioRecordScreen(
     onDelete: () -> Unit,
     onPickImage: () -> Unit,
     onDuplicate: () -> Unit,
-)
+) {
     val draft = state.draft
     var categoryMenuOpen by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
