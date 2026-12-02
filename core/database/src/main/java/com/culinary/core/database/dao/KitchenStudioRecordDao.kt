@@ -5,7 +5,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
-import androidx.room.Update
 import com.culinary.core.database.entity.KitchenStudioRecordEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -34,9 +33,6 @@ interface KitchenStudioRecordDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(record: KitchenStudioRecordEntity)
-
-    @Update
-    suspend fun update(record: KitchenStudioRecordEntity): Int
 
     @Query(
         "UPDATE kitchen_studio_record SET name = :name, english_name = :englishName, subtitle = :subtitle, " +
@@ -84,7 +80,10 @@ interface KitchenStudioRecordDao {
         menu: KitchenStudioRecordEntity,
         snapshot: KitchenStudioRecordEntity,
     ) {
+        check(menu.kind == "SEASONAL_MENU")
+        check(snapshot.kind == "HISTORICAL_MENU")
+        check(countSnapshotsFor(menu.id) == 0)
         insertSnapshot(snapshot)
-        archiveMutable(menu.id, snapshot.archivedAt ?: snapshot.createdAt)
+        check(archiveMutable(menu.id, snapshot.archivedAt ?: snapshot.createdAt) == 1)
     }
 }
