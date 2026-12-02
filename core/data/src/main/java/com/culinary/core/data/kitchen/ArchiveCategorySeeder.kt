@@ -178,12 +178,22 @@ class ArchiveCategorySeeder
                 pathKey: String,
             ): String {
                 val normalized = normalize(name)
-                val existingId = db.query(
-                    "SELECT id FROM archive_category WHERE library = ? AND parent_id IS ? " +
-                        "AND normalized_name = ? AND status = 'ACTIVE' ORDER BY id LIMIT 1",
+                val existing = db.query(
+                    "SELECT id, status FROM archive_category WHERE library = ? AND parent_id IS ? " +
+                        "AND normalized_name = ? ORDER BY id LIMIT 1",
                     arrayOf(library, parentId, normalized),
-                ).useRows { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-                if (existingId != null) return existingId
+                ).useRows { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) to cursor.getString(1) else null
+                }
+                if (existing != null) {
+                    if (existing.second != "ACTIVE") {
+                        db.execSQL(
+                            "UPDATE archive_category SET status = 'ACTIVE', updated_at = ?, revision = revision + 1 WHERE id = ?",
+                            arrayOf(clock.now().toEpochMilli(), existing.first),
+                        )
+                    }
+                    return existing.first
+                }
                 val id = categoryPathId(library, pathKey)
                 insertCategory(
                     db = db,
