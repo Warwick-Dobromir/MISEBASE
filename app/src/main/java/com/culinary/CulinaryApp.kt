@@ -1,5 +1,8 @@
 package com.culinary
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,11 +16,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.core.data.startup.StartupState
@@ -32,6 +37,10 @@ import com.culinary.startup.RecoveryScreen
 import com.culinary.startup.StartupGreetingProvider
 import com.culinary.startup.StartupLoadingScreen
 import com.culinary.startup.StartupViewModel
+import com.culinary.update.AppUpdateManager
+import com.culinary.update.AvailableAppUpdate
+import java.io.File
+import kotlinx.coroutines.launch
 
 /**
  * 应用外壳：品牌动画、账户会话恢复与数据检查并行；全部就绪后通过中心扩散揭幕进入主界面。
@@ -67,6 +76,16 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     var brandSequenceFinished by remember { mutableStateOf(false) }
     val revealProgress = remember { Animatable(0f) }
     var homePrepared by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<AvailableAppUpdate?>(null) }
+    var downloadedUpdate by remember { mutableStateOf<File?>(null) }
+    var downloadingUpdate by remember { mutableStateOf(false) }
+    var updateError by remember { mutableStateOf<String?>(null) }
+    val updateScope = rememberCoroutineScope()
+
+    // 更新检查在 IO 线程执行，使用独立构建修订号，不改变 Android versionName/versionCode。
+    LaunchedEffect(Unit) {
+        availableUpdate = AppUpdateManager.checkLatest(appContext, BuildConfig.BUILD_REVISION)
+    }
 
     LaunchedEffect(state) {
         val recovery = state as? StartupState.Recovery ?: return@LaunchedEffect
@@ -158,6 +177,124 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                 }
             }
             null -> Unit
+        }
+
+        if (state == StartupState.Ready && revealFinished && availableUpdate != null) {
+            val update = availableUpdate!!
+            AlertDialog(
+                onDismissRequest = {
+                    AppUpdateManager.dismiss(appContext, update.revision)
+                    availableUpdate = null
+                },
+                title = { Text("发现内容更新") },
+                text = {
+                    androidx.compose.foundation.layout.Column {
+                        Text(
+                            "当前应用版本：${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        )
+                        Text(
+                            "更新构建：${update.revision.take(7)}",
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                        if (update.releaseNotes.isNotBlank()) {
+                            Text(
+                                update.releaseNotes,
+                                modifier = Modifier.padding(top = 10.dp),
+                            )
+                        }
+                        if (downloadingUpdate) {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .padding(top = 12.dp)
+                                    .size(22.dp),
+                            )
+                            Text("正在下载并校验安装包", modifier = Modifier.padding(top = 6.dp))
+                        }
+                        updateError?.let { message ->
+                            Text(message, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !downloadingUpdate,
+                        onClick = {
+                            val apk = downloadedUpdate
+                            if (apk != null) {
+                                if (!context.packageManager.canRequestPackageInstalls()) {
+                                    context.startActivity(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.parse("package:${context.packageName}"),
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                    updateError = "请允许 MISEBASE 安装应用，返回后再次点击“安装更新”。"
+                                } else {
+                                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(
+                                            AppUpdateManager.installUri(context, apk),
+                                            "application/vnd.android.package-archive",
+                                        )
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(installIntent)
+                                }
+                            } else {
+                                downloadingUpdate = true
+                                updateError = null
+                                updateScope.launch {
+                                    runCatching { AppUpdateManager.download(appContext, update) }
+                                        .onSuccess { file ->
+                                            downloadedUpdate = file
+                                            if (!context.packageManager.canRequestPackageInstalls()) {
+                                                context.startActivity(
+                                                    Intent(
+                                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                        Uri.parse("package:${context.packageName}"),
+                                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                )
+                                                updateError = "安装包已下载。请允许 MISEBASE 安装应用，返回后点击“安装更新”。"
+                                            } else {
+                                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(
+                                                        AppUpdateManager.installUri(context, file),
+                                                        "application/vnd.android.package-archive",
+                                                    )
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                }
+                                                context.startActivity(installIntent)
+                                            }
+                                        }
+                                        .onFailure { error ->
+                                            updateError = error.message ?: "更新下载失败，请稍后重试。"
+                                        }
+                                    downloadingUpdate = false
+                                }
+                            }
+                        },
+                    ) {
+                        Text(
+                            when {
+                                downloadingUpdate -> "正在下载"
+                                downloadedUpdate != null -> "安装更新"
+                                else -> "下载并安装"
+                            },
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            AppUpdateManager.dismiss(appContext, update.revision)
+                            availableUpdate = null
+                        },
+                    ) {
+                        Text("稍后")
+                    }
+                },
+            )
         }
     }
 }
