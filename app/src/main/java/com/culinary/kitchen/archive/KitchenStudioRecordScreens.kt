@@ -424,20 +424,20 @@ private fun KitchenStudioRecordScreen(
             KitchenStudioKind.COCKTAIL -> {
                 Text("配方与制作", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                 StudioField("基酒 / 风味基底", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
-                StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, editable, minLines = 4) { onDraftChange { draft -> draft.copy(fieldB = value) } }
-                StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { onDraftChange { draft -> draft.copy(fieldC = value) } }
+                StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, editable, minLines = 4) { value -> onDraftChange { draft -> draft.copy(fieldB = value) } }
+                StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
                 StudioField("杯型 / 冰型", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
-                StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { onDraftChange { draft -> draft.copy(fieldE = value) } }
+                StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
             }
             KitchenStudioKind.SEASONAL_MENU -> {
                 Text("菜单信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                StudioField("季节 / 版本", draft.fieldA, editable) { onDraftChange { draft -> draft.copy(fieldA = value) } }
+                StudioField("季节 / 版本", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
                 StudioField(
                     "菜单项目（每行：分类｜名称｜售价｜菜单文案｜关联类型｜关联ID）",
                     draft.fieldB,
                     editable,
                     minLines = 8,
-                ) { onDraftChange { draft -> draft.copy(fieldB = value) } }
+                ) { value -> onDraftChange { draft -> draft.copy(fieldB = value) } }
                 StudioField("菜单说明", draft.fieldC, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
                 StudioField("生效起始时间（毫秒时间戳）", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
                 StudioField("生效结束时间（毫秒时间戳）", draft.fieldE, editable) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
