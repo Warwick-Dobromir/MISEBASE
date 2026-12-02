@@ -117,58 +117,46 @@ class ArchiveCategorySeeder
 
             fun pathFor(library: String, raw: String): Path? {
                 return when (library) {
-                "SAUCE" -> when (raw) {
-                    "乳化酱汁", "蛋黄乳化酱", "基础母酱", "棕色基础酱汁" ->
-                        Path("酱汁", "基础母酱", raw)
-                    "冷制酱汁", "冷制调味汁", "冷制乳化酱汁", "冷制调味油" ->
-                        Path("酱汁", "冷制酱汁", raw)
-                    "复合酱汁", "复合热酱汁", "番茄复合酱汁", "热制黄油酱汁" ->
-                        Path("酱汁", "复合酱汁", raw)
+                    "SAUCE" -> when (raw) {
+                        "乳化酱汁", "蛋黄乳化酱", "基础母酱", "棕色基础酱汁" -> Path("基础酱汁", "基础母酱", raw)
+                        "冷制酱汁", "冷制调味汁", "冷制乳化酱汁", "冷制调味油" -> Path("冷制与调味酱汁", "冷制酱汁", raw)
+                        "复合酱汁", "复合热酱汁", "番茄复合酱汁", "热制黄油酱汁" -> Path("复合酱汁", "复合热酱汁", raw)
+                        else -> null
+                    }
+                    "INGREDIENT" -> {
+                        if (raw == "食材") return null
+                        val root = when {
+                            raw.contains("乳") || raw.contains("蛋") || raw.contains("奶") || raw.contains("芝士") || raw.contains("黄油") || raw.contains("肉") || raw.contains("禽") || raw.contains("水产") || raw.contains("海鲜") -> "动物性食材"
+                            raw.contains("蔬") || raw.contains("水果") || raw.contains("香草") || raw.contains("菌") -> "植物性食材"
+                            raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") || raw.contains("茶") -> "饮品原料"
+                            else -> "基础干货与调味"
+                        }
+                        val middle = when {
+                            raw.contains("乳") || raw.contains("蛋") || raw.contains("奶") || raw.contains("芝士") || raw.contains("黄油") -> "乳制品与蛋类"
+                            raw.contains("肉") || raw.contains("禽") || raw.contains("水产") || raw.contains("海鲜") -> "肉类与水产"
+                            raw.contains("蔬") || raw.contains("水果") || raw.contains("香草") || raw.contains("菌") -> "蔬果与香草"
+                            raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") || raw.contains("茶") -> "酒水与调饮原料"
+                            else -> "粮食、干货与调味"
+                        }
+                        Path(root, middle, raw)
+                    }
+                    "RECIPE" -> when (raw) {
+                        "菜谱" -> null
+                        "STOCK", "汤底 / 高汤" -> Path("基础制备", "汤底与高汤", "汤底 / 高汤")
+                        "PREP", "预制件" -> Path("基础制备", "预制件", "预制件")
+                        "COMPONENT", "组件" -> Path("菜品组成", "组件", "组件")
+                        "DISH", "菜品" -> Path("完整菜品", "菜品", "菜品")
+                        "OTHER", "其他" -> Path("其他菜谱", "其他", "其他")
+                        else -> Path("其他菜谱", "其他", raw)
+                    }
+                    "COCKTAIL" -> when (raw) {
+                        "含酒精饮品", "无酒精饮品" -> null
+                        else -> if (raw.contains("无酒精")) Path("无酒精饮品", "无酒精特调", raw)
+                        else Path("含酒精饮品", "经典与原创", raw)
+                    }
+                    "SEASONAL_MENU" -> if (raw == "当季菜单") null else if (raw.matches(Regex("\\d{4}"))) Path("年度菜单", raw, "季节菜单") else Path("年度菜单", "未指定年份", raw)
+                    "HISTORICAL_MENU" -> if (raw == "历史菜单") null else if (raw.matches(Regex("\\d{4}"))) Path("历史归档", raw, "季节菜单") else Path("历史归档", "未指定年份", raw)
                     else -> null
-                }
-                "INGREDIENT" -> {
-                    if (raw == "食材") return null
-                    val middle = when {
-                        raw.contains("乳") || raw.contains("蛋") || raw.contains("奶") ||
-                            raw.contains("芝士") || raw.contains("黄油") -> "乳制品与蛋类"
-                        raw.contains("肉") || raw.contains("禽") || raw.contains("水产") ||
-                            raw.contains("海鲜") -> "肉类与水产"
-                        raw.contains("蔬") || raw.contains("水果") || raw.contains("香草") ||
-                            raw.contains("菌") -> "蔬果与香草"
-                        raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") ||
-                            raw.contains("茶") -> "饮品与酒水原料"
-                        else -> "粮食、干货与调味"
-                    }
-                    Path("食材", middle, raw)
-                }
-                "RECIPE" -> when (raw) {
-                    "菜谱" -> null
-                    "STOCK", "汤底 / 高汤" -> Path("菜谱", "基础制备", "汤底 / 高汤")
-                    "PREP", "预制件" -> Path("菜谱", "基础制备", "预制件")
-                    "COMPONENT", "组件" -> Path("菜谱", "菜品组成", "组件")
-                    "DISH", "菜品" -> Path("菜谱", "完整菜品", "菜品")
-                    "OTHER", "其他" -> Path("菜谱", "其他菜谱", "其他")
-                    else -> Path("菜谱", "其他菜谱", raw)
-                }
-                "COCKTAIL" -> when (raw) {
-                    "含酒精饮品", "无酒精饮品" -> null
-                    else -> if (raw.contains("无酒精")) {
-                        Path("无酒精饮品", "无酒精特调", raw)
-                    } else {
-                        Path("含酒精饮品", "经典与原创", raw)
-                    }
-                }
-                "SEASONAL_MENU" -> {
-                    if (raw == "当季菜单") null
-                    else if (raw.matches(Regex("\\d{4}"))) Path("当季菜单", raw, "菜单")
-                    else Path("当季菜单", "未指定年份", raw)
-                }
-                "HISTORICAL_MENU" -> {
-                    if (raw == "历史菜单") null
-                    else if (raw.matches(Regex("\\d{4}"))) Path("历史菜单", raw, "菜单")
-                    else Path("历史菜单", "未指定年份", raw)
-                }
-                else -> null
                 }
             }
 
@@ -226,13 +214,15 @@ class ArchiveCategorySeeder
             )
 
             fun ensurePath(library: String, path: Path, sortOrder: Int): String {
-                // 资料库入口已经由导航提供；不得再把“酱汁/食材/菜谱/当季菜单/历史菜单”
-                // 写成分类节点。调酒库的“含酒精/无酒精”则是真正的一级业务分类。
-                val nodes = if (libraryEntryNames[library] == path.root) {
-                    listOf(path.middle, path.leaf)
-                } else {
-                    listOf(path.root, path.middle, path.leaf)
+                val libraryEntry = when (library) {
+                    "SAUCE" -> "酱汁"
+                    "INGREDIENT" -> "食材"
+                    "RECIPE" -> "菜谱"
+                    "SEASONAL_MENU" -> "当季菜单"
+                    "HISTORICAL_MENU" -> "历史菜单"
+                    else -> null
                 }
+                val nodes = if (path.root == libraryEntry) listOf(path.middle, path.leaf) else listOf(path.root, path.middle, path.leaf)
                 var parentId: String? = null
                 nodes.forEachIndexed { index, name ->
                     parentId = ensureNode(
