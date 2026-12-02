@@ -1,6 +1,7 @@
 package com.culinary.identity
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,7 +34,25 @@ import com.culinary.core.domain.model.*
 fun IdentityProfileRoute(onBack: () -> Unit, viewModel: IdentityManagementViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> cropUri = uri?.toString() }
+    var showImageSourceSheet by remember { mutableStateOf(false) }
+    var cameraFile by remember { mutableStateOf<java.io.File?>(null) }
+    val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        cropUri = uri?.toString()
+    }
+    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val file = cameraFile
+        if (saved && file != null) {
+            cropUri = androidx.core.content.FileProvider.getUriForFile(
+                context = androidx.compose.ui.platform.LocalContext.current,
+                authority = "${androidx.compose.ui.platform.LocalContext.current.packageName}.fileprovider",
+                file = file,
+            ).toString()
+        } else {
+            file?.delete()
+        }
+        cameraFile = null
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val selectedUri = cropUri?.let(android.net.Uri::parse)
     if (selectedUri != null) {
         AvatarCropScreen(
@@ -45,7 +64,32 @@ fun IdentityProfileRoute(onBack: () -> Unit, viewModel: IdentityManagementViewMo
             },
         )
     } else {
-        IdentityProfileScreen(state, onBack, viewModel::saveProfile) { picker.launch("image/*") }
+        IdentityProfileScreen(state, onBack, viewModel::saveProfile) { showImageSourceSheet = true }
+        if (showImageSourceSheet) {
+            androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showImageSourceSheet = false }) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                    Text("拍摄照片", Modifier.fillMaxWidth().clickable {
+                        showImageSourceSheet = false
+                        runCatching {
+                            val directory = java.io.File(context.cacheDir, "camera_images").apply { mkdirs() }
+                            java.io.File.createTempFile("avatar_", ".jpg", directory)
+                        }.onSuccess { file ->
+                            cameraFile = file
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                context, "${context.packageName}.fileprovider", file,
+                            )
+                            cameraPicker.launch(uri)
+                        }
+                    }.padding(vertical = 18.dp))
+                    Text("从相册选择", Modifier.fillMaxWidth().clickable {
+                        showImageSourceSheet = false
+                        galleryPicker.launch(androidx.activity.result.PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly,
+                        ))
+                    }.padding(vertical = 18.dp))
+                }
+            }
+        }
     }
 }
 
