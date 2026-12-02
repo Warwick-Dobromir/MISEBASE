@@ -9,15 +9,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * `INSERT OR IGNORE` 让种子在重复打开时幂等，不覆盖用户对单位的修改。
  */
 internal fun seedUnits(db: SupportSQLiteDatabase) {
-    SEED_UNITS.forEach { unit ->
-        // 盒可能已由用户自行创建；按 code/name/symbol 检查，避免种子重复出一个同名单位。
-        if (unit.code == "box") {
-            val alreadyExists = db.query(
-                "SELECT 1 FROM unit WHERE code = ? OR name = ? OR symbol = ? LIMIT 1",
-                arrayOf(unit.code, unit.name, unit.symbol),
-            ).use { cursor -> cursor.moveToFirst() }
-            if (alreadyExists) return@forEach
-        }
+    // 普通单位按固定 ID 幂等补种。
+    SEED_UNITS.filterNot { it.code == "box" }.forEach { unit ->
         db.execSQL(
             "INSERT OR IGNORE INTO unit " +
                 "(id, code, name, symbol, dimension, base_factor, is_base, is_approximate, " +
@@ -38,6 +31,57 @@ internal fun seedUnits(db: SupportSQLiteDatabase) {
             ),
         )
     }
+    seedBoxUnit(db)
+}
+
+/**
+ * 「盒」是规格自动识别依赖的包装单位。
+ * 若已有同名单位不可用（停用或非 COUNT），不能让它阻止系统补入可用的默认单位。
+ * 不修改用户自建单位；遇到 code 冲突时为系统种子选择备用唯一编码。
+ */
+private fun seedBoxUnit(db: SupportSQLiteDatabase) {
+    val usableBoxExists = db.query(
+        "SELECT 1 FROM unit WHERE is_active = 1 AND dimension = 'COUNT' " +
+            "AND (name = ? OR symbol = ? OR code = ?) LIMIT 1",
+        arrayOf("盒", "盒", "box"),
+    ).use { cursor -> cursor.moveToFirst() }
+    if (usableBoxExists) return
+
+    val seedId = "00000000-0000-4000-8000-000000000016"
+    val seedRowExists = db.query(
+        "SELECT 1 FROM unit WHERE id = ? LIMIT 1",
+        arrayOf(seedId),
+    ).use { cursor -> cursor.moveToFirst() }
+
+    if (seedRowExists) {
+        // 仅修复由本种子固定 ID 标识的系统行，不触碰用户自建单位。
+        db.execSQL(
+            "UPDATE unit SET name = '盒', symbol = '盒', dimension = 'COUNT', " +
+                "base_factor = 1.0, is_base = 0, is_approximate = 0, " +
+                "display_precision = 0, is_active = 1 WHERE id = ?",
+            arrayOf(seedId),
+        )
+        return
+    }
+
+    var code = "box"
+    var suffix = 1
+    while (db.query(
+            "SELECT 1 FROM unit WHERE code = ? LIMIT 1",
+            arrayOf(code),
+        ).use { cursor -> cursor.moveToFirst() }
+    ) {
+        code = if (suffix == 1) "box_seed" else "box_seed_$suffix"
+        suffix++
+    }
+
+    db.execSQL(
+        "INSERT OR IGNORE INTO unit " +
+            "(id, code, name, symbol, dimension, base_factor, is_base, is_approximate, " +
+            "display_precision, is_active, sort_order, created_at) " +
+            "VALUES (?, ?, '盒', '盒', 'COUNT', 1.0, 0, 0, 0, 1, 15, ?)",
+        arrayOf<Any?>(seedId, code, SEED_CREATED_AT),
+    )
 }
 
 private const val SEED_CREATED_AT: Long = 1_760_000_000_000L
