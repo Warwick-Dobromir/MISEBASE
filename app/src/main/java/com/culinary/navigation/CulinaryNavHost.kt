@@ -149,6 +149,15 @@ import com.culinary.kitchen.archive.KITCHEN_REFERENCE_KIND_ARG
 import com.culinary.kitchen.archive.KITCHEN_REFERENCE_NEW_ROUTE
 import com.culinary.kitchen.archive.KitchenArchiveSection
 import com.culinary.kitchen.archive.KitchenReferenceDetailRoute
+import com.culinary.kitchen.archive.KitchenStudioRecordRoute
+import com.culinary.kitchen.archive.KITCHEN_STUDIO_KIND_ARG
+import com.culinary.kitchen.archive.KITCHEN_STUDIO_ID_ARG
+import com.culinary.kitchen.archive.KITCHEN_STUDIO_NEW_ROUTE
+import com.culinary.kitchen.archive.KITCHEN_STUDIO_DETAIL_ROUTE
+import com.culinary.kitchen.archive.KITCHEN_STUDIO_EDIT_ROUTE
+import com.culinary.kitchen.archive.kitchenStudioNewRoute
+import com.culinary.kitchen.archive.kitchenStudioDetailRoute
+import com.culinary.kitchen.archive.kitchenStudioEditRoute
 import com.culinary.kitchen.archive.KitchenReferenceEditorRoute
 import com.culinary.kitchen.archive.kitchenReferenceDetailRoute
 import com.culinary.kitchen.archive.kitchenReferenceEditRoute
@@ -223,6 +232,13 @@ fun CulinaryNavHost(
             SaucesRoutes.DETAIL -> "酱汁"
             IngredientsRoutes.DETAIL -> "食材"
             RecipesRoutes.DETAIL -> "菜谱"
+            KITCHEN_STUDIO_DETAIL_ROUTE ->
+                when (backStackEntry?.arguments?.getString(KITCHEN_STUDIO_KIND_ARG)) {
+                    "COCKTAIL" -> "调酒"
+                    "SEASONAL_MENU" -> "当季菜单"
+                    "HISTORICAL_MENU" -> "历史菜单"
+                    else -> "厨房"
+                }
             CHAT_ROUTE, CHAT_DETAIL_ROUTE -> "内部通讯"
             KITCHEN_REFERENCE_DETAIL_ROUTE ->
                 when (
@@ -427,6 +443,7 @@ private fun AppNavGraph(
         homePlaceholderGraph(navController)
         kitchenReferenceGraph(navController)
         libraryGraph(navController, onArchiveSortingChanged, onArchiveBackLabelChanged)
+        kitchenStudioGraph(navController)
         sauceGraph(navController)
         ingredientGraph(navController)
         recipeGraph(navController)
@@ -622,6 +639,10 @@ private fun NavHostController.openArchiveEntry(entry: KitchenArchiveEntry) {
         KitchenArchiveKind.SAUCE -> navigate(SaucesRoutes.detail(entry.id))
         KitchenArchiveKind.INGREDIENT -> navigate(IngredientsRoutes.detail(entry.id))
         KitchenArchiveKind.RECIPE -> navigate(RecipesRoutes.detail(entry.id))
+        KitchenArchiveKind.COCKTAIL,
+        KitchenArchiveKind.SEASONAL_MENU,
+        KitchenArchiveKind.HISTORICAL_MENU,
+        -> navigate(kitchenStudioDetailRoute(entry.kind.name, entry.id))
         KitchenArchiveKind.TECHNIQUE,
         KitchenArchiveKind.PRODUCTION_STANDARD,
         KitchenArchiveKind.STORAGE_STANDARD,
@@ -649,6 +670,10 @@ private fun NavHostController.openKitchenRelated(
 
         KitchenRecordKind.STORAGE_STANDARD ->
             navigate(kitchenReferenceDetailRoute(KitchenReferenceType.STORAGE_STANDARD, id))
+        KitchenRecordKind.COCKTAIL,
+        KitchenRecordKind.SEASONAL_MENU,
+        KitchenRecordKind.HISTORICAL_MENU,
+        -> navigate(kitchenStudioDetailRoute(kind.name, id))
     }
 }
 
@@ -657,6 +682,10 @@ private fun NavHostController.openArchiveAdd(section: KitchenArchiveSection) {
         KitchenArchiveKind.SAUCE -> navigate(SaucesRoutes.edit(null))
         KitchenArchiveKind.INGREDIENT -> navigate(IngredientsRoutes.edit(null))
         KitchenArchiveKind.RECIPE -> navigate(RecipesRoutes.edit(null))
+        KitchenArchiveKind.COCKTAIL,
+        KitchenArchiveKind.SEASONAL_MENU,
+        -> navigate(kitchenStudioNewRoute(section.kind.name))
+        KitchenArchiveKind.HISTORICAL_MENU -> Unit
         KitchenArchiveKind.TECHNIQUE,
         KitchenArchiveKind.PRODUCTION_STANDARD,
         KitchenArchiveKind.STORAGE_STANDARD,
@@ -1280,5 +1309,53 @@ private object NavigationProcessState {
         if (started) return false
         started = true
         return true
+    }
+}
+
+
+private fun NavGraphBuilder.kitchenStudioGraph(navController: NavHostController) {
+    composable(
+        route = KITCHEN_STUDIO_NEW_ROUTE,
+        arguments = listOf(navArgument(KITCHEN_STUDIO_KIND_ARG) { type = NavType.StringType }),
+    ) { entry ->
+        KitchenStudioRecordRoute(
+            kind = entry.arguments?.getString(KITCHEN_STUDIO_KIND_ARG).orEmpty(),
+            id = null,
+            editable = true,
+            onBack = { navController.popBackStack() },
+            onEdit = {},
+        )
+    }
+    composable(
+        route = KITCHEN_STUDIO_DETAIL_ROUTE,
+        arguments = listOf(
+            navArgument(KITCHEN_STUDIO_KIND_ARG) { type = NavType.StringType },
+            navArgument(KITCHEN_STUDIO_ID_ARG) { type = NavType.StringType },
+        ),
+    ) { entry ->
+        val kind = entry.arguments?.getString(KITCHEN_STUDIO_KIND_ARG).orEmpty()
+        val id = entry.arguments?.getString(KITCHEN_STUDIO_ID_ARG).orEmpty()
+        KitchenStudioRecordRoute(
+            kind = kind,
+            id = id,
+            editable = false,
+            onBack = { navController.popBackStack() },
+            onEdit = { navController.navigate(kitchenStudioEditRoute(kind, id)) },
+        )
+    }
+    composable(
+        route = KITCHEN_STUDIO_EDIT_ROUTE,
+        arguments = listOf(
+            navArgument(KITCHEN_STUDIO_KIND_ARG) { type = NavType.StringType },
+            navArgument(KITCHEN_STUDIO_ID_ARG) { type = NavType.StringType },
+        ),
+    ) { entry ->
+        KitchenStudioRecordRoute(
+            kind = entry.arguments?.getString(KITCHEN_STUDIO_KIND_ARG).orEmpty(),
+            id = entry.arguments?.getString(KITCHEN_STUDIO_ID_ARG).orEmpty(),
+            editable = true,
+            onBack = { navController.popBackStack() },
+            onEdit = {},
+        )
     }
 }
