@@ -121,7 +121,7 @@ class ArchiveCategorySeeder
                 // 预设根节点沿用旧分类 ID 规则，避免同名根分类重复出现。
                 insertInventoryPresetNode(db, root, null, index, root.name)
                 val otherGroup = node("其他类别", node("其他"))
-                insertInventoryPresetNode(db, otherGroup, inventoryPresetId(root.name), root.children.size, root.name + "/其他类别")
+                insertInventoryPresetNode(db, otherGroup, categoryId("INVENTORY", root.name), root.children.size, root.name + "/其他类别")
             }
 
             // 只处理可识别的旧一级分类：档案归入对应“其他”叶节点，旧子分类整体保留并迁入新根。
