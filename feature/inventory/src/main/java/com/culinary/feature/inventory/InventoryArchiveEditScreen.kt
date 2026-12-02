@@ -1665,11 +1665,7 @@ private fun UnitDimensionPickerDialog(
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
 ) {
-    var selectedDimension by remember(title) {
-        mutableStateOf(
-            units.firstOrNull { it.id.value == selectedId }?.dimension,
-        )
-    }
+    var selectedDimension by remember(title) { mutableStateOf<com.culinary.core.domain.model.UnitDimension?>(null) }
     var query by remember(title) { mutableStateOf("") }
     val dimensions = listOf(
         com.culinary.core.domain.model.UnitDimension.MASS to "重量",
