@@ -388,18 +388,18 @@ class KitchenStudioSeedSeeder
                 SeasonalMenuSeed("BVM-012","秋季无酒精酒单","Autumn Zero Proof","2027","秋季", "秋季无酒精饮品示例酒单。", listOf(10,11,10), listOf(32,35,32)),
             )
             val HISTORICAL_MENUS = listOf(
-                HistoricalMenuSeed("BVH-001","2025冬季经典酒单（示例快照）","2025","冬季",0),
-                HistoricalMenuSeed("BVH-002","2025冬季气泡酒单（示例快照）","2025","冬季",1),
-                HistoricalMenuSeed("BVH-003","2025冬季无酒精酒单（示例快照）","2025","冬季",2),
-                HistoricalMenuSeed("BVH-004","2025春季花园酒单（示例快照）","2025","春季",3),
-                HistoricalMenuSeed("BVH-005","2025春季清新酒单（示例快照）","2025","春季",4),
-                HistoricalMenuSeed("BVH-006","2025春季零酒精酒单（示例快照）","2025","春季",5),
-                HistoricalMenuSeed("BVH-007","2025夏日长饮酒单（示例快照）","2025","夏季",6),
-                HistoricalMenuSeed("BVH-008","2025夏季柑橘酒单（示例快照）","2025","夏季",7),
-                HistoricalMenuSeed("BVH-009","2025夏季无酒精酒单（示例快照）","2025","夏季",8),
-                HistoricalMenuSeed("BVH-010","2025秋日醇香酒单（示例快照）","2025","秋季",9),
-                HistoricalMenuSeed("BVH-011","2025秋季餐后酒单（示例快照）","2025","秋季",10),
-                HistoricalMenuSeed("BVH-012","2025秋季无酒精酒单（示例快照）","2025","秋季",11),
+                HistoricalMenuSeed("BVH-001","2026冬季经典酒单（示例快照）","2026","冬季",0),
+                HistoricalMenuSeed("BVH-002","2026冬季气泡酒单（示例快照）","2026","冬季",1),
+                HistoricalMenuSeed("BVH-003","2026冬季无酒精酒单（示例快照）","2026","冬季",2),
+                HistoricalMenuSeed("BVH-004","2027春季花园酒单（示例快照）","2027","春季",3),
+                HistoricalMenuSeed("BVH-005","2027春季清新酒单（示例快照）","2027","春季",4),
+                HistoricalMenuSeed("BVH-006","2027春季零酒精酒单（示例快照）","2027","春季",5),
+                HistoricalMenuSeed("BVH-007","2027夏日长饮酒单（示例快照）","2027","夏季",6),
+                HistoricalMenuSeed("BVH-008","2027夏季柑橘酒单（示例快照）","2027","夏季",7),
+                HistoricalMenuSeed("BVH-009","2027夏季无酒精酒单（示例快照）","2027","夏季",8),
+                HistoricalMenuSeed("BVH-010","2027秋日醇香酒单（示例快照）","2027","秋季",9),
+                HistoricalMenuSeed("BVH-011","2027秋季餐后酒单（示例快照）","2027","秋季",10),
+                HistoricalMenuSeed("BVH-012","2027秋季无酒精酒单（示例快照）","2027","秋季",11),
             )
         }
     }
