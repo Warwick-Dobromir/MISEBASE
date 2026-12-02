@@ -100,6 +100,7 @@ internal data class KitchenStudioUiState(
     val error: String? = null,
     val saved: Boolean = false,
     val archived: Boolean = false,
+    val duplicatedId: String? = null,
 )
 
 @HiltViewModel
@@ -125,7 +126,9 @@ class KitchenStudioRecordViewModel
             viewModelScope.launch {
                 val categories = categoryDao.listActive(kind.library.name)
                 val availableLinks = archiveReader.observeEntries().first().filter {
-                    it.kind == KitchenArchiveKind.RECIPE || it.kind == KitchenArchiveKind.COCKTAIL
+                    it.kind == KitchenArchiveKind.RECIPE ||
+                        it.kind == KitchenArchiveKind.COCKTAIL ||
+                        it.kind == KitchenArchiveKind.INGREDIENT
                 }
                 if (id != null && !editable) {
                     recordDao.observeRecord(kind.value, id).collect { record ->
@@ -184,17 +187,26 @@ class KitchenStudioRecordViewModel
                 mutableState.value = state.copy(error = "配方或菜单项目格式不正确，请检查必填字段")
                 return
             }
+            val links = state.availableLinks.associateBy { it.kind.name to it.id }
             if (currentKind == KitchenStudioKind.SEASONAL_MENU) {
                 val itemArray = JSONObject(details).optJSONArray("items") ?: JSONArray()
-                val links = state.availableLinks.associateBy { it.kind.name to it.id }
                 val invalidLink = (0 until itemArray.length()).any { index ->
                     val item = itemArray.optJSONObject(index) ?: return@any true
-                    val kind = item.optString("sourceKind")
-                    val id = item.optString("sourceId")
-                    links[kind to id] == null
+                    links[item.optString("sourceKind") to item.optString("sourceId")] == null
                 }
                 if (itemArray.length() == 0 || invalidLink) {
                     mutableState.value = state.copy(error = "菜单至少需要一个有效关联项目；请从下方选择菜谱或调酒")
+                    return
+                }
+            }
+            if (currentKind == KitchenStudioKind.COCKTAIL) {
+                val ingredientArray = JSONObject(details).optJSONArray("ingredients") ?: JSONArray()
+                val invalidIngredient = (0 until ingredientArray.length()).any { index ->
+                    val ingredient = ingredientArray.optJSONObject(index) ?: return@any true
+                    links[KitchenArchiveKind.INGREDIENT.name to ingredient.optString("ingredientArchiveId")] == null
+                }
+                if (ingredientArray.length() == 0 || invalidIngredient) {
+                    mutableState.value = state.copy(error = "调酒至少需要一个有效食材；请从下方食材库选择")
                     return
                 }
             }
@@ -275,6 +287,28 @@ class KitchenStudioRecordViewModel
                 mutableState.value = mutableState.value.copy(saving = true, error = null)
                 try {
                 val now = System.currentTimeMillis()
+                val seasonLabel = JSONObject(menu.detailsJson).optString("fieldA").ifBlank {
+                    menu.subtitle?.takeIf(String::isNotBlank) ?: "其他历史菜单"
+                }
+                val historyCategories = categoryDao.listActive(KitchenStudioKind.HISTORICAL_MENU.library.name)
+                val existingRoot = historyCategories.firstOrNull { it.parentId == null && it.name == seasonLabel }
+                val hasChildren = existingRoot?.let { root -> historyCategories.any { it.parentId == root.id } } == true
+                val historyCategoryId =
+                    when {
+                        existingRoot == null ->
+                            (categoryRepository.createCategory(KitchenStudioKind.HISTORICAL_MENU.library, null, seasonLabel) as? Outcome.Success)?.value?.id
+                        hasChildren -> {
+                            val existingLeaf = historyCategories.firstOrNull {
+                                it.parentId == existingRoot.id && it.name == menu.name
+                            }
+                            existingLeaf?.id ?: (categoryRepository.createCategory(
+                                KitchenStudioKind.HISTORICAL_MENU.library,
+                                existingRoot.id,
+                                menu.name,
+                            ) as? Outcome.Success)?.value?.id
+                        }
+                        else -> existingRoot.id
+                    }
                 val snapshotJson =
                     JSONObject()
                         .put("id", menu.id)
@@ -283,7 +317,8 @@ class KitchenStudioRecordViewModel
                         .put("subtitle", menu.subtitle)
                         .put("description", menu.description)
                         .put("imageUri", menu.imageUri)
-                        .put("categoryId", menu.categoryId)
+                        .put("sourceCategoryId", menu.categoryId)
+                        .put("historyCategoryId", historyCategoryId)
                         .put("detailsJson", menu.detailsJson)
                         .put("effectiveFrom", menu.effectiveFrom)
                         .put("effectiveTo", menu.effectiveTo)
@@ -293,7 +328,7 @@ class KitchenStudioRecordViewModel
                     KitchenStudioRecordEntity(
                         id = UUID.randomUUID().toString(),
                         kind = KitchenStudioKind.HISTORICAL_MENU.value,
-                        categoryId = null,
+                        categoryId = historyCategoryId,
                         name = menu.name,
                         englishName = menu.englishName,
                         subtitle = menu.subtitle,
@@ -310,12 +345,50 @@ class KitchenStudioRecordViewModel
                         updatedAt = now,
                     )
                 recordDao.archiveMenuAndSnapshot(menu, snapshot)
+                if (historyCategoryId != null) {
+                    categoryRepository.assign(KitchenRecordKind.HISTORICAL_MENU, snapshot.id, historyCategoryId)
+                }
                 mutableState.value = mutableState.value.copy(archived = true, saving = false)
                 } catch (exception: Exception) {
                     mutableState.value = mutableState.value.copy(
                         saving = false,
                         error = exception.message ?: "归档失败，请重试",
                     )
+                }
+            }
+        }
+
+        fun duplicateHistoricalMenu() {
+            if (currentKind != KitchenStudioKind.HISTORICAL_MENU) return
+            val historical = mutableState.value.record ?: return
+            viewModelScope.launch {
+                try {
+                    val now = System.currentTimeMillis()
+                    val details =
+                        JSONObject(historical.detailsJson)
+                            .put("fieldD", "")
+                            .put("fieldE", "")
+                            .toString()
+                    val newId = UUID.randomUUID().toString()
+                    recordDao.insert(
+                        KitchenStudioRecordEntity(
+                            id = newId,
+                            kind = KitchenStudioKind.SEASONAL_MENU.value,
+                            name = historical.name,
+                            englishName = historical.englishName,
+                            subtitle = historical.subtitle,
+                            description = historical.description,
+                            imageUri = historical.imageUri,
+                            detailsJson = details,
+                            sortOrder = recordDao.maxSortOrder(KitchenStudioKind.SEASONAL_MENU.value)?.plus(1) ?: 0,
+                            status = "ACTIVE",
+                            createdAt = now,
+                            updatedAt = now,
+                        ),
+                    )
+                    mutableState.value = mutableState.value.copy(duplicatedId = newId)
+                } catch (exception: Exception) {
+                    mutableState.value = mutableState.value.copy(error = exception.message ?: "复制菜单失败")
                 }
             }
         }
@@ -460,9 +533,13 @@ fun KitchenStudioRecordRoute(
         onArchive = viewModel::archiveCurrentMenu,
         onDelete = viewModel::delete,
         onPickImage = { imagePicker.launch(arrayOf("image/*")) },
+        onDuplicate = viewModel::duplicateHistoricalMenu,
     )
     LaunchedEffect(state.saved, state.archived) {
         if (state.saved || state.archived) onBack()
+    }
+    LaunchedEffect(state.duplicatedId) {
+        state.duplicatedId?.let(onDuplicate)
     }
 }
 
@@ -478,7 +555,8 @@ private fun KitchenStudioRecordScreen(
     onArchive: () -> Unit,
     onDelete: () -> Unit,
     onPickImage: () -> Unit,
-) {
+    onDuplicate: () -> Unit,
+)
     val draft = state.draft
     var categoryMenuOpen by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -634,6 +712,10 @@ private fun KitchenStudioRecordScreen(
         if (state.error != null) {
             Spacer(Modifier.height(12.dp))
             Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        if (!editable && kind == KitchenStudioKind.HISTORICAL_MENU && state.record != null) {
+            Spacer(Modifier.height(18.dp))
+            Text("复制为新当季菜单", modifier = Modifier.clickable(onClick = onDuplicate).padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
         }
         if (!editable && kind == KitchenStudioKind.SEASONAL_MENU && state.record != null) {
             Spacer(Modifier.height(20.dp))
