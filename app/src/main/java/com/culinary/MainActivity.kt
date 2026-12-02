@@ -49,11 +49,17 @@ class MainActivity : ComponentActivity() {
     var timerNavigationRequest by mutableIntStateOf(0)
         private set
 
+    var expiryNavigationRequest by mutableIntStateOf(0)
+        private set
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra(com.culinary.home.TimerOverlayService.EXTRA_OPEN_TIMER, false)) {
             timerNavigationRequest += 1
+        }
+        if (intent.getBooleanExtra("open_inventory_expiry_action", false)) {
+            expiryNavigationRequest += 1
         }
     }
 
