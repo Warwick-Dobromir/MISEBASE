@@ -7,6 +7,7 @@ import com.culinary.core.data.mapper.KitchenRelationMapper
 import com.culinary.core.database.dao.IngredientDao
 import com.culinary.core.database.dao.KitchenReferenceDao
 import com.culinary.core.database.dao.KitchenRelationDao
+import com.culinary.core.database.dao.KitchenStudioRecordDao
 import com.culinary.core.database.dao.RecipeDao
 import com.culinary.core.database.dao.SauceDao
 import com.culinary.core.database.entity.KitchenRelationEntity
@@ -28,6 +29,7 @@ class KitchenRelationRepositoryImpl
         private val ingredientDao: IngredientDao,
         private val recipeDao: RecipeDao,
         private val referenceDao: KitchenReferenceDao,
+        private val studioRecordDao: KitchenStudioRecordDao,
         private val transactionRunner: TransactionRunner,
         private val idGenerator: IdGenerator,
         private val clock: Clock,
@@ -78,6 +80,10 @@ class KitchenRelationRepositoryImpl
                     KitchenRecordKind.PRODUCTION_STANDARD,
                     KitchenRecordKind.STORAGE_STANDARD,
                     -> referenceDao.findById(base.targetRecordId)?.name
+                    KitchenRecordKind.COCKTAIL,
+                    KitchenRecordKind.SEASONAL_MENU,
+                    KitchenRecordKind.HISTORICAL_MENU,
+                    -> studioRecordDao.findById(base.targetRecordId)?.name
                 }
             return base.copy(targetLabel = currentLabel ?: base.targetLabel)
         }
