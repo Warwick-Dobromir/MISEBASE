@@ -24,14 +24,14 @@ interface InventoryArchiveProductDao {
     @Query("SELECT * FROM inventory_archive_product WHERE archive_id = :archiveId AND product_id = :productId")
     suspend fun find(archiveId: String, productId: String): InventoryArchiveProductEntity?
 
-    /** 按食材反查档案：一个商品只归属一个档案，优先取默认商品。 */
+    /** 按食材反查全部档案；同一标准食材可能对应多个真实采购档案。 */
     @Query(
-        "SELECT ap.archive_id FROM inventory_archive_product ap " +
+        "SELECT DISTINCT ap.archive_id FROM inventory_archive_product ap " +
             "INNER JOIN product p ON p.id = ap.product_id " +
             "WHERE p.ingredient_id = :ingredientId " +
-            "ORDER BY ap.is_default DESC, ap.created_at LIMIT 1",
+            "ORDER BY ap.archive_id",
     )
-    suspend fun findArchiveIdByIngredient(ingredientId: String): String?
+    suspend fun listArchiveIdsByIngredient(ingredientId: String): List<String>
 
     @Query("SELECT * FROM inventory_archive_product WHERE product_id = :productId")
     suspend fun listByProduct(productId: String): List<InventoryArchiveProductEntity>
