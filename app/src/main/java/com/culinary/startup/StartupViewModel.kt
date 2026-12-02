@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.data.kitchen.ArchiveCategorySeeder
 import com.culinary.core.data.kitchen.KitchenSeedImporter
+import com.culinary.core.common.Outcome
+import com.culinary.core.data.startup.RecoveryReason
 import com.culinary.core.data.startup.StartupCoordinator
 import com.culinary.core.data.startup.StartupState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -38,14 +40,22 @@ class StartupViewModel
         private fun start() {
             _state.value = null
             viewModelScope.launch {
-                val startup = coordinator.start()
-                // 种子导入是幂等前置步骤；失败不阻断主界面，事务已回滚，下次启动可重试。
-                if (startup is StartupState.Ready) {
+                var resolvedStartup = coordinator.start()
+                if (resolvedStartup is StartupState.Ready) {
+                    // 种子导入是幂等前置步骤；分类依赖种子档案的 category 字符串。
                     seedImporter.ensureImported()
-                    // 分类依赖种子档案的 category 字符串，必须在种子导入后执行。
-                    categorySeeder.ensureSeeded()
+                    when (val seeded = categorySeeder.ensureSeeded()) {
+                        is Outcome.Success -> Unit
+                        is Outcome.Failure -> {
+                            // 分类初始化失败不能伪装成 Ready，否则用户只会看到空目录且无从诊断。
+                            resolvedStartup = StartupState.Recovery(
+                                reason = RecoveryReason.CATEGORY_SEED_FAILED,
+                                detail = seeded.error.toString(),
+                            )
+                        }
+                    }
                 }
-                _state.value = startup
+                _state.value = resolvedStartup
             }
         }
     }

@@ -117,11 +117,14 @@ class ArchiveCategorySeeder
             if (seeded) return
 
             val roots = inventoryPreset()
+            val rootIds = linkedMapOf<String, String>()
             roots.forEachIndexed { index, root ->
-                // 预设根节点沿用旧分类 ID 规则，避免同名根分类重复出现。
-                insertInventoryPresetNode(db, root, null, index, root.name)
+                // 同名同级分类可能已由旧版初始化或用户创建；复用其真实 ID，避免
+                // INSERT OR IGNORE 静默忽略后，子节点却引用不存在的确定性 ID。
+                val rootId = insertInventoryPresetNode(db, root, null, index, root.name) ?: return@forEachIndexed
+                rootIds[root.name] = rootId
                 val otherGroup = node("其他类别", node("其他"))
-                insertInventoryPresetNode(db, otherGroup, categoryId("INVENTORY", root.name), root.children.size, root.name + "/其他类别")
+                insertInventoryPresetNode(db, otherGroup, rootId, root.children.size, root.name + "/其他类别")
             }
 
             // 只处理可识别的旧一级分类：档案归入对应“其他”叶节点，旧子分类整体保留并迁入新根。
@@ -140,7 +143,7 @@ class ArchiveCategorySeeder
             existing.forEach { (oldId, parentId, normalized) ->
                 if (parentId != null) return@forEach
                 val rootName = aliases[normalized] ?: return@forEach
-                val targetRootId = categoryId("INVENTORY", rootName)
+                val targetRootId = rootIds[rootName] ?: return@forEach
                 val targetLeafId = inventoryPresetId(rootName + "/其他类别/其他")
                 val now = clock.now().toEpochMilli()
                 db.execSQL(
@@ -288,21 +291,46 @@ class ArchiveCategorySeeder
             parentId: String?,
             sortOrder: Int,
             path: String,
-        ) {
-            val id = if (parentId == null) categoryId("INVENTORY", node.name) else inventoryPresetId(path)
-            insertCategory(
-                db = db,
-                id = id,
-                library = "INVENTORY",
-                parentId = parentId,
-                name = node.name,
-                normalizedName = normalize(node.name),
-                englishName = null,
-                sortOrder = sortOrder,
-            )
+        ): String? {
+            val normalizedName = normalize(node.name)
+            val existing = db.query(
+                "SELECT id, status FROM archive_category " +
+                    "WHERE library = ? AND parent_id IS ? AND normalized_name = ? LIMIT 1",
+                arrayOf("INVENTORY", parentId, normalizedName),
+            ).useRows { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) to cursor.getString(1) else null
+            }
+
+            // 用户已归档的同名节点视为主动删除，不擅自恢复，也不在其下生成孤立子节点。
+            if (existing?.second == "ARCHIVED") return null
+            val id = existing?.first ?: if (parentId == null) {
+                categoryId("INVENTORY", node.name)
+            } else {
+                inventoryPresetId(path)
+            }
+
+            if (existing == null) {
+                insertCategory(
+                    db = db,
+                    id = id,
+                    library = "INVENTORY",
+                    parentId = parentId,
+                    name = node.name,
+                    normalizedName = normalizedName,
+                    englishName = null,
+                    sortOrder = sortOrder,
+                )
+                val inserted = db.query(
+                    "SELECT id FROM archive_category WHERE id = ? AND status = 'ACTIVE'",
+                    arrayOf(id),
+                ).useRows { it.moveToFirst() }
+                check(inserted) { "inventory preset category was not persisted: $path" }
+            }
+
             node.children.forEachIndexed { index, child ->
                 insertInventoryPresetNode(db, child, id, index, path + "/" + child.name)
             }
+            return id
         }
 
         private fun inventoryPresetId(path: String): String =

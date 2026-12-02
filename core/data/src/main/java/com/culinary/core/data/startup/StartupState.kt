@@ -22,4 +22,5 @@ enum class RecoveryReason {
     DATABASE_CORRUPT,
     MIGRATION_FAILED,
     OPEN_FAILED,
+    CATEGORY_SEED_FAILED,
 }
