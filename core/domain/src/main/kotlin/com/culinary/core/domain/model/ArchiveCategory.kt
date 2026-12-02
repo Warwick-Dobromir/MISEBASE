@@ -8,6 +8,9 @@ enum class ArchiveLibrary {
     TECHNIQUE,
     PRODUCTION_STANDARD,
     STORAGE_STANDARD,
+    COCKTAIL,
+    SEASONAL_MENU,
+    HISTORICAL_MENU,
 
     /** 库存分类（v9）：与食材库分类共用同一棵树的技术，但业务归属独立。 */
     INVENTORY,
