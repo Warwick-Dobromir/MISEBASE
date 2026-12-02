@@ -377,8 +377,9 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
                     .put("name", parts[1].trim())
                     .put("priceMinor", (price * 100).toLong())
                     .put("description", parts.getOrNull(3)?.trim().orEmpty())
-                    .put("sourceKind", parts.getOrNull(4)?.trim().orEmpty())
-                    .put("sourceId", parts.getOrNull(5)?.trim().orEmpty())
+                    .put("sourceKind", sourceKind)
+                    .put("sourceId", sourceId)
+                    .put("sourceName", parts[1].trim())
                     .put("sortOrder", index),
             )
         }
