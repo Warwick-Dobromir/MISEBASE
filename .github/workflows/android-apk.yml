@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - main
+      - feature/delete-zero-stock-archive
       - feat/ingredient-detail-rebuild-20261121
       - fix/archive-category-interactions
       - fix/archive-sort-feedback
