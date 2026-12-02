@@ -217,6 +217,12 @@ class IssueViewModel
         private val routeSauceId: String? =
             savedStateHandle.get<String>(InventoryRoutes.ARG_SAUCE_ID)?.takeIf { it.isNotBlank() }
 
+        private val routeBatchId: String? =
+            savedStateHandle.get<String>(InventoryRoutes.ARG_BATCH_ID)?.takeIf { it.isNotBlank() }
+
+        private val routeNote: String? =
+            savedStateHandle.get<String>(InventoryRoutes.ARG_NOTE)?.takeIf { it.isNotBlank() }
+
         /** 同一屏幕只生成一次：重复撕单 / 动画重复触发都命中幂等重放。 */
         private val idempotencyKey: String = UUID.randomUUID().toString()
 
@@ -299,7 +305,14 @@ class IssueViewModel
                             .filter { it.isLive && !it.isFrozen && it.available > 0.0 }
                             .sortedWith(compareBy({ it.fifoKey }, { it.id }))
                 }
-            _uiState.update { it.copy(batches = batches, manualBatchId = null) }
+            val selectedBatch = batches.firstOrNull { it.id == routeBatchId }
+            _uiState.update {
+                it.copy(
+                    batches = batches,
+                    manualBatchId = selectedBatch?.id,
+                    quantity = selectedBatch?.available?.toString().orEmpty().takeIf { value -> value.isNotBlank() } ?: it.quantity,
+                )
+            }
         }
 
         fun setMode(mode: IssueMode) {
@@ -447,6 +460,7 @@ class IssueViewModel
                             recipeVersionId = plan.recipeVersionId,
                             recipeName = plan.recipeName,
                             sauceGaps = plan.sauceGaps,
+                            note = routeNote,
                         ),
                     )
                 when (result) {
