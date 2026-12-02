@@ -515,7 +515,22 @@ private fun KitchenStudioRecordScreen(
         StudioField("英文名称", draft.englishName, editable) { value -> onDraftChange { draft -> draft.copy(englishName = value) } }
         StudioField("副标题", draft.subtitle, editable) { value -> onDraftChange { draft -> draft.copy(subtitle = value) } }
         StudioField("简介", draft.description, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(description = value) } }
-        StudioField("图片地址", draft.imageUri, editable) { value -> onDraftChange { draft -> draft.copy(imageUri = value) } }
+        if (draft.imageUri.isNotBlank()) {
+            AsyncImage(
+                model = draft.imageUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().height(210.dp),
+            )
+        }
+        if (editable) {
+            Text(
+                if (draft.imageUri.isBlank()) "选择图片" else "更换图片",
+                modifier = Modifier.clickable(onClick = onPickImage).padding(vertical = 10.dp),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
         if (editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
             Column {
                 Text("分类", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -559,12 +574,42 @@ private fun KitchenStudioRecordScreen(
             KitchenStudioKind.SEASONAL_MENU -> {
                 Text("菜单信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                 StudioField("季节 / 版本", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
-                StudioField(
-                    "菜单项目（每行：分类｜名称｜售价｜菜单文案｜关联类型｜关联ID）",
-                    draft.fieldB,
-                    editable,
-                    minLines = 8,
-                ) { value -> onDraftChange { draft -> draft.copy(fieldB = value) } }
+                if (editable) {
+                    StudioField(
+                        "菜单项目（每行：分类｜名称｜售价｜菜单文案｜关联类型｜关联ID）",
+                        draft.fieldB,
+                        true,
+                        minLines = 8,
+                    ) { value -> onDraftChange { current -> current.copy(fieldB = value) } }
+                    Spacer(Modifier.height(10.dp))
+                    Text("从现有资料添加", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    state.availableLinks.forEach { source ->
+                        val sourceKind = if (source.kind == KitchenArchiveKind.RECIPE) "RECIPE" else "COCKTAIL"
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val line = listOf(
+                                    if (sourceKind == "RECIPE") "主菜" else "饮品",
+                                    source.name,
+                                    "0.00",
+                                    "",
+                                    sourceKind,
+                                    source.id,
+                                ).joinToString("｜")
+                                onDraftChange { current ->
+                                    if (current.fieldB.contains(source.id)) current
+                                    else current.copy(fieldB = listOf(current.fieldB, line).filter(String::isNotBlank).joinToString("\\n"))
+                                }
+                            }.padding(vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(source.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(if (sourceKind == "RECIPE") "菜谱" else "调酒", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    }
+                } else {
+                    SeasonalMenuItems(state.record?.detailsJson.orEmpty())
+                }
                 StudioField("菜单说明", draft.fieldC, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
                 StudioField("生效日期", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
                 StudioField("结束日期", draft.fieldE, editable) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
