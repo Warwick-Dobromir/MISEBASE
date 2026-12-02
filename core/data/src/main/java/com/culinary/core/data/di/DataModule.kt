@@ -22,6 +22,7 @@ import com.culinary.core.database.dao.IngredientVersionDao
 import com.culinary.core.database.dao.ProductionPlanDao
 import com.culinary.core.database.dao.ProductionPlanItemDao
 import com.culinary.core.database.dao.UnitDao
+import com.culinary.core.database.dao.KitchenStudioRecordDao
 import com.culinary.core.database.dao.WorkPlanDao
 import dagger.Module
 import dagger.Provides
@@ -71,6 +72,11 @@ object DataModule {
     @Provides
     @Singleton
     fun provideChatDao(database: CulinaryDatabase): ChatDao = database.chatDao()
+
+    @Provides
+    @Singleton
+    fun provideKitchenStudioRecordDao(database: CulinaryDatabase): KitchenStudioRecordDao =
+        database.kitchenStudioRecordDao()
 
     @Provides
     @Singleton
