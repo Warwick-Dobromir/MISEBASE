@@ -138,6 +138,21 @@ interface InventoryBatchDao {
     @Query("DELETE FROM inventory_batch WHERE id = :id")
     suspend fun deleteById(id: String)
 
+    @Query("DELETE FROM inventory_batch_capacity_allocation WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)")
+    suspend fun deleteCapacityAllocationsByArchive(archiveId: String): Int
+
+    @Query("DELETE FROM inventory_freeze_record WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)")
+    suspend fun deleteFreezeRecordsByArchive(archiveId: String): Int
+
+    @Query("DELETE FROM inventory_location_transfer WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)")
+    suspend fun deleteLocationTransfersByArchive(archiveId: String): Int
+
+    @Query("DELETE FROM inventory_reservation WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)")
+    suspend fun deleteReservationsByArchive(archiveId: String): Int
+
+    @Query("DELETE FROM inventory_stocktake_line WHERE archive_id = :archiveId")
+    suspend fun deleteStocktakeLinesByArchive(archiveId: String): Int
+
     @Query("DELETE FROM inventory_batch WHERE archive_id = :archiveId")
     suspend fun deleteByArchive(archiveId: String): Int
 
