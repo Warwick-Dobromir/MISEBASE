@@ -160,43 +160,40 @@ class InventoryArchiveRepositoryImpl
                 archive.id
             }
 
-        override suspend fun softDeleteArchive(id: String, at: Instant): Outcome<Unit> =
-            when (
-                transactionRunner.write {
-                    val existing = archiveDao.findById(id) ?: return@write false
-                    // 在同一事务内校验库存、关闭档案、清除流水与批次，冻结库存同样计入。
-                    if (batchDao.sumOnHand(id) > EPSILON) return@write false
-                    val stamp = at.toEpochMilli()
-                    archiveDao.update(
-                        existing.copy(
-                            status = EntityStatusDb.ARCHIVED,
-                            deletedAt = stamp,
-                            updatedAt = stamp,
-                            revision = existing.revision + 1,
-                        ),
-                    )
-                    ledgerDao.deleteByArchive(id)
-                    batchDao.deleteCapacityAllocationsByArchive(id)
-                    batchDao.deleteFreezeRecordsByArchive(id)
-                    batchDao.deleteLocationTransfersByArchive(id)
-                    batchDao.deleteReservationsByArchive(id)
-                    batchDao.deleteStocktakeLinesByArchive(id)
-                    batchDao.deleteByArchive(id)
-                    true
-                },
-            ) {
+        override suspend fun softDeleteArchive(id: String, at: Instant): Outcome<kotlin.Unit> =
+            when (val result = transactionRunner.write {
+                val existing = archiveDao.findById(id) ?: return@write false
+                // 在同一事务内校验库存、关闭档案、清除流水与批次，冻结库存同样计入。
+                if (batchDao.sumOnHand(id) > EPSILON) return@write false
+                val stamp = at.toEpochMilli()
+                archiveDao.update(
+                    existing.copy(
+                        status = EntityStatusDb.ARCHIVED,
+                        deletedAt = stamp,
+                        updatedAt = stamp,
+                        revision = existing.revision + 1,
+                    ),
+                )
+                ledgerDao.deleteByArchive(id)
+                batchDao.deleteCapacityAllocationsByArchive(id)
+                batchDao.deleteFreezeRecordsByArchive(id)
+                batchDao.deleteLocationTransfersByArchive(id)
+                batchDao.deleteReservationsByArchive(id)
+                batchDao.deleteStocktakeLinesByArchive(id)
+                batchDao.deleteByArchive(id)
+                true
+            }) {
                 is Outcome.Failure -> result
-                is Outcome.Success ->
-                    if (result.value) {
-                        Outcome.success(Unit)
+                is Outcome.Success -> if (result.value) {
+                    Outcome.success(kotlin.Unit)
+                } else {
+                    val exists = archiveDao.findById(id) != null
+                    if (exists) {
+                        Outcome.failure(CulinaryError.Conflict(entity = "inventory_archive_has_stock"))
                     } else {
-                        val exists = archiveDao.findById(id) != null
-                        if (exists) {
-                            Outcome.failure(CulinaryError.Conflict(entity = "inventory_archive_has_stock"))
-                        } else {
-                            Outcome.failure(CulinaryError.NotFound(entity = "inventory_archive", id = id))
-                        }
+                        Outcome.failure(CulinaryError.NotFound(entity = "inventory_archive", id = id))
                     }
+                }
             }
         override suspend fun findArchiveForSauce(sauceId: String): Outcome<InventoryArchive?> =
             read { archiveDao.findBySauce(sauceId)?.let { toArchive(it) } }
