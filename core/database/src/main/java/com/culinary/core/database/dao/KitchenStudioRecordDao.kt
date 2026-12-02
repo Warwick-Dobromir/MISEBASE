@@ -23,6 +23,9 @@ interface KitchenStudioRecordDao {
     @Query("SELECT * FROM kitchen_studio_record WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): KitchenStudioRecordEntity?
 
+    @Query("SELECT * FROM kitchen_studio_record WHERE kind = :kind AND id = :id LIMIT 1")
+    fun observeRecord(kind: String, id: String): Flow<KitchenStudioRecordEntity?>
+
     @Query("SELECT * FROM kitchen_studio_record WHERE kind = :kind AND status = 'ACTIVE' ORDER BY sort_order, name COLLATE NOCASE")
     suspend fun listByKind(kind: String): List<KitchenStudioRecordEntity>
 
