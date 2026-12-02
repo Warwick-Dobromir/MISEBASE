@@ -74,6 +74,7 @@ fun HomeRoute(
     onOpenAllPurchases: () -> Unit,
     onOpenPurchase: (String) -> Unit,
     onOpenInventory: () -> Unit = {},
+    onOpenExpiryAction: () -> Unit = onOpenInventory,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -103,6 +104,7 @@ fun HomeRoute(
         onOpenAllPurchases = onOpenAllPurchases,
         onOpenPurchase = onOpenPurchase,
         onOpenInventory = onOpenInventory,
+        onOpenExpiryAction = onOpenExpiryAction,
         modifier = modifier,
     )
 }
@@ -126,6 +128,7 @@ internal fun HomeScreen(
     onOpenAllPurchases: () -> Unit,
     onOpenPurchase: (String) -> Unit,
     onOpenInventory: () -> Unit = {},
+    onOpenExpiryAction: () -> Unit = onOpenInventory,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -147,7 +150,7 @@ internal fun HomeScreen(
                     .verticalScroll(rememberScrollState()),
         ) {
             state.expiryAlert?.let { alert ->
-                ExpiryAlertSection(alert, onClick = onOpenInventory)
+                ExpiryAlertSection(alert, onClick = onOpenExpiryAction)
                 CulinaryRule()
             }
             TodayPreparationSection(
