@@ -302,7 +302,7 @@ class ArchiveCategoryRepositoryImpl
             write {
                 val all = categoryDao.listAll()
                 all.firstOrNull { it.id == id } ?: return@write missing(id)
-                if (all.any { it.parentId == id }) {
+                if (all.any { it.status == EntityStatusDb.ACTIVE && it.parentId == id }) {
                     return@write invalid("id", "category still has child categories")
                 }
                 categoryDao.archive(id, clock.now().toEpochMilli())
