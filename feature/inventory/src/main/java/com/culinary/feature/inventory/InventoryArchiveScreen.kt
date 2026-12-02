@@ -351,7 +351,6 @@ private fun ArchiveDetailScreen(
                     editLabel = "编辑档案 ↗",
                     onBack = onBack,
                     onEdit = { onEdit(detail.archive.id) },
-                    onDelete = { showDeleteSheet = true },
                 )
                 val context = LocalContext.current.applicationContext
                 val imageUri = detail.archive.imageUri?.takeIf { it.isNotBlank() }
@@ -556,6 +555,24 @@ private fun ArchiveDetailScreen(
                     InventoryArchiveValueRow("创建时间", formatInstant(detail.archive.createdAt))
                     InventoryArchiveValueRow("最后修改", formatInstant(detail.archive.updatedAt))
                     InventoryArchiveValueRow("修订版本", "REV ${detail.archive.revision}")
+                    Spacer(modifier = Modifier.height(CulinarySpacing.md))
+                    InventoryArchiveSectionHeader(english = "ARCHIVE MANAGEMENT", title = "档案管理")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button, onClick = { showDeleteSheet = true })
+                            .padding(vertical = CulinarySpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("删除档案", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+                            Text(
+                                "仅允许删除零库存档案；删除后关联批次与流水将一并清除。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
                 CulinaryRule()
                 Row(
@@ -598,7 +615,7 @@ private fun ArchiveDetailScreen(
                     if (detail.row.onHand > 0.0000001) {
                         "该档案当前还有 ${formatAmount(detail.row.onHand)} ${detail.archive.stockUnit.symbol} 库存，必须先全部出库，库存归零后才能删除。"
                     } else {
-                        "确认删除「${detail.archive.name}」？档案将从库存列表中移除，历史批次与库存流水会保留。"
+                        "确认删除「${detail.archive.name}」？档案及其关联的历史批次与库存流水将永久清除，且无法恢复。"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
