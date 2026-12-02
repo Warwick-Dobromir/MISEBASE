@@ -16,11 +16,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +60,7 @@ import com.culinary.core.domain.model.InventoryArchiveDetail
 import com.culinary.core.domain.model.InventoryBatchRecord
 import com.culinary.core.domain.model.InventoryLedgerEntry
 import com.culinary.core.domain.usecase.inventory.GetInventoryArchiveDetailUseCase
+import com.culinary.core.domain.usecase.inventory.DeleteInventoryArchiveUseCase
 import com.culinary.core.domain.usecase.inventory.ListStorageLocationsUseCase
 import com.culinary.core.domain.usecase.inventory.ReplaceInventoryArchiveBarcodeUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -76,6 +82,7 @@ data class ArchiveDetailUiState(
     val message: String? = null,
     val pendingScannedBarcode: String? = null,
     val isReplacingBarcode: Boolean = false,
+    val isDeleting: Boolean = false,
 )
 
 @HiltViewModel
@@ -86,6 +93,7 @@ class ArchiveDetailViewModel
         private val getArchiveDetail: GetInventoryArchiveDetailUseCase,
         private val listLocations: ListStorageLocationsUseCase,
         private val replaceBarcode: ReplaceInventoryArchiveBarcodeUseCase,
+        private val deleteArchive: DeleteInventoryArchiveUseCase,
     ) : ViewModel() {
         private val archiveId: String =
             savedStateHandle.get<String>(InventoryRoutes.ARG_ARCHIVE_ID).orEmpty()
@@ -195,6 +203,28 @@ class ArchiveDetailViewModel
             }
         }
 
+        fun deleteArchive(onComplete: () -> Unit) {
+            if (_uiState.value.isDeleting) return
+            viewModelScope.launch {
+                _uiState.update { it.copy(isDeleting = true, error = null) }
+                when (val result = deleteArchive(archiveId)) {
+                    is Outcome.Success -> onComplete()
+                    is Outcome.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isDeleting = false,
+                                error = if (result.error is CulinaryError.Conflict) {
+                                    "当前库存不为零，不能删除该档案。请先将库存全部出库。"
+                                } else {
+                                    InventoryErrorMessages.describe(result.error)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         fun load() {
             viewModelScope.launch {
                 _uiState.update { it.copy(isLoading = it.detail == null, error = null) }
@@ -252,6 +282,7 @@ fun ArchiveDetailRoute(
     onIssue: (String) -> Unit,
     onStocktake: (String) -> Unit,
     onScanBarcode: (String) -> Unit,
+    onDeleted: () -> Unit,
     viewModel: ArchiveDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -275,6 +306,7 @@ fun ArchiveDetailRoute(
         onConfirmBarcodeReplacement = viewModel::confirmBarcodeReplacement,
         onDismissBarcodeReplacement = viewModel::dismissBarcodeReplacement,
         onRetry = viewModel::load,
+        onDeleteArchive = { viewModel.deleteArchive(onDeleted) },
     )
 }
 
@@ -293,7 +325,9 @@ private fun ArchiveDetailScreen(
     onConfirmBarcodeReplacement: () -> Unit,
     onDismissBarcodeReplacement: () -> Unit,
     onRetry: () -> Unit,
+    onDeleteArchive: () -> Unit,
 ) {
+    var showDeleteSheet by remember { mutableStateOf(false) }
     val detail = state.detail
     Column(modifier = Modifier.fillMaxSize()) {
         state.error?.let { message ->
@@ -315,6 +349,7 @@ private fun ArchiveDetailScreen(
                     editLabel = "编辑档案 ↗",
                     onBack = onBack,
                     onEdit = { onEdit(detail.archive.id) },
+                    onDelete = { showDeleteSheet = true },
                 )
                 val context = LocalContext.current.applicationContext
                 val imageUri = detail.archive.imageUri?.takeIf { it.isNotBlank() }
@@ -546,6 +581,48 @@ private fun ArchiveDetailScreen(
             }
         }
 
+    }
+    if (showDeleteSheet && detail != null) {
+        ModalBottomSheet(onDismissRequest = { if (!state.isDeleting) showDeleteSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CulinarySpacing.pageHorizontal)
+                    .padding(bottom = CulinarySpacing.lg),
+            ) {
+                Text("删除库存档案", style = MaterialTheme.typography.titleLarge)
+                Spacer(modifier = Modifier.height(CulinarySpacing.sm))
+                Text(
+                    if (detail.row.onHand > 0.0000001) {
+                        "该档案当前还有 ${formatAmount(detail.row.onHand)} ${detail.archive.stockUnit.symbol} 库存，必须先全部出库，库存归零后才能删除。"
+                    } else {
+                        "确认删除「${detail.archive.name}」？档案将从库存列表中移除，历史批次与库存流水会保留。"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(CulinarySpacing.md))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = { showDeleteSheet = false },
+                        enabled = !state.isDeleting,
+                    ) { Text("取消") }
+                    TextButton(
+                        onClick = onDeleteArchive,
+                        enabled = detail.row.onHand <= 0.0000001 && !state.isDeleting,
+                    ) {
+                        Text(
+                            if (state.isDeleting) "正在删除…" else "确认删除",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
