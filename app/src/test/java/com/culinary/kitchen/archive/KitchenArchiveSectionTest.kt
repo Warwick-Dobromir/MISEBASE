@@ -8,22 +8,25 @@ import org.junit.Test
 /** 厨房可见资料库契约：只允许酱汁、食材、菜谱三个入口。 */
 class KitchenArchiveSectionTest {
     @Test
-    fun `only the three core libraries are exposed in kitchen`() {
+    fun `six kitchen libraries are exposed in their declared order`() {
         val sections = KitchenArchiveSection.entries
 
-        assertThat(sections).hasSize(3)
+        assertThat(sections).hasSize(6)
         assertThat(sections.map(KitchenArchiveSection::kind))
             .containsExactly(
                 KitchenArchiveKind.SAUCE,
                 KitchenArchiveKind.INGREDIENT,
                 KitchenArchiveKind.RECIPE,
+                KitchenArchiveKind.COCKTAIL,
+                KitchenArchiveKind.SEASONAL_MENU,
+                KitchenArchiveKind.HISTORICAL_MENU,
             ).inOrder()
         assertThat(sections.map(KitchenArchiveSection::routeValue)).containsNoDuplicates()
         assertThat(sections.map(KitchenArchiveSection::titleRes)).containsNoDuplicates()
     }
 
     @Test
-    fun `every kitchen category maps to one of the three visible library sections`() {
+    fun `every kitchen category maps to one visible library section`() {
         val sections = KitchenCategory.entries.map(KitchenCategory::toArchiveSection)
 
         assertThat(sections).containsExactlyElementsIn(KitchenArchiveSection.entries).inOrder()
