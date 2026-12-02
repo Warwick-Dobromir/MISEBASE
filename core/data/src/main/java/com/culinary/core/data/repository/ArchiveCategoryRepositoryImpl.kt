@@ -41,9 +41,20 @@ class ArchiveCategoryRepositoryImpl
             assignmentDao.observeAll().map { entities -> entities.map(ArchiveCategoryMapper::assignmentToDomain) }
 
         override suspend fun get(id: String): ArchiveCategory? {
-            val all = categoryDao.listAll()
-            val entity = all.firstOrNull { it.id == id } ?: return null
-            return buildPaths(all).firstOrNull { it.id == id }
+            val entity = categoryDao.findById(id) ?: return null
+            if (entity.status != EntityStatusDb.ACTIVE) return null
+
+            // Read only this node and its ancestors. A category detail lookup must not
+            // scan the complete category table just to construct its breadcrumb path.
+            val ancestry = mutableListOf<ArchiveCategoryEntity>()
+            var cursor: ArchiveCategoryEntity? = entity
+            var guard = 0
+            while (cursor != null && guard++ < MAX_DEPTH) {
+                ancestry += cursor
+                cursor = cursor.parentId?.let { categoryDao.findById(it) }
+            }
+            val path = ancestry.asReversed().map { it.name }
+            return ArchiveCategoryMapper.toDomain(entity, path, path.size)
         }
 
         override suspend fun getForRecord(
