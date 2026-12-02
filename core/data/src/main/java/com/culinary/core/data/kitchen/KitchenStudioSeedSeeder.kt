@@ -192,7 +192,7 @@ class KitchenStudioSeedSeeder
                                 description = "示例历史快照，仅用于演示归档结构，不代表真实经营记录。",
                                 detailsJson = source.detailsJson,
                                 status = "ACTIVE",
-                                sourceId = source.id,
+                                sourceId = null,
                                 snapshotJson = snapshot.toString(),
                                 archivedAt = now - (index + 1L) * 86_400_000L,
                                 createdAt = now,
