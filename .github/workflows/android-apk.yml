@@ -1,4 +1,4 @@
-name: Android APK
+name: Android APK Release
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
