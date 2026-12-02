@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -81,6 +82,9 @@ internal data class KitchenStudioDraft(
     val subtitle: String = "",
     val description: String = "",
     val imageUri: String = "",
+    val imageCredit: String = "",
+    val imageLicense: String = "",
+    val imageSourceUrl: String = "",
     val categoryId: String? = null,
     val fieldA: String = "",
     val fieldB: String = "",
@@ -433,6 +437,9 @@ private fun KitchenStudioRecordEntity.toDraft(kind: KitchenStudioKind): KitchenS
         subtitle = subtitle.orEmpty(),
         description = description.orEmpty(),
         imageUri = imageUri.orEmpty(),
+        imageCredit = json.optString("imageCredit"),
+        imageLicense = json.optString("imageLicense"),
+        imageSourceUrl = json.optString("imageSourceUrl"),
         categoryId = categoryId,
         fieldA = json.optString("fieldA"),
         fieldB = if (kind == KitchenStudioKind.SEASONAL_MENU) menuItemsToText(json.optJSONArray("items")) else json.optString("fieldB"),
@@ -458,6 +465,9 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
             .put("alcoholic", draft.alcoholClass != "无酒精")
             .put("style", draft.beverageStyle)
             .put("flavor", draft.flavorProfile)
+            .put("imageCredit", draft.imageCredit)
+            .put("imageLicense", draft.imageLicense)
+            .put("imageSourceUrl", draft.imageSourceUrl)
     if (kind == KitchenStudioKind.SEASONAL_MENU) {
         val items = JSONArray()
         draft.fieldB.lineSequence().filter { it.isNotBlank() }.forEachIndexed { index, line ->
@@ -581,6 +591,7 @@ private fun KitchenStudioRecordScreen(
     onDuplicate: () -> Unit,
 ) {
     val draft = state.draft
+    val uriHandler = LocalUriHandler.current
     var cocktailMode by remember { mutableStateOf<String?>(null) }
     if (kind == KitchenStudioKind.COCKTAIL && !editable && cocktailMode != null) {
         CocktailProductionModeScreen(
@@ -635,6 +646,16 @@ private fun KitchenStudioRecordScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().height(210.dp),
             )
+            if (draft.imageCredit.isNotBlank()) {
+                Text(
+                    text = "图片来源：${draft.imageCredit} · ${draft.imageLicense}",
+                    modifier = Modifier.clickable {
+                        draft.imageSourceUrl.takeIf(String::isNotBlank)?.let(uriHandler::openUri)
+                    }.padding(vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
         if (editable) {
             Text(
