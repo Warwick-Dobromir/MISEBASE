@@ -10,6 +10,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 internal fun seedUnits(db: SupportSQLiteDatabase) {
     SEED_UNITS.forEach { unit ->
+        // 盒可能已由用户自行创建；按 code/name/symbol 检查，避免种子重复出一个同名单位。
+        if (unit.code == "box") {
+            val alreadyExists = db.query(
+                "SELECT 1 FROM unit WHERE code = ? OR name = ? OR symbol = ? LIMIT 1",
+                arrayOf(unit.code, unit.name, unit.symbol),
+            ).use { cursor -> cursor.moveToFirst() }
+            if (alreadyExists) return@forEach
+        }
         db.execSQL(
             "INSERT OR IGNORE INTO unit " +
                 "(id, code, name, symbol, dimension, base_factor, is_base, is_approximate, " +
@@ -67,4 +75,5 @@ private val SEED_UNITS =
         SeedUnit(13, "slice", "片", "片", "COUNT", 1.0, isBase = false, isApproximate = false, 0, 12),
         SeedUnit(14, "pack", "包", "包", "COUNT", 1.0, isBase = false, isApproximate = false, 0, 13),
         SeedUnit(15, "portion", "份", "份", "COUNT", 1.0, isBase = false, isApproximate = false, 0, 14),
+        SeedUnit(16, "box", "盒", "盒", "COUNT", 1.0, isBase = false, isApproximate = false, 0, 15),
     )
