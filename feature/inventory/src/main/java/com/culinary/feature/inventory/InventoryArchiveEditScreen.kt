@@ -1,6 +1,7 @@
 package com.culinary.feature.inventory
 
 import android.net.Uri
+import java.io.File
 import android.graphics.BitmapFactory
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1478,24 +1479,61 @@ private fun InventoryArchiveHeading(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun rememberInventoryArchiveImagePicker(onPicked: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
-    val launcher =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-            if (uri != null) {
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    )
-                }
-                onPicked(uri.toString())
+    var showSourceSheet by remember { mutableStateOf(false) }
+    var cameraFile by remember { mutableStateOf<java.io.File?>(null) }
+
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            onPicked(uri.toString())
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val file = cameraFile
+        val uri = file?.let {
+            androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it)
+        }
+        if (saved && uri != null) {
+            // 库存档案持久化保存图片 URI，因此拍摄原图放入 filesDir，避免缓存清理后图片失效。
+            onPicked(uri.toString())
+        } else {
+            file?.delete()
+        }
+        cameraFile = null
+    }
+
+    fun launchCamera() {
+        runCatching {
+            val directory = java.io.File(context.filesDir, "inventory_captures").apply { mkdirs() }
+            java.io.File.createTempFile("inventory_", ".jpg", directory)
+        }.onSuccess { file ->
+            cameraFile = file
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            cameraLauncher.launch(uri)
+        }
+    }
+
+    if (showSourceSheet) {
+        ModalBottomSheet(onDismissRequest = { showSourceSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                Text("拍摄照片", Modifier.fillMaxWidth().clickable {
+                    showSourceSheet = false
+                    launchCamera()
+                }.padding(vertical = 18.dp))
+                Text("从相册选择", Modifier.fillMaxWidth().clickable {
+                    showSourceSheet = false
+                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }.padding(vertical = 18.dp))
             }
         }
-    return {
-        launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
+    return { showSourceSheet = true }
 }
 
 @Composable
