@@ -304,14 +304,16 @@ class ArchiveCategorySeeder
                         val seasonalLibrary = library in listOf("SEASONAL_MENU", "HISTORICAL_MENU")
                         val target = when (library) {
                             "SAUCE" -> {
-                                val targetRootName = when (childName) {
-                                    "基础母酱" -> "基础酱汁"
-                                    "冷制酱汁" -> "冷制与调味酱汁"
-                                    "复合酱汁" -> "复合酱汁"
+                                val targetPath = when (childName) {
+                                    "基础母酱" -> "基础酱汁" to "基础母酱"
+                                    "冷制酱汁" -> "冷制与调味酱汁" to "冷制酱汁"
+                                    "复合酱汁" -> "复合酱汁" to "复合热酱汁"
                                     else -> null
                                 }
-                                val targetRootId = targetRootName?.let { findCategoryId(library, null, it) }
-                                targetRootId?.let { findCategoryId(library, it, childName) }
+                                val targetRootId = targetPath?.first?.let { findCategoryId(library, null, it) }
+                                if (targetRootId != null && targetPath != null) {
+                                    findCategoryId(library, targetRootId, targetPath.second)
+                                } else null
                             }
                             "INGREDIENT" -> {
                                 val targetRootName = when (childName) {
