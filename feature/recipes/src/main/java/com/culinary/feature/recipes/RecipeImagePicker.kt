@@ -51,7 +51,7 @@ internal fun rememberRecipeImagePicker(onPicked: (PendingRecipeImage) -> Unit): 
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        uri?.let(::loadImage)
+        if (uri != null) loadImage(uri)
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         val file = cameraFile
