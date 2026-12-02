@@ -53,8 +53,8 @@ android {
         // 1.0.6 (7)：菜谱/酱汁档案详情统一改版 + 步骤时间 + 统一制作模式（schema v7）。
         // 1.0.7 (8)：计时交互与完成反馈修复 + 菜谱草稿编辑/详情 + 最小制作容量字段名（schema v7）。
         // 本次 1.0.9 (10)：菜谱编辑分类层级、关联与图片控件进一步对齐酱汁编辑器；详情页分节间距统一。
-        versionCode = 22
-        versionName = "1.3.0"
+        versionCode = 23
+        versionName = "1.3.1"
         // 独立于 Android 版本号的构建修订号，用于识别同版本号内容更新。
         buildConfigField("String", "BUILD_REVISION", "\"$buildRevision\"")
     }
