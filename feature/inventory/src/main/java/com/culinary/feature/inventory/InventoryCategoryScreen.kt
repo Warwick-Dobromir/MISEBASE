@@ -122,8 +122,6 @@ class InventoryCategoryViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(InventoryCategoryUiState(categoryId = categoryId))
     val uiState: StateFlow<InventoryCategoryUiState> = _uiState.asStateFlow()
 
-    init { load() }
-
     fun load() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = it.children.isEmpty() && it.archives.isEmpty(), error = null) }
