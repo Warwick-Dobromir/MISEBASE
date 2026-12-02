@@ -66,7 +66,7 @@ private enum class KitchenStudioKind(val value: String, val library: ArchiveLibr
     }
 }
 
-private data class KitchenStudioDraft(
+internal data class KitchenStudioDraft(
     val name: String = "",
     val englishName: String = "",
     val subtitle: String = "",
@@ -82,7 +82,7 @@ private data class KitchenStudioDraft(
     val effectiveTo: Long? = null,
 )
 
-private data class KitchenStudioUiState(
+internal data class KitchenStudioUiState(
     val record: KitchenStudioRecordEntity? = null,
     val categories: List<com.culinary.core.database.entity.ArchiveCategoryEntity> = emptyList(),
     val availableLinks: List<KitchenArchiveEntry> = emptyList(),
@@ -104,7 +104,7 @@ class KitchenStudioRecordViewModel
         private val archiveReader: KitchenArchiveReader,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(KitchenStudioUiState())
-        val state: StateFlow<KitchenStudioUiState> = mutableState
+        internal val state: StateFlow<KitchenStudioUiState> = mutableState
 
         private var currentKind: KitchenStudioKind = KitchenStudioKind.COCKTAIL
         private var currentId: String? = null
@@ -146,7 +146,7 @@ class KitchenStudioRecordViewModel
             }
         }
 
-        fun updateDraft(transform: (KitchenStudioDraft) -> KitchenStudioDraft) {
+        internal fun updateDraft(transform: (KitchenStudioDraft) -> KitchenStudioDraft) {
             mutableState.value = mutableState.value.copy(draft = transform(mutableState.value.draft))
         }
 
