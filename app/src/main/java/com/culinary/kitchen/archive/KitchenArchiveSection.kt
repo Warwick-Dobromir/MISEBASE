@@ -118,6 +118,9 @@ fun KitchenCategory.toArchiveSection(): KitchenArchiveSection =
         KitchenCategory.SAUCES -> KitchenArchiveSection.SAUCES
         KitchenCategory.INGREDIENTS -> KitchenArchiveSection.INGREDIENTS
         KitchenCategory.RECIPES -> KitchenArchiveSection.RECIPES
+        KitchenCategory.COCKTAILS -> KitchenArchiveSection.COCKTAILS
+        KitchenCategory.SEASONAL_MENUS -> KitchenArchiveSection.SEASONAL_MENUS
+        KitchenCategory.HISTORICAL_MENUS -> KitchenArchiveSection.HISTORICAL_MENUS
     }
 
 /** 菜谱分类在数据层保存为枚举名，展示时统一映射为中文。 */
