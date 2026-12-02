@@ -317,7 +317,7 @@ internal fun ArchiveLibraryScreen(
                     childCount = children.size,
                     directCount = directEntries.size,
                     sorting = sorting,
-                    onAdd = if (!showingSearch) onAdd else null,
+                    onAdd = if (!showingSearch && section.kind != com.culinary.core.data.kitchen.KitchenArchiveKind.HISTORICAL_MENU) onAdd else null,
                     onCreateSubcategory = {
                         newSubcategoryParentId = currentCategory?.id
                         newSubcategoryName = ""
@@ -405,13 +405,21 @@ internal fun ArchiveLibraryScreen(
             }
             if (children.isEmpty() && directEntries.isEmpty()) {
                 item {
-                    EmptyState(
-                        icon = CulinaryIcons.Library,
-                        title = stringResource(R.string.kitchen_directory_empty_title),
-                        description = stringResource(R.string.kitchen_directory_empty_body),
-                        actionLabel = stringResource(section.newLabelRes),
-                        onAction = onAdd,
-                    )
+                    if (section.kind == com.culinary.core.data.kitchen.KitchenArchiveKind.HISTORICAL_MENU) {
+                        EmptyState(
+                            icon = CulinaryIcons.Library,
+                            title = "暂无历史菜单",
+                            description = "当季菜单归档后，会在这里保留只读版本。",
+                        )
+                    } else {
+                        EmptyState(
+                            icon = CulinaryIcons.Library,
+                            title = stringResource(R.string.kitchen_directory_empty_title),
+                            description = stringResource(R.string.kitchen_directory_empty_body),
+                            actionLabel = stringResource(section.newLabelRes),
+                            onAction = onAdd,
+                        )
+                    }
                 }
             }
         }
