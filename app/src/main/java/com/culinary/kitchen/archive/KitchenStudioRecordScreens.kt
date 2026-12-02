@@ -571,6 +571,15 @@ private fun KitchenStudioRecordScreen(
     onDuplicate: () -> Unit,
 ) {
     val draft = state.draft
+    var cocktailMode by remember { mutableStateOf<String?>(null) }
+    if (kind == KitchenStudioKind.COCKTAIL && !editable && cocktailMode != null) {
+        CocktailProductionModeScreen(
+            draft = draft,
+            mode = cocktailMode.orEmpty(),
+            onBack = { cocktailMode = null },
+        )
+        return
+    }
     var categoryMenuOpen by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showArchiveConfirm by remember { mutableStateOf(false) }
@@ -672,6 +681,27 @@ private fun KitchenStudioRecordScreen(
                 StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
                 StudioField("杯型 / 冰型", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
                 StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
+                if (!editable && state.record != null) {
+                    Spacer(Modifier.height(22.dp))
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f).clickable { cocktailMode = "SINGLE" }.padding(vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text("制作模式", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            Text("单杯现调", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f).clickable { cocktailMode = "BATCH" }.padding(vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text("批量制作", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            Text("批量配方换算", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
             }
             KitchenStudioKind.SEASONAL_MENU -> {
                 Text("菜单信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
@@ -775,6 +805,91 @@ private fun KitchenStudioRecordScreen(
     }
 }
 
+
+@Composable
+private fun CocktailProductionModeScreen(
+    draft: KitchenStudioDraft,
+    mode: String,
+    onBack: () -> Unit,
+) {
+    var batchCount by remember { mutableStateOf("10") }
+    val ingredients = remember(draft.fieldB) {
+        draft.fieldB.lineSequence().filter(String::isNotBlank).mapNotNull { line ->
+            val parts = line.split("｜")
+            if (parts.size < 4) null else parts
+        }.toList()
+    }
+    val steps = remember(draft.fieldC) {
+        draft.fieldC.lineSequence().map(String::trim).filter(String::isNotBlank).toList()
+    }
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+    ) {
+        Text("调酒 / ${draft.name}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("返回档案", modifier = Modifier.clickable(onClick = onBack).padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(8.dp))
+        Text(if (mode == "SINGLE") "单杯制作" else "批量制作", style = MaterialTheme.typography.headlineSmall)
+        Text(if (mode == "SINGLE") "SINGLE SERVING" else "BATCH RECIPE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(22.dp))
+        if (mode == "BATCH") {
+            Text("目标杯数", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.text.BasicTextField(
+                value = batchCount,
+                onValueChange = { value -> batchCount = value.filter(Char::isDigit).take(4) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.headlineMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            )
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(18.dp))
+        }
+        Text("原料准备", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+        ingredients.forEach { parts ->
+            val quantity = parts[1].trim().toDoubleOrNull()
+            val count = if (mode == "BATCH") batchCount.toIntOrNull()?.coerceAtLeast(1) ?: 1 else 1
+            val scaled = quantity?.let { value ->
+                val result = value * count
+                if (result % 1.0 == 0.0) result.toLong().toString() else String.format(Locale.ROOT, "%.2f", result)
+            } ?: parts[1].trim()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(parts[0].trim(), style = MaterialTheme.typography.bodyLarge)
+                Text("$scaled ${parts[2].trim()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("制作步骤", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+        if (steps.isEmpty()) {
+            Text("此档案尚未填写制作步骤。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            steps.forEachIndexed { index, step ->
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp)) {
+                    Text("步骤 ${index + 1}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(5.dp))
+                    Text(step, style = MaterialTheme.typography.bodyLarge)
+                }
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            }
+        }
+        if (mode == "BATCH") {
+            Spacer(Modifier.height(18.dp))
+            Text("批量制作提示", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "此处显示按杯数换算的理论用量。若制作预制基底或完整预调，应另行建立预制配方与批次记录，不应直接将单杯配方乘数当作储存标准。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
 private fun parseStudioDate(value: String): Long? =
     value.trim().takeIf(String::isNotEmpty)?.let {
