@@ -64,7 +64,7 @@ class KitchenStudioSeedSeeder
                         normalizedName = NameText.normalize(seed.name),
                         defaultUnitId = units.getValue(seed.unitCode).id,
                         status = EntityStatus.ACTIVE,
-                        category = "饮品与酒水原料",
+                        category = "酒水与调饮原料",
                         description = seed.description,
                         storageNotes = seed.storageNotes,
                         englishName = seed.englishName,
@@ -78,7 +78,7 @@ class KitchenStudioSeedSeeder
                     }
                     val ingredientCategoryId = ensureCategoryPath(
                         "INGREDIENT",
-                        listOf("食材原料", "饮品与酒水原料", "酒水与调饮原料"),
+                        listOf("食材", "饮品与酒水原料", "酒水与调饮原料"),
                         now,
                     )
                     assignmentDao.insert(
