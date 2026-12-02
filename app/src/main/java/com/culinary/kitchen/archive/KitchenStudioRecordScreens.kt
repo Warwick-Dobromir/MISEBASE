@@ -146,9 +146,23 @@ class KitchenStudioRecordViewModel
                 mutableState.value = state.copy(error = "名称不能为空")
                 return
             }
+            if (currentKind == KitchenStudioKind.HISTORICAL_MENU) {
+                mutableState.value = state.copy(error = "历史菜单为只读快照")
+                return
+            }
+            val startDate = parseStudioDate(draft.fieldD)
+            val endDate = parseStudioDate(draft.fieldE)
+            if (draft.fieldD.isNotBlank() && startDate == null || draft.fieldE.isNotBlank() && endDate == null) {
+                mutableState.value = state.copy(error = "日期格式应为 YYYY-MM-DD")
+                return
+            }
+            if (startDate != null && endDate != null && startDate > endDate) {
+                mutableState.value = state.copy(error = "结束日期不能早于生效日期")
+                return
+            }
             val details = encodeDetails(currentKind, draft)
             if (details == null) {
-                mutableState.value = state.copy(error = "菜单项目格式不正确，请检查每行字段")
+                mutableState.value = state.copy(error = "配方或菜单项目格式不正确，请检查必填字段")
                 return
             }
             viewModelScope.launch {
@@ -169,8 +183,8 @@ class KitchenStudioRecordViewModel
                             imageUri = draft.imageUri.trim().ifBlank { null },
                             detailsJson = details,
                             sortOrder = recordDao.maxSortOrder(currentKind.value)?.plus(1) ?: 0,
-                            effectiveFrom = parseStudioDate(draft.fieldD),
-                            effectiveTo = parseStudioDate(draft.fieldE),
+                            effectiveFrom = startDate,
+                            effectiveTo = endDate,
                             createdAt = now,
                             updatedAt = now,
                         ).also { recordDao.insert(it) }
@@ -288,8 +302,11 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
         val items = JSONArray()
         draft.fieldB.lineSequence().filter { it.isNotBlank() }.forEachIndexed { index, line ->
             val parts = line.split("｜")
-            if (parts.size < 3 || parts[1].isBlank()) return null
+            if (parts.size < 6 || parts[1].isBlank()) return null
             val price = parts[2].trim().removePrefix("¥").toDoubleOrNull() ?: return null
+            val sourceKind = parts[4].trim().uppercase(Locale.ROOT)
+            val sourceId = parts[5].trim()
+            if (sourceKind !in setOf("RECIPE", "COCKTAIL") || sourceId.isBlank()) return null
             items.put(
                 JSONObject()
                     .put("category", parts[0].trim())
@@ -303,6 +320,22 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
         }
         json.put("items", items)
     } else {
+        if (kind == KitchenStudioKind.COCKTAIL) {
+            val ingredients = JSONArray()
+            draft.fieldB.lineSequence().filter { it.isNotBlank() }.forEachIndexed { index, line ->
+                val parts = line.split("｜")
+                if (parts.size < 3 || parts[0].isBlank() || parts[1].isBlank() || parts[2].isBlank()) return null
+                ingredients.put(
+                    JSONObject()
+                        .put("name", parts[0].trim())
+                        .put("quantity", parts[1].trim())
+                        .put("unit", parts[2].trim())
+                        .put("inventoryArchiveId", parts.getOrNull(3)?.trim().orEmpty())
+                        .put("sortOrder", index),
+                )
+            }
+            json.put("ingredients", ingredients)
+        }
         json.put("fieldB", draft.fieldB)
     }
     return json.toString()
