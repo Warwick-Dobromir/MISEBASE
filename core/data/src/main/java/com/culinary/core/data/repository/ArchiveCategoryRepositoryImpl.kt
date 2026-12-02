@@ -183,6 +183,9 @@ class ArchiveCategoryRepositoryImpl
                     if (parent.library != library.name) {
                         return@write invalid("parentId", "parent category does not belong to ${library.name}")
                     }
+                    if (depthOf(all, parentId) >= MAX_CATEGORY_DEPTH) {
+                        return@write invalid("parentId", "category depth is limited to three levels")
+                    }
                 }
                 val normalizedName = NameText.normalize(trimmed)
                 val duplicate = siblingOf(all, library.name, parentId, normalizedName, excludeId = null)
@@ -259,6 +262,11 @@ class ArchiveCategoryRepositoryImpl
                     if (isDescendant(all, rootId = id, candidateId = newParentId)) {
                         return@write invalid("newParentId", "category cannot be moved under its descendant")
                     }
+                }
+                val targetParentDepth = newParentId?.let { depthOf(all, it) } ?: 0
+                val subtreeDepth = subtreeDepth(all, id)
+                if (targetParentDepth + subtreeDepth > MAX_CATEGORY_DEPTH) {
+                    return@write invalid("newParentId", "moving this category would exceed three levels")
                 }
                 val duplicate = siblingOf(all, entity.library, newParentId, entity.normalizedName, excludeId = id)
                 if (duplicate != null) {
@@ -351,6 +359,24 @@ class ArchiveCategoryRepositoryImpl
                 ?: 0
 
         /** `candidateId` 是否为 `rootId` 的后代；用于禁止把分类移动到自己的子树里。 */
+        private fun depthOf(all: List<ArchiveCategoryEntity>, id: String): Int {
+            val byId = all.associateBy { it.id }
+            var cursor = byId[id]
+            var depth = 0
+            while (cursor != null && depth <= MAX_CATEGORY_DEPTH) {
+                depth++
+                cursor = cursor.parentId?.let(byId::get)
+            }
+            return depth
+        }
+
+        private fun subtreeDepth(all: List<ArchiveCategoryEntity>, rootId: String): Int {
+            val children = all.filter { it.status == EntityStatusDb.ACTIVE }.groupBy { it.parentId }
+            fun visit(id: String, depth: Int): Int =
+                maxOf(depth, children[id].orEmpty().maxOfOrNull { visit(it.id, depth + 1) } ?: depth)
+            return visit(rootId, 1)
+        }
+
         private fun isDescendant(
             all: List<ArchiveCategoryEntity>,
             rootId: String,
@@ -411,5 +437,6 @@ class ArchiveCategoryRepositoryImpl
 
         private companion object {
             const val MAX_DEPTH = 64
+            const val MAX_CATEGORY_DEPTH = 3
         }
     }
