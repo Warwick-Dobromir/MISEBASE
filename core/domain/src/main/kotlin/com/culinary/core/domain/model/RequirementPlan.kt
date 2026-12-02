@@ -12,6 +12,8 @@ data class RequirementPreviewLine(
     val isOptional: Boolean,
     val productId: ProductId? = null,
     val productName: String? = null,
+    /** 商品候选数；大于 1 时禁止隐式挑选，必须由配方规则明确指定。 */
+    val productCandidateCount: Int = 0,
 ) {
     init {
         require(required.unit.id == available.unit.id) { "required and available must share a unit" }
