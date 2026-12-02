@@ -167,6 +167,13 @@ class InventoryArchiveRepositoryImpl
                         ?: return@guard Outcome.failure(
                             CulinaryError.NotFound(entity = "inventory_archive", id = id),
                         )
+                // 档案仅在全部在库余额归零后才允许删除；冻结库存同样计入。
+                val onHand = batchDao.sumOnHand(id)
+                if (onHand > EPSILON) {
+                    return@guard Outcome.failure(
+                        CulinaryError.Conflict(entity = "inventory_archive_has_stock"),
+                    )
+                }
                 val stamp = at.toEpochMilli()
                 archiveDao.update(
                     existing.copy(
