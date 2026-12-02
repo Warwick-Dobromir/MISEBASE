@@ -30,9 +30,11 @@ import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.domain.model.*
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun IdentityProfileRoute(onBack: () -> Unit, viewModel: IdentityManagementViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
     var showImageSourceSheet by remember { mutableStateOf(false) }
     var cameraFile by remember { mutableStateOf<java.io.File?>(null) }
@@ -43,16 +45,13 @@ fun IdentityProfileRoute(onBack: () -> Unit, viewModel: IdentityManagementViewMo
         val file = cameraFile
         if (saved && file != null) {
             cropUri = androidx.core.content.FileProvider.getUriForFile(
-                context = androidx.compose.ui.platform.LocalContext.current,
-                authority = "${androidx.compose.ui.platform.LocalContext.current.packageName}.fileprovider",
-                file = file,
+                context, "${context.packageName}.fileprovider", file,
             ).toString()
         } else {
             file?.delete()
         }
         cameraFile = null
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
     val selectedUri = cropUri?.let(android.net.Uri::parse)
     if (selectedUri != null) {
         AvatarCropScreen(
