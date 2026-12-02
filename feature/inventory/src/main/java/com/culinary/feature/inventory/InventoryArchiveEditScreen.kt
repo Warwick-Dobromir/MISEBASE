@@ -1001,6 +1001,12 @@ private fun ArchiveEditScreen(
                     value = state.unitConversion,
                     onValueChange = onUnitConversionChange,
                     error = state.fieldErrors["unitConversion"],
+                    showSpecificationMismatch = hasUnconvertibleArchiveSpecification(
+                        specification = state.purchaseSpecification,
+                        purchaseUnitId = state.purchaseUnitId,
+                        stockUnitId = state.unitId,
+                        units = state.options.units,
+                    ),
                 )
                 InventoryArchiveEditField(
                     "数量精度",
@@ -1371,6 +1377,40 @@ private fun normalizeArchiveConversionRows(
     }
     if (currentId != stockUnitId || remaining.isNotEmpty()) return expression
     return ordered.joinToString("\n")
+}
+
+private fun hasUnconvertibleArchiveSpecification(
+    specification: String,
+    purchaseUnitId: String,
+    stockUnitId: String,
+    units: List<StockUnit>,
+): Boolean {
+    if (specification.isBlank() || stockUnitId.isBlank()) return false
+    if (generateDefaultArchiveConversion(specification, purchaseUnitId, stockUnitId, units) != null) {
+        return false
+    }
+    val match = Regex(
+        """^\\s*(?:(\\d+(?:[.,]\\d+)?)\\s*[×xX*]\\s*)?(\\d+(?:[.,]\\d+)?)\\s*([^\\s/]+)\\s*/\\s*([^\\s/]+)\\s*$""",
+    ).matchEntire(specification) ?: return false
+
+    fun resolve(label: String): StockUnit? =
+        units.filter {
+            it.symbol.equals(label, ignoreCase = true) ||
+                it.name.equals(label, ignoreCase = true) ||
+                it.code.equals(label, ignoreCase = true)
+        }.singleOrNull()
+
+    val contentUnit = resolve(match.groupValues[3]) ?: return false
+    val packageUnit = resolve(match.groupValues[4]) ?: return false
+    val stockUnit = units.firstOrNull { it.id.value == stockUnitId } ?: return false
+
+    return contentUnit.isApproximate ||
+        stockUnit.isApproximate ||
+        contentUnit.dimension != stockUnit.dimension ||
+        (contentUnit.dimension == com.culinary.core.domain.model.UnitDimension.COUNT &&
+            stockUnit.dimension == com.culinary.core.domain.model.UnitDimension.COUNT &&
+            contentUnit.id != stockUnit.id) ||
+        (purchaseUnitId.isNotBlank() && packageUnit.id.value != purchaseUnitId)
 }
 
 private fun generateDefaultArchiveConversion(
@@ -1874,6 +1914,7 @@ private fun UnitConversionEditor(
     value: String,
     onValueChange: (String) -> Unit,
     error: String? = null,
+    showSpecificationMismatch: Boolean = false,
 ) {
     val rows = value.split('\n').ifEmpty { listOf("") }
     Column(
@@ -1897,7 +1938,13 @@ private fun UnitConversionEditor(
                     onValueChange = { changed ->
                         onValueChange(rows.toMutableList().apply { this[index] = changed }.joinToString("\n"))
                     },
-                    placeholder = if (index == 0) "例如：1 瓶 = 250 ml" else "例如：1 箱 = 12 瓶",
+                    placeholder = if (index == 0 && showSpecificationMismatch) {
+                        "商品/库存规格不一致"
+                    } else if (index == 0) {
+                        "例如：1 瓶 = 250 ml"
+                    } else {
+                        "例如：1 箱 = 12 瓶"
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 if (index == 0) {
