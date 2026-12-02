@@ -373,7 +373,7 @@ class ArchiveEditViewModel
                         state.purchaseUnitId
                     },
                 )
-                if (shouldSyncPurchaseSpecification) refreshAutomaticConversion(updated) else updated
+                refreshAutomaticConversion(updated)
             }
         }
 
