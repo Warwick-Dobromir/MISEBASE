@@ -107,7 +107,7 @@ class KitchenStudioSeedSeeder
                     }
                     val ingredientCategoryId = ensureCategoryPath(
                         "INGREDIENT",
-                        listOf("食材", "饮品与酒水原料", "酒水与调饮原料"),
+                        listOf("饮品原料", "酒水与调饮原料", "调酒基底与辅料"),
                         now,
                     )
                     assignmentDao.insert(
@@ -169,7 +169,7 @@ class KitchenStudioSeedSeeder
 
                 val seasonalRecords = mutableListOf<KitchenStudioRecordEntity>()
                 SEASONAL_MENUS.forEachIndexed { index, seed ->
-                    val categoryId = ensureCategoryPath("SEASONAL_MENU", listOf("当季菜单", seed.year, seed.season), now)
+                    val categoryId = ensureCategoryPath("SEASONAL_MENU", listOf("年度菜单", seed.year, seed.season), now)
                     val recordId = stableId(seed.seedId)
                     val menuItems = JSONArray()
                     seed.cocktailIndexes.forEachIndexed { itemIndex, cocktailIndex ->
@@ -212,7 +212,7 @@ class KitchenStudioSeedSeeder
 
                 HISTORICAL_MENUS.forEachIndexed { index, seed ->
                     val source = seasonalRecords[seed.sourceIndex]
-                    val categoryId = ensureCategoryPath("HISTORICAL_MENU", listOf("历史菜单", seed.year, seed.season), now)
+                    val categoryId = ensureCategoryPath("HISTORICAL_MENU", listOf("历史归档", seed.year, seed.season), now)
                     val recordId = stableId(seed.seedId)
                     if (recordDao.find("HISTORICAL_MENU", recordId) == null) {
                         val snapshot = JSONObject()
