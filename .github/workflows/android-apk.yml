@@ -109,7 +109,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.culinary' versionCode='23' versionName='1.3.1'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.culinary' versionCode='24' versionName='1.3.2'"
           CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"
           printf '%s\n' "$CERT_OUTPUT"
           ACTUAL="$(printf '%s\n' "$CERT_OUTPUT" | grep -i 'certificate SHA-256 digest:' | head -n 1 | sed -E 's/.*digest:[[:space:]]*//' | tr -d ': ' | tr '[:upper:]' '[:lower:]')"
@@ -146,7 +146,7 @@ jobs:
           # Replace only the APK asset. Do not delete/recreate the release.
           gh release upload "$KEEP_TAG" "$APK" --clobber
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          gh release edit "$KEEP_TAG" --notes "$(printf 'MISEBASE_BUILD_REVISION: %s\nMISEBASE_APK_SHA256: %s\n\n此发行版用于 MISEBASE 应用内更新。Android versionName=1.3.1 / versionCode=23。' "$GITHUB_SHA" "$APK_SHA256")"
+          gh release edit "$KEEP_TAG" --notes "$(printf 'MISEBASE_BUILD_REVISION: %s\nMISEBASE_APK_SHA256: %s\n\n此发行版用于 MISEBASE 应用内更新。Android versionName=1.3.2 / versionCode=24。' "$GITHUB_SHA" "$APK_SHA256")"
           echo "Published APK for commit ${GITHUB_SHA} (sha256=${APK_SHA256})."
 
           # Historical cleanup is best-effort and cannot invalidate publication.
