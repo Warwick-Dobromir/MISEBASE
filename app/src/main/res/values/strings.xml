@@ -175,13 +175,13 @@
     <string name="kitchen_library_new_production_standard">新建制作标准</string>
     <string name="kitchen_library_new_storage_standard">新建储存标准</string>
 
-    <string name="kitchen_library_title_sauces">酱汁库</string>
+    <string name="kitchen_library_title_sauces">酱汁</string>
     <string name="kitchen_library_subtitle_sauces" translatable="false">SAUCE COLLECTION</string>
     <string name="kitchen_library_search_sauces">搜索酱汁名称</string>
-    <string name="kitchen_library_title_ingredients">食材库</string>
+    <string name="kitchen_library_title_ingredients">食材</string>
     <string name="kitchen_library_subtitle_ingredients" translatable="false">INGREDIENT COLLECTION</string>
     <string name="kitchen_library_search_ingredients">搜索食材名称</string>
-    <string name="kitchen_library_title_recipes">菜谱库</string>
+    <string name="kitchen_library_title_recipes">菜谱</string>
     <string name="kitchen_library_subtitle_recipes" translatable="false">RECIPE COLLECTION</string>
     <string name="kitchen_library_search_recipes">搜索菜谱名称</string>
     <string name="kitchen_library_title_techniques">烹饪技术</string>
