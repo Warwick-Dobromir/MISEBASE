@@ -23,6 +23,9 @@ enum class KitchenCountSource {
     SAUCES,
     INGREDIENTS,
     RECIPES,
+    COCKTAILS,
+    SEASONAL_MENUS,
+    HISTORICAL_MENUS,
     TECHNIQUES,
     PRODUCTION_STANDARDS,
     STORAGE_STANDARDS,
@@ -57,6 +60,27 @@ enum class KitchenCategory(
         section = KitchenSection.REFERENCES,
         countSource = KitchenCountSource.RECIPES,
     ),
+    COCKTAILS(
+        routeKey = "cocktails",
+        titleRes = R.string.kitchen_category_cocktails,
+        subtitleRes = R.string.kitchen_category_cocktails_eyebrow,
+        section = KitchenSection.REFERENCES,
+        countSource = KitchenCountSource.COCKTAILS,
+    ),
+    SEASONAL_MENUS(
+        routeKey = "seasonal-menus",
+        titleRes = R.string.kitchen_category_seasonal_menus,
+        subtitleRes = R.string.kitchen_category_seasonal_menus_eyebrow,
+        section = KitchenSection.REFERENCES,
+        countSource = KitchenCountSource.SEASONAL_MENUS,
+    ),
+    HISTORICAL_MENUS(
+        routeKey = "historical-menus",
+        titleRes = R.string.kitchen_category_historical_menus,
+        subtitleRes = R.string.kitchen_category_historical_menus_eyebrow,
+        section = KitchenSection.REFERENCES,
+        countSource = KitchenCountSource.HISTORICAL_MENUS,
+    ),
     ;
 
     companion object {
@@ -70,6 +94,9 @@ fun KitchenCounts.countFor(category: KitchenCategory): Int =
         KitchenCountSource.SAUCES -> sauceCount
         KitchenCountSource.INGREDIENTS -> ingredientCount
         KitchenCountSource.RECIPES -> recipeCount
+        KitchenCountSource.COCKTAILS -> cocktailCount
+        KitchenCountSource.SEASONAL_MENUS -> seasonalMenuCount
+        KitchenCountSource.HISTORICAL_MENUS -> historicalMenuCount
         KitchenCountSource.TECHNIQUES -> cookingTechniqueCount
         KitchenCountSource.PRODUCTION_STANDARDS -> productionStandardCount
         KitchenCountSource.STORAGE_STANDARDS -> storageStandardCount
