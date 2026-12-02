@@ -118,8 +118,8 @@ class ArchiveCategorySeeder
             fun pathFor(library: String, raw: String): Path? {
                 return when (library) {
                     "SAUCE" -> when (raw) {
-                        "乳化酱汁", "蛋黄乳化酱", "基础母酱", "棕色基础酱汁" -> Path("基础酱汁", "基础母酱", raw)
-                        "冷制酱汁", "冷制调味汁", "冷制乳化酱汁", "冷制调味油" -> Path("冷制与调味酱汁", "冷制酱汁", raw)
+                        "乳化酱汁", "蛋黄乳化酱", "基础母酱", "棕色基础酱汁" -> Path("基础酱汁", "基础母酱", if (raw == "基础母酱") "其他母酱" else raw)
+                        "冷制酱汁", "冷制调味汁", "冷制乳化酱汁", "冷制调味油" -> Path("冷制与调味酱汁", "冷制酱汁", if (raw == "冷制酱汁") "其他冷制酱汁" else raw)
                         "复合酱汁", "复合热酱汁", "番茄复合酱汁", "热制黄油酱汁" -> Path("复合酱汁", "复合热酱汁", raw)
                         else -> null
                     }
@@ -138,15 +138,15 @@ class ArchiveCategorySeeder
                             raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") || raw.contains("茶") -> "酒水与调饮原料"
                             else -> "粮食、干货与调味"
                         }
-                        Path(root, middle, raw)
+                        Path(root, middle, if (raw == middle) "其他" else raw)
                     }
                     "RECIPE" -> when (raw) {
                         "菜谱" -> null
                         "STOCK", "汤底 / 高汤" -> Path("基础制备", "汤底与高汤", "汤底 / 高汤")
-                        "PREP", "预制件" -> Path("基础制备", "预制件", "预制件")
-                        "COMPONENT", "组件" -> Path("菜品组成", "组件", "组件")
-                        "DISH", "菜品" -> Path("完整菜品", "菜品", "菜品")
-                        "OTHER", "其他" -> Path("其他菜谱", "其他", "其他")
+                        "PREP", "预制件" -> Path("基础制备", "预制件", "预制件档案")
+                        "COMPONENT", "组件" -> Path("菜品组成", "组件", "组件档案")
+                        "DISH", "菜品" -> Path("完整菜品", "菜品", "菜品档案")
+                        "OTHER", "其他" -> Path("其他菜谱", "其他", "其他档案")
                         else -> Path("其他菜谱", "其他", raw)
                     }
                     "COCKTAIL" -> when (raw) {
@@ -211,6 +211,7 @@ class ArchiveCategorySeeder
                 "RECIPE" to "菜谱",
                 "SEASONAL_MENU" to "当季菜单",
                 "HISTORICAL_MENU" to "历史菜单",
+                "COCKTAIL" to "调酒",
             )
 
             val now = clock.now().toEpochMilli()
@@ -360,7 +361,7 @@ class ArchiveCategorySeeder
                         Path("基础酱汁", "基础母酱", "乳化酱汁"),
                         Path("基础酱汁", "基础母酱", "蛋黄乳化酱"),
                         Path("冷制与调味酱汁", "冷制酱汁", "冷制调味汁"),
-                        Path("复合酱汁", "复合热酱汁", "复合热酱汁"),
+                        Path("复合酱汁", "复合热酱汁", "复合热酱汁档案"),
                     )
                     "INGREDIENT" -> listOf(
                         Path("植物性食材", "蔬果与香草", "蔬菜"),
