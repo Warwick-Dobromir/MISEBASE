@@ -77,7 +77,40 @@ class DatabaseFoundationTest {
                 cursor.getInt(0)
             }
 
-        assertThat(count).isEqualTo(15)
+        assertThat(count).isEqualTo(16)
+    }
+
+    @Test
+    fun `seeds an active count box when an incompatible box already exists`() {
+        val sqlite = database.openHelper.writableDatabase
+        sqlite.execSQL(
+            "DELETE FROM unit WHERE id = ?",
+            arrayOf("00000000-0000-4000-8000-000000000016"),
+        )
+        sqlite.execSQL(
+            "INSERT INTO unit (id, code, name, symbol, dimension, base_factor, is_base, " +
+                "is_approximate, display_precision, is_active, sort_order, created_at) " +
+                "VALUES ('conflicting-box', 'box', '盒', '盒', 'VOLUME', 1, 0, 0, 0, 1, 99, 0)",
+        )
+
+        seedUnits(sqlite)
+
+        val usableBoxes = sqlite.query(
+            "SELECT COUNT(*) FROM unit WHERE name = '盒' AND symbol = '盒' " +
+                "AND dimension = 'COUNT' AND is_active = 1",
+        ).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getInt(0)
+        }
+        val seededCode = sqlite.query(
+            "SELECT code FROM unit WHERE id = '00000000-0000-4000-8000-000000000016'",
+        ).use { cursor ->
+            assertThat(cursor.moveToFirst()).isTrue()
+            cursor.getString(0)
+        }
+
+        assertThat(usableBoxes).isEqualTo(1)
+        assertThat(seededCode).isEqualTo("box_seed")
     }
 
     @Test
