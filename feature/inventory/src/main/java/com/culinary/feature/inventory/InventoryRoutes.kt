@@ -31,11 +31,12 @@ object InventoryRoutes {
     const val BATCHES = "inventory/archive/{archiveId}/batches"
     const val BATCH = "inventory/batch/{batchId}"
     const val BATCH_HISTORY = "inventory/batch-history"
+    const val EXPIRY_ACTION = "inventory/expiry-action"
     const val PENDING_STOCK = "inventory/pending-stock"
     const val RECEIPT = "inventory/receipt?archiveId={archiveId}"
     const val PURCHASE = "inventory/purchase"
     const val MANUAL_RECEIPT = "inventory/receipt/manual"
-    const val ISSUE = "inventory/issue?archiveId={archiveId}&recipeVersionId={recipeVersionId}&sauceId={sauceId}"
+    const val ISSUE = "inventory/issue?archiveId={archiveId}&recipeVersionId={recipeVersionId}&sauceId={sauceId}&batchId={batchId}&note={note}"
     const val ARCHIVE_ISSUE = "inventory/archive-issue?archiveId={archiveId}&recipeVersionId={recipeVersionId}&sauceId={sauceId}"
     const val STOCKTAKE = "inventory/stocktake?scope={scope}&scopeRef={scopeRef}"
     const val FREEZE = "inventory/freeze"
@@ -54,6 +55,8 @@ object InventoryRoutes {
     const val ARG_KIND = "kind"
     const val ARG_SAUCE_ID = "sauceId"
     const val ARG_RECIPE_VERSION_ID = "recipeVersionId"
+    const val ARG_BATCH_ID = "batchId"
+    const val ARG_NOTE = "note"
     const val ARG_SCOPE = "scope"
     const val ARG_SCOPE_REF = "scopeRef"
     const val ARG_PRINT_KIND = "kind"
@@ -122,11 +125,15 @@ object InventoryRoutes {
                 archiveId?.let { "archiveId=$it" },
                 recipeVersionId?.let { "recipeVersionId=$it" },
                 sauceId?.let { "sauceId=$it" },
+                batchId?.let { "batchId=$it" },
+                note?.let { "note=${java.net.URLEncoder.encode(it, "UTF-8")}" },
             ).joinToString("&")
         return if (query.isEmpty()) "inventory/archive-issue" else "inventory/archive-issue?$query"
     }
 
-    fun issue(archiveId: String? = null, recipeVersionId: String? = null, sauceId: String? = null): String {
+    fun expiryAction(): String = EXPIRY_ACTION
+
+    fun issue(archiveId: String? = null, recipeVersionId: String? = null, sauceId: String? = null, batchId: String? = null, note: String? = null): String {
         val query =
             listOfNotNull(
                 archiveId?.let { "archiveId=$it" },
