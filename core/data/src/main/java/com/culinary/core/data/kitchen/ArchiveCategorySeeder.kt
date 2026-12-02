@@ -172,20 +172,34 @@ class ArchiveCategorySeeder
                     // 旧分类的子节点迁入预设根时，可能与预设目录中已有的同名兄弟节点冲突。
                     // 只迁移不会触发唯一索引的节点；冲突节点及其子树留在原根下，
                     // 并保留原根为 ACTIVE，避免丢分类或让整个启动事务回滚。
-                    db.execSQL(
-                        "UPDATE archive_category " +
-                            "SET parent_id = ?, updated_at = ?, revision = revision + 1 " +
-                            "WHERE parent_id = ? AND status = 'ACTIVE' " +
-                            "AND NOT EXISTS (" +
-                            "SELECT 1 FROM archive_category AS target_sibling " +
-                            "WHERE target_sibling.library = archive_category.library " +
-                            "AND target_sibling.parent_id = ? " +
-                            // 唯一索引不区分 ACTIVE / ARCHIVED；归档节点同样占用同级名称。
-                            "AND target_sibling.normalized_name = archive_category.normalized_name " +
-                            "AND target_sibling.id <> archive_category.id" +
-                            ")",
-                        arrayOf(targetRootId, now, oldId, targetRootId),
-                    )
+                    // 逐条迁移而不是批量 UPDATE：同一批次的不同旧根可能包含同名子节点。
+                    // 每次更新后重新查询目标父级，确保后续行能看到刚迁入的节点。
+                    val legacyChildren = db.query(
+                        "SELECT id, normalized_name FROM archive_category " +
+                            "WHERE parent_id = ? AND status = 'ACTIVE' ORDER BY sort_order, id",
+                        arrayOf(oldId),
+                    ).useRows { cursor ->
+                        buildList {
+                            while (cursor.moveToNext()) {
+                                add(cursor.getString(0) to cursor.getString(1))
+                            }
+                        }
+                    }
+                    legacyChildren.forEach { (childId, childNormalizedName) ->
+                        val nameAlreadyUsed = db.query(
+                            "SELECT 1 FROM archive_category " +
+                                "WHERE library = 'INVENTORY' AND parent_id = ? " +
+                                "AND normalized_name = ? AND id <> ? LIMIT 1",
+                            arrayOf(targetRootId, childNormalizedName, childId),
+                        ).useRows { it.moveToFirst() }
+                        if (!nameAlreadyUsed) {
+                            db.execSQL(
+                                "UPDATE archive_category SET parent_id = ?, updated_at = ?, " +
+                                    "revision = revision + 1 WHERE id = ? AND parent_id = ? AND status = 'ACTIVE'",
+                                arrayOf(targetRootId, now, childId, oldId),
+                            )
+                        }
+                    }
                     val hasRemainingChildren = db.query(
                         "SELECT 1 FROM archive_category WHERE parent_id = ? AND status = 'ACTIVE' LIMIT 1",
                         arrayOf(oldId),
