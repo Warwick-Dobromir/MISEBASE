@@ -115,7 +115,8 @@ class ArchiveCategorySeeder
         private fun seedThreeLevelLibraryCategories(db: SupportSQLiteDatabase) {
             data class Path(val root: String, val middle: String, val leaf: String)
 
-            fun pathFor(library: String, raw: String): Path? = when (library) {
+            fun pathFor(library: String, raw: String): Path? {
+                return when (library) {
                 "SAUCE" -> when (raw) {
                     "乳化酱汁", "蛋黄乳化酱", "基础母酱", "棕色基础酱汁" ->
                         Path("酱汁", "基础母酱", raw)
@@ -168,6 +169,7 @@ class ArchiveCategorySeeder
                     else Path("历史菜单", "未指定年份", raw)
                 }
                 else -> null
+                }
             }
 
             fun ensureNode(
