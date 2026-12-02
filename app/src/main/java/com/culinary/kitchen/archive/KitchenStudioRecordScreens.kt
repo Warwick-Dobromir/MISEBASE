@@ -642,7 +642,7 @@ private fun KitchenStudioRecordScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        state.categories.firstOrNull { it.id == draft.categoryId }?.name ?: "选择分类",
+                        studioCategoryPathLabel(draft.categoryId, state.categories).ifBlank { "选择分类" },
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f),
                     )
@@ -662,7 +662,7 @@ private fun KitchenStudioRecordScreen(
                 }
             }
         } else {
-            StudioReadField("分类", state.categories.firstOrNull { it.id == draft.categoryId }?.name ?: "未分类")
+            StudioReadField("分类", studioCategoryPathLabel(draft.categoryId, state.categories).ifBlank { "未分类" })
         }
         Spacer(Modifier.height(10.dp))
         when (kind) {
@@ -889,6 +889,22 @@ private fun CocktailProductionModeScreen(
             )
         }
     }
+}
+
+private fun studioCategoryPathLabel(
+    categoryId: String?,
+    categories: List<com.culinary.core.database.entity.ArchiveCategoryEntity>,
+): String {
+    if (categoryId.isNullOrBlank()) return ""
+    val byId = categories.associateBy { it.id }
+    val path = mutableListOf<String>()
+    var current = byId[categoryId]
+    var guard = 0
+    while (current != null && guard++ < 3) {
+        path.add(0, current.name)
+        current = current.parentId?.let(byId::get)
+    }
+    return path.joinToString(" / ")
 }
 
 private fun parseStudioDate(value: String): Long? =
