@@ -267,6 +267,8 @@ class KitchenStudioRecordViewModel
             if (currentKind != KitchenStudioKind.SEASONAL_MENU) return
             val menu = mutableState.value.record ?: return
             viewModelScope.launch {
+                mutableState.value = mutableState.value.copy(saving = true, error = null)
+                try {
                 val now = System.currentTimeMillis()
                 val snapshotJson =
                     JSONObject()
@@ -303,15 +305,29 @@ class KitchenStudioRecordViewModel
                         updatedAt = now,
                     )
                 recordDao.archiveMenuAndSnapshot(menu, snapshot)
-                mutableState.value = mutableState.value.copy(archived = true)
+                mutableState.value = mutableState.value.copy(archived = true, saving = false)
+                } catch (exception: Exception) {
+                    mutableState.value = mutableState.value.copy(
+                        saving = false,
+                        error = exception.message ?: "归档失败，请重试",
+                    )
+                }
             }
         }
 
         fun delete() {
             val id = currentId ?: return
             viewModelScope.launch {
-                recordDao.archiveMutable(id, System.currentTimeMillis())
-                mutableState.value = mutableState.value.copy(archived = true)
+                try {
+                    val changed = recordDao.archiveMutable(id, System.currentTimeMillis())
+                    if (changed == 1) {
+                        mutableState.value = mutableState.value.copy(archived = true)
+                    } else {
+                        mutableState.value = mutableState.value.copy(error = "档案已变化，无法删除")
+                    }
+                } catch (exception: Exception) {
+                    mutableState.value = mutableState.value.copy(error = exception.message ?: "删除失败，请重试")
+                }
             }
         }
     }
@@ -448,7 +464,7 @@ private fun KitchenStudioRecordScreen(
 ) {
     val draft = state.draft
     var categoryMenuOpen by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }\n    var showArchiveConfirm by remember { mutableStateOf(false) }
     Column(
         modifier =
             Modifier
@@ -554,11 +570,27 @@ private fun KitchenStudioRecordScreen(
         }
         if (!editable && kind == KitchenStudioKind.SEASONAL_MENU && state.record != null) {
             Spacer(Modifier.height(20.dp))
-            Text("归档为历史菜单", modifier = Modifier.clickable(onClick = onArchive).padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
+            Text("归档为历史菜单", modifier = Modifier.clickable { showArchiveConfirm = true }.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
         }
         if (!editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
             Spacer(Modifier.height(12.dp))
             Text("删除档案", modifier = Modifier.clickable { showDeleteConfirm = true }.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.error)
+        }
+        if (showArchiveConfirm) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showArchiveConfirm = false },
+                title = { Text("归档当季菜单") },
+                text = { Text("归档后会生成不可编辑的历史快照，并将这份菜单从当季菜单中移出。") },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        showArchiveConfirm = false
+                        onArchive()
+                    }) { Text("确认归档") }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { showArchiveConfirm = false }) { Text("取消") }
+                },
+            )
         }
         if (showDeleteConfirm) {
             androidx.compose.material3.AlertDialog(
