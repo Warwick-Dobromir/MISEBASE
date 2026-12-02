@@ -76,11 +76,11 @@ import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
 import com.culinary.core.domain.model.ArchiveCategory
+import com.culinary.core.domain.repository.ArchiveCategoryRepository
 import com.culinary.core.domain.model.ArchiveListFilter
 import com.culinary.core.domain.model.InventoryArchiveRow
 import com.culinary.core.domain.model.InventoryCategoryNode
 import com.culinary.core.domain.usecase.inventory.InventoryCategoryUseCases
-import com.culinary.core.domain.usecase.archive.GetArchiveCategoryUseCase
 import com.culinary.core.domain.usecase.inventory.ListInventoryArchivesUseCase
 import com.culinary.core.domain.usecase.inventory.ListInventoryCategoryTreeUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -113,7 +113,7 @@ data class InventoryCategoryUiState(
 class InventoryCategoryViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val listCategoryTree: ListInventoryCategoryTreeUseCase,
-    private val getCategory: GetArchiveCategoryUseCase,
+    private val categoryRepository: ArchiveCategoryRepository,
     private val listArchives: ListInventoryArchivesUseCase,
     private val categoryUseCases: InventoryCategoryUseCases,
 ) : ViewModel() {
@@ -163,7 +163,7 @@ class InventoryCategoryViewModel @Inject constructor(
     }
 
     /** 直接按主键读取当前分类，不再从根节点遍历并逐节点查询整棵树。 */
-    private suspend fun findCategory(id: String): ArchiveCategory? = getCategory(id)
+    private suspend fun findCategory(id: String): ArchiveCategory? = categoryRepository.get(id)
 
     fun search(query: String) {
         _uiState.update { it.copy(searchQuery = query, isSearching = query.isNotBlank(), error = null) }
