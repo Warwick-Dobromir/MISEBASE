@@ -1,5 +1,8 @@
 package com.culinary.kitchen.archive
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -433,6 +437,15 @@ fun KitchenStudioRecordRoute(
     viewModel: KitchenStudioRecordViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            viewModel.updateDraft { it.copy(imageUri = uri.toString()) }
+        }
+    }
     LaunchedEffect(kind, id, editable) { viewModel.load(kind, id, editable) }
     KitchenStudioRecordScreen(
         kind = KitchenStudioKind.from(kind),
@@ -444,6 +457,7 @@ fun KitchenStudioRecordRoute(
         onBack = onBack,
         onArchive = viewModel::archiveCurrentMenu,
         onDelete = viewModel::delete,
+        onPickImage = { imagePicker.launch(arrayOf("image/*")) },
     )
     LaunchedEffect(state.saved, state.archived) {
         if (state.saved || state.archived) onBack()
@@ -461,6 +475,7 @@ private fun KitchenStudioRecordScreen(
     onBack: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
+    onPickImage: () -> Unit,
 ) {
     val draft = state.draft
     var categoryMenuOpen by remember { mutableStateOf(false) }
