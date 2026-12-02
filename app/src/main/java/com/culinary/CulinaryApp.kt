@@ -18,6 +18,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +31,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.culinary.core.data.startup.StartupState
 import com.culinary.diagnostics.FailureLogStore
 import com.culinary.diagnostics.FailureReportExporter
@@ -88,9 +92,14 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     var updateError by remember { mutableStateOf<String?>(null) }
     val updateScope = rememberCoroutineScope()
 
-    // 更新检查在 IO 线程执行，使用独立构建修订号，不改变 Android versionName/versionCode。
-    LaunchedEffect(Unit) {
-        availableUpdate = AppUpdateManager.checkLatest(appContext, BuildConfig.BUILD_REVISION)
+    // 每次应用回到前台时触发检查；6 小时节流由更新管理器负责，网络请求在 IO 线程执行。
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            AppUpdateManager.checkLatest(appContext, BuildConfig.BUILD_REVISION)?.let { update ->
+                availableUpdate = update
+            }
+        }
     }
 
     LaunchedEffect(state) {
