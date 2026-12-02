@@ -61,11 +61,11 @@ object AppUpdateManager {
                 .firstOrNull { it.optString("name") == APK_NAME }
                 ?: return@runCatching null
             val downloadUrl = apk.optString("browser_download_url")
-            if (downloadUrl.isBlank() || revision.equals(installedRevision, ignoreCase = true)) {
-                return@runCatching null
-            }
+            if (downloadUrl.isBlank()) return@runCatching null
 
+            // 即使已经是最新构建，也记录本次成功检查，避免每次启动都请求 GitHub。
             preferences.edit().putLong("last_check_at", now).apply()
+            if (revision.equals(installedRevision, ignoreCase = true)) return@runCatching null
             val dismissedRevision = preferences.getString("dismissed_revision", null)
             val dismissedAt = preferences.getLong("dismissed_at", 0L)
             if (dismissedRevision == revision && now - dismissedAt < DISMISS_INTERVAL_MS) {
