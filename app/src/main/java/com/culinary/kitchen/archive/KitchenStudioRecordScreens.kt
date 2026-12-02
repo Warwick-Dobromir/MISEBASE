@@ -309,16 +309,17 @@ class KitchenStudioRecordViewModel
                         existingRoot == null ->
                             (categoryRepository.createCategory(KitchenStudioKind.HISTORICAL_MENU.library, null, seasonLabel) as? Outcome.Success)?.value?.id
                         hasChildren -> {
+                            val rootId = existingRoot?.id ?: return@launch
                             val existingLeaf = historyCategories.firstOrNull {
-                                it.parentId == existingRoot.id && it.name == menu.name
+                                it.parentId == rootId && it.name == menu.name
                             }
                             existingLeaf?.id ?: (categoryRepository.createCategory(
                                 KitchenStudioKind.HISTORICAL_MENU.library,
-                                existingRoot.id,
+                                rootId,
                                 menu.name,
                             ) as? Outcome.Success)?.value?.id
                         }
-                        else -> existingRoot.id
+                        else -> existingRoot?.id
                     }
                 val snapshotJson =
                     JSONObject()
