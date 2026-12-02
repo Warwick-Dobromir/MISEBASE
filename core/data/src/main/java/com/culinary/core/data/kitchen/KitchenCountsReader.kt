@@ -16,6 +16,9 @@ data class KitchenCounts(
     val cookingTechniqueCount: Int = 0,
     val productionStandardCount: Int = 0,
     val storageStandardCount: Int = 0,
+    val cocktailCount: Int = 0,
+    val seasonalMenuCount: Int = 0,
+    val historicalMenuCount: Int = 0,
 ) {
     init {
         require(sauceCount >= 0) { "sauceCount must be >= 0" }
@@ -24,6 +27,9 @@ data class KitchenCounts(
         require(cookingTechniqueCount >= 0) { "cookingTechniqueCount must be >= 0" }
         require(productionStandardCount >= 0) { "productionStandardCount must be >= 0" }
         require(storageStandardCount >= 0) { "storageStandardCount must be >= 0" }
+        require(cocktailCount >= 0) { "cocktailCount must be >= 0" }
+        require(seasonalMenuCount >= 0) { "seasonalMenuCount must be >= 0" }
+        require(historicalMenuCount >= 0) { "historicalMenuCount must be >= 0" }
     }
 }
 
