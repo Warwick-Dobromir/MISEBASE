@@ -176,6 +176,11 @@ class InventoryArchiveRepositoryImpl
                         ),
                     )
                     ledgerDao.deleteByArchive(id)
+                    batchDao.deleteCapacityAllocationsByArchive(id)
+                    batchDao.deleteFreezeRecordsByArchive(id)
+                    batchDao.deleteLocationTransfersByArchive(id)
+                    batchDao.deleteReservationsByArchive(id)
+                    batchDao.deleteStocktakeLinesByArchive(id)
                     batchDao.deleteByArchive(id)
                     true
                 },
