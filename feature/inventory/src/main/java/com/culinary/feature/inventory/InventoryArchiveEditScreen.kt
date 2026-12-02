@@ -985,7 +985,13 @@ private fun ArchiveEditScreen(
                     onValueChange = onUnitConversionChange,
                     error = state.fieldErrors["unitConversion"],
                 )
-                InventoryArchiveEditField("库存数量精度", state.measurementPrecision, onMeasurementPrecisionChange, "小数位数（0–6，留空使用单位默认）", state.fieldErrors["measurementPrecision"])
+                InventoryArchiveEditField(
+                    "数量精度",
+                    state.measurementPrecision,
+                    onMeasurementPrecisionChange,
+                    "小数位数",
+                    state.fieldErrors["measurementPrecision"],
+                )
                 ArchiveEditorSectionHeader(index = "", english = "INVENTORY MANAGEMENT", title = "库存管理")
                 Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md)) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -1375,12 +1381,9 @@ private fun generateDefaultArchiveConversion(
     val packageUnit = resolve(match.groupValues[4]) ?: return null
     if (purchaseUnitId.isNotBlank() && packageUnit.id.value != purchaseUnitId) return null
     val stockUnit = units.firstOrNull { it.id.value == stockUnitId } ?: return null
-    if (contentUnit.id != stockUnit.id) {
-        if (contentUnit.dimension != stockUnit.dimension ||
-            contentUnit.dimension == com.culinary.core.domain.model.UnitDimension.COUNT ||
-            contentUnit.isApproximate || stockUnit.isApproximate
-        ) return null
-    }
+    // 包装规格描述的是“每个采购包装内含多少内容物”，允许包装计数单位
+    // 与内容物单位跨维度，例如 1 瓶 = 250 ml；这不是库存单位间的物理换算链。
+    if (contentUnit.isApproximate || stockUnit.isApproximate) return null
     val stockAmount = multiplier.multiply(amount)
         .multiply(java.math.BigDecimal.valueOf(contentUnit.baseFactor))
         .divide(java.math.BigDecimal.valueOf(stockUnit.baseFactor), 12, java.math.RoundingMode.HALF_UP)
@@ -1741,39 +1744,41 @@ private fun UnitConversionEditor(
             .fillMaxWidth()
             .padding(vertical = CulinarySpacing.xs),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "单位换算",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "＋ 添加换算",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickable {
-                        onValueChange((rows + "").joinToString("\n"))
-                    }
-                    .padding(vertical = CulinarySpacing.xs),
-            )
-        }
         rows.forEachIndexed { index, row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (index == 0) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xs),
+                    ) {
+                        Text(
+                            "单位换算",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            "+",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clickable { onValueChange((rows + "").joinToString("\n")) }
+                                .padding(horizontal = CulinarySpacing.xs, vertical = CulinarySpacing.xxs),
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
                 ArchiveEditorInlineField(
                     value = row,
                     onValueChange = { changed ->
                         onValueChange(rows.toMutableList().apply { this[index] = changed }.joinToString("\n"))
                     },
                     placeholder = if (index == 0) "例如：1 瓶 = 250 ml" else "例如：1 箱 = 12 瓶",
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1.7f),
                 )
                 if (rows.size > 1) {
                     Text(
@@ -1782,20 +1787,17 @@ private fun UnitConversionEditor(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .clickable {
-                                onValueChange(rows.filterIndexed { rowIndex, _ -> rowIndex != index }
-                                    .ifEmpty { listOf("") }
-                                    .joinToString("\n"))
+                                onValueChange(
+                                    rows.filterIndexed { rowIndex, _ -> rowIndex != index }
+                                        .ifEmpty { listOf("") }
+                                        .joinToString("\n"),
+                                )
                             }
                             .padding(start = CulinarySpacing.sm, end = CulinarySpacing.xs),
                     )
                 }
             }
         }
-        Text(
-            "每行填写一条关系；系统会自动识别方向、整理顺序并检查换算链。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         error?.let { InlineError(message = it) }
     }
 }
