@@ -546,6 +546,20 @@ class BuildRecipeIssuePlanUseCase(
                     is Outcome.Failure -> return result
                     is Outcome.Success -> result.value
                 }
+            val allocated = allocations.sumOf { it.quantity }
+            if (allocated + EPSILON < quantity) {
+                return Outcome.failure(
+                    CulinaryError.Domain(
+                        detail =
+                            com.culinary.core.common.DomainDetail.InsufficientStock(
+                                productId = archive.id,
+                                requested = quantity,
+                                available = allocated,
+                            ),
+                        code = com.culinary.core.common.ErrorCode.INV_003,
+                    ),
+                )
+            }
             lines +=
                 IssuePlanLine(
                     lineNo = index + 1,
