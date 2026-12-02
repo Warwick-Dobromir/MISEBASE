@@ -1221,6 +1221,9 @@ private fun KitchenArchiveSection.title(): String =
         KitchenArchiveSection.SAUCES -> "酱汁"
         KitchenArchiveSection.INGREDIENTS -> "食材"
         KitchenArchiveSection.RECIPES -> "菜谱"
+        KitchenArchiveSection.COCKTAILS -> "调酒"
+        KitchenArchiveSection.SEASONAL_MENUS -> "当季菜单"
+        KitchenArchiveSection.HISTORICAL_MENUS -> "历史菜单"
     }
 
 private fun categoryPath(
