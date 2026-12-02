@@ -1309,6 +1309,7 @@ private fun normalizeArchiveConversionRows(
     units: List<StockUnit>,
 ): String {
     if (purchaseUnitId.isBlank() || stockUnitId.isBlank() || purchaseUnitId == stockUnitId) return expression
+    if (expression.split('\n').any { it.isBlank() }) return expression
     val rows = parseArchiveConversionRows(expression, units) ?: return expression
     if (rows.isEmpty()) return expression
 
