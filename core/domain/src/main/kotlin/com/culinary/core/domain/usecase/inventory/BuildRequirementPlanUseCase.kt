@@ -112,7 +112,15 @@ class BuildRequirementPlanUseCase(
 
         for (group in groups) {
             for (total in group.totals) {
-                val available = availableFor(group, total.unit, items, productByProductId, conversions)
+                // 多个商品属于同一标准原料时，不能把库存合并后再任意挑一个商品。
+                // 在配方级商品规则尚未配置前，按未配置处理，避免预览与实际出库错配。
+                val candidates = productsByIngredient[group.ingredientId].orEmpty()
+                val available =
+                    if (candidates.size == 1) {
+                        availableFor(group, total.unit, items, productByProductId, conversions)
+                    } else {
+                        0.0
+                    }
                 val requirement =
                     RequirementLine(
                         ingredientId = group.ingredientId,
@@ -138,7 +146,7 @@ class BuildRequirementPlanUseCase(
                         is Outcome.Success -> result.value
                     }
                 val shortfall = (report.required + report.optional).single()
-                val product = productsByIngredient[group.ingredientId]?.firstOrNull()
+                val product = candidates.singleOrNull()
                 val preview =
                     RequirementPreviewLine(
                         ingredientId = group.ingredientId,
@@ -149,6 +157,7 @@ class BuildRequirementPlanUseCase(
                         isOptional = shortfall.isOptional,
                         productId = product?.id,
                         productName = product?.name,
+                        productCandidateCount = candidates.size,
                     )
                 if (shortfall.isOptional) {
                     optionalLines += preview
@@ -160,7 +169,7 @@ class BuildRequirementPlanUseCase(
         }
 
         val productFor: (IngredientId) -> com.culinary.core.domain.model.ProductId? = { ingredientId ->
-            productsByIngredient[ingredientId]?.firstOrNull()?.id
+            productsByIngredient[ingredientId]?.singleOrNull()?.id
         }
         val purchaseList = purchaseListBuilder.build(shortfalls, now, productFor)
         val recordLines =
