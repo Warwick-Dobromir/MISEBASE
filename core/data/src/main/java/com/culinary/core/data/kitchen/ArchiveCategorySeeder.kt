@@ -301,6 +301,7 @@ class ArchiveCategorySeeder
                         buildList { while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1)) }
                     }
                     children.forEach { (childId, childName) ->
+                        val seasonalLibrary = library in listOf("SEASONAL_MENU", "HISTORICAL_MENU")
                         val target = when (library) {
                             "SAUCE" -> {
                                 val targetRootName = when (childName) {
@@ -328,13 +329,16 @@ class ArchiveCategorySeeder
                             "HISTORICAL_MENU" -> findCategoryId(library, null, "历史归档")
                             else -> findCategoryId(library, null, childName)
                         }
-                        if (target != null && library in listOf("SEASONAL_MENU", "HISTORICAL_MENU")) {
+                        val seasonalTarget = if (seasonalLibrary && target != null) {
+                            findCategoryId(library, target, childName) ?: target
+                        } else target
+                        if (seasonalLibrary && target != null && seasonalTarget == target) {
                             db.execSQL(
                                 "UPDATE archive_category SET parent_id = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
                                 arrayOf(target, now, childId),
                             )
-                        } else if (target != null && target != childId) {
-                            mergeCategoryTree(childId, target)
+                        } else if (seasonalTarget != null && seasonalTarget != childId) {
+                            mergeCategoryTree(childId, seasonalTarget)
                             db.execSQL(
                                 "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
                                 arrayOf(now, childId),
