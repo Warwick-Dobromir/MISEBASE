@@ -5,6 +5,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.core.data.startup.StartupState
+import com.culinary.diagnostics.FailureLogStore
+import com.culinary.diagnostics.FailureReportExporter
 import com.culinary.identity.IdentityGate
 import com.culinary.identity.IdentityViewModel
 import com.culinary.navigation.CulinaryNavHost
@@ -39,6 +44,22 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     val identityViewModel: IdentityViewModel = hiltViewModel()
     val identityState by identityViewModel.state.collectAsStateWithLifecycle()
     val appContext = LocalContext.current.applicationContext
+    val context = LocalContext.current
+    var pendingFailureReport by remember { mutableStateOf("") }
+    val reportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            if (uri != null) {
+                runCatching {
+                    val output = appContext.contentResolver.openOutputStream(uri)
+                        ?: error("Unable to open report destination")
+                    output.bufferedWriter(Charsets.UTF_8).use { it.write(pendingFailureReport) }
+                }.onSuccess {
+                    Toast.makeText(context, "故障报告已导出", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(context, "故障报告导出失败：${it.message.orEmpty()}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     val greeting = remember(appContext) {
         runCatching { StartupGreetingProvider.choose(appContext) }
             .getOrDefault(DEFAULT_STARTUP_GREETING)
@@ -46,6 +67,15 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     var brandSequenceFinished by remember { mutableStateOf(false) }
     val revealProgress = remember { Animatable(0f) }
     var homePrepared by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state) {
+        val recovery = state as? StartupState.Recovery ?: return@LaunchedEffect
+        FailureLogStore.record(
+            appContext,
+            "STARTUP_${recovery.reason.name}",
+            recovery.detail.orEmpty(),
+        )
+    }
 
     // 主页只在品牌动画结束后初始化；先让 NavHost 完成两帧绘制，再启动揭幕，
     // 避免首次组合大量页面时与品牌动画争抢主线程和 GPU 帧时间。
@@ -109,6 +139,16 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                         reason = current.reason,
                         detail = current.detail,
                         onRetry = viewModel::retry,
+                        onExportReport = {
+                            pendingFailureReport = FailureReportExporter.build(
+                                context = appContext,
+                                reason = current.reason,
+                                detail = current.detail,
+                            )
+                            reportLauncher.launch(
+                                "AVELOR-failure-report-${System.currentTimeMillis()}.txt",
+                            )
+                        },
                     )
                 }
             }
