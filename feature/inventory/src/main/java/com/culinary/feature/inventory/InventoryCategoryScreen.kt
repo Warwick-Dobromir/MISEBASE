@@ -87,6 +87,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.pow
 import kotlin.math.sign
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -122,46 +124,71 @@ class InventoryCategoryViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(InventoryCategoryUiState(categoryId = categoryId))
     val uiState: StateFlow<InventoryCategoryUiState> = _uiState.asStateFlow()
 
-    fun load() {
+    private var hasLoaded = false
+    private var isLoadInProgress = false
+
+    fun load(force: Boolean = false) {
+        if (hasLoaded && !force) return
+        if (isLoadInProgress) return
+        isLoadInProgress = true
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = it.children.isEmpty() && it.archives.isEmpty(), error = null) }
-            when (val result = read()) {
-                is Outcome.Success -> _uiState.value = result.value.copy(
-                    searchQuery = _uiState.value.searchQuery,
-                    searchResults = _uiState.value.searchResults,
-                    isSearching = _uiState.value.isSearching,
-                    sortSaveVersion = _uiState.value.sortSaveVersion,
+            _uiState.update {
+                it.copy(
+                    isLoading = !hasLoaded && it.children.isEmpty() && it.archives.isEmpty(),
+                    error = null,
                 )
-                is Outcome.Failure -> _uiState.update {
-                    it.copy(isLoading = false, error = InventoryErrorMessages.describe(result.error))
+            }
+            try {
+                when (val result = read()) {
+                    is Outcome.Success -> {
+                        hasLoaded = true
+                        _uiState.value = result.value.copy(
+                            searchQuery = _uiState.value.searchQuery,
+                            searchResults = _uiState.value.searchResults,
+                            isSearching = _uiState.value.isSearching,
+                            sortSaveVersion = _uiState.value.sortSaveVersion,
+                        )
+                    }
+                    is Outcome.Failure -> _uiState.update {
+                        it.copy(isLoading = false, error = InventoryErrorMessages.describe(result.error))
+                    }
                 }
+            } finally {
+                isLoadInProgress = false
             }
         }
     }
 
-    private suspend fun read(): Outcome<InventoryCategoryUiState> {
-        val children = when (val result = listCategoryTree(categoryId)) {
-            is Outcome.Failure -> return result
-            is Outcome.Success -> result.value
+    private suspend fun read(): Outcome<InventoryCategoryUiState> = coroutineScope {
+        // These reads are independent. Run them together so the first visit waits for
+        // the slowest query, rather than the sum of three sequential database round trips.
+        val childrenTask = async { listCategoryTree(categoryId) }
+        val archivesTask = async {
+            listArchives(filter = ArchiveListFilter.ALL, categoryId = categoryId)
         }
-        val archives = when (val result = listArchives(filter = ArchiveListFilter.ALL, categoryId = categoryId)) {
-            is Outcome.Failure -> return result
-            is Outcome.Success -> result.value
-        }
-        val direct = archives.rows.filter { it.archive.categoryId == categoryId }
-        val category = categoryId?.let { findCategory(it) }
-        return Outcome.success(InventoryCategoryUiState(
-            categoryId = categoryId,
-            title = category?.name ?: "未分类",
-            pathLabel = category?.pathLabel,
-            children = children,
-            archives = direct,
-            isLoading = false,
-        ))
-    }
+        val categoryTask = async { categoryId?.let { categoryRepository.get(it) } }
 
-    /** 直接按主键读取当前分类，不再从根节点遍历并逐节点查询整棵树。 */
-    private suspend fun findCategory(id: String): ArchiveCategory? = categoryRepository.get(id)
+        val children = when (val result = childrenTask.await()) {
+            is Outcome.Failure -> return@coroutineScope result
+            is Outcome.Success -> result.value
+        }
+        val archives = when (val result = archivesTask.await()) {
+            is Outcome.Failure -> return@coroutineScope result
+            is Outcome.Success -> result.value
+        }
+        val category = categoryTask.await()
+        val direct = archives.rows.filter { it.archive.categoryId == categoryId }
+        Outcome.success(
+            InventoryCategoryUiState(
+                categoryId = categoryId,
+                title = category?.name ?: "未分类",
+                pathLabel = category?.pathLabel,
+                children = children,
+                archives = direct,
+                isLoading = false,
+            ),
+        )
+    }
 
     fun search(query: String) {
         _uiState.update { it.copy(searchQuery = query, isSearching = query.isNotBlank(), error = null) }
@@ -184,7 +211,7 @@ class InventoryCategoryViewModel @Inject constructor(
             when (val result = categoryUseCases.create(parentId, name)) {
                 is Outcome.Success -> {
                     _uiState.update { it.copy(message = "已新建子库「${result.value.name}」") }
-                    load()
+                    load(force = true)
                 }
                 is Outcome.Failure -> _uiState.update { it.copy(error = InventoryErrorMessages.describe(result.error)) }
             }
@@ -248,7 +275,7 @@ fun InventoryCategoryRoute(
         onDeleteCategory = viewModel::deleteCategory,
         onSaveOrder = viewModel::saveOrder,
         onSearch = viewModel::search,
-        onRetry = viewModel::load,
+        onRetry = { viewModel.load(force = true) },
     )
 }
 
