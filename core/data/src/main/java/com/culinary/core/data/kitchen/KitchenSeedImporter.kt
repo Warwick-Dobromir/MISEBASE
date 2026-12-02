@@ -97,6 +97,7 @@ class KitchenSeedImporter
         private val purchaseOrderItemDao: PurchaseOrderItemDao,
         private val supplierDao: SupplierDao,
         private val unitDao: UnitDao,
+        private val studioSeedSeeder: KitchenStudioSeedSeeder,
         private val clock: Clock,
         private val logger: AppLogger,
     ) {
@@ -284,7 +285,11 @@ class KitchenSeedImporter
                 is Outcome.Failure -> return plans
                 is Outcome.Success -> Unit
             }
-            return ensurePurchaseTestSeeds()
+            when (val purchase = ensurePurchaseTestSeeds()) {
+                is Outcome.Failure -> return purchase
+                is Outcome.Success -> Unit
+            }
+            return studioSeedSeeder.ensureSeeded()
         }
 
         private suspend fun ensurePlanSeeded(): Outcome<kotlin.Unit> {
