@@ -38,6 +38,13 @@ class ArchiveCategorySeederTest {
     @Test
     fun `legacy roots with same named children do not violate sibling unique index`() =
         runBlocking {
+            insertCategory("preset-vegetable-root", null, "蔬菜与菌菇")
+            insertCategory(
+                id = "preset-archived-leaf",
+                parentId = "preset-vegetable-root",
+                name = "叶菜类",
+                status = "ARCHIVED",
+            )
             insertLegacyRoot("legacy-vegetable", "蔬菜")
             insertLegacyRoot("legacy-mushroom", "菌菇")
             insertLegacyChild("legacy-vegetable-leaf", "legacy-vegetable", "叶菜类")
@@ -61,13 +68,18 @@ class ArchiveCategorySeederTest {
         insertCategory(id, parentId, name)
     }
 
-    private fun insertCategory(id: String, parentId: String?, name: String) {
+    private fun insertCategory(
+        id: String,
+        parentId: String?,
+        name: String,
+        status: String = "ACTIVE",
+    ) {
         database.openHelper.writableDatabase.execSQL(
             "INSERT INTO archive_category " +
                 "(id, library, parent_id, name, normalized_name, english_name, sort_order, status, " +
                 "test_batch, created_at, updated_at, revision) " +
-                "VALUES (?, 'INVENTORY', ?, ?, ?, NULL, 0, 'ACTIVE', NULL, ?, ?, 1)",
-            arrayOf(id, parentId, name, name.trim().lowercase(), NOW, NOW),
+                "VALUES (?, 'INVENTORY', ?, ?, ?, NULL, 0, ?, NULL, ?, ?, 1)",
+            arrayOf(id, parentId, name, name.trim().lowercase(), status, NOW, NOW),
         )
     }
 
