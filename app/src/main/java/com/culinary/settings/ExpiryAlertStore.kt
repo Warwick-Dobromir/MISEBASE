@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 data class InventoryExpiryAlert(
     val expiredProductCount: Int,
     val expiredBatchCount: Int,
+    val nearExpiryBatchCount: Int = 0,
+    val attentionBatchCount: Int = 0,
     val archiveNames: List<String>,
     val scannedAtMillis: Long,
 )
@@ -32,6 +34,8 @@ object ExpiryAlertStore {
             preferences.edit()
                 .putInt(KEY_PRODUCTS, alert.expiredProductCount)
                 .putInt(KEY_BATCHES, alert.expiredBatchCount)
+                .putInt(KEY_NEAR, alert.nearExpiryBatchCount)
+                .putInt(KEY_ATTENTION, alert.attentionBatchCount)
                 .putStringSet(KEY_NAMES, alert.archiveNames.toSet())
                 .putLong(KEY_SCANNED_AT, alert.scannedAtMillis)
                 .apply()
@@ -42,10 +46,14 @@ object ExpiryAlertStore {
     private fun read(): InventoryExpiryAlert? {
         val products = preferences.getInt(KEY_PRODUCTS, 0)
         val batches = preferences.getInt(KEY_BATCHES, 0)
-        if (products <= 0 || batches <= 0) return null
+        val near = preferences.getInt(KEY_NEAR, 0)
+        val attention = preferences.getInt(KEY_ATTENTION, 0)
+        if (products <= 0 && batches <= 0 && near <= 0 && attention <= 0) return null
         return InventoryExpiryAlert(
             expiredProductCount = products,
             expiredBatchCount = batches,
+            nearExpiryBatchCount = near,
+            attentionBatchCount = attention,
             archiveNames = preferences.getStringSet(KEY_NAMES, emptySet()).orEmpty().toList().sorted(),
             scannedAtMillis = preferences.getLong(KEY_SCANNED_AT, 0L),
         )
@@ -53,6 +61,8 @@ object ExpiryAlertStore {
 
     private const val KEY_PRODUCTS = "expired_products"
     private const val KEY_BATCHES = "expired_batches"
+    private const val KEY_NEAR = "near_expiry_batches"
+    private const val KEY_ATTENTION = "attention_batches"
     private const val KEY_NAMES = "archive_names"
     private const val KEY_SCANNED_AT = "scanned_at"
 }
