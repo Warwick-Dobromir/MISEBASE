@@ -65,7 +65,7 @@ class ArchiveUnitConversionTest {
             quantity = Quantity(2.0, box),
             target = milliliter,
             links = emptyList(),
-            archiveUnitConversion = "1 瓶 = 250 ml\\n12 瓶 = 1 盒",
+            archiveUnitConversion = "1 瓶 = 250 ml\n12 瓶 = 1 盒",
         ) as Outcome.Success
 
         assertThat(result.value.amount).isWithin(1e-9).of(6000.0)
@@ -82,7 +82,7 @@ class ArchiveUnitConversionTest {
             quantity = Quantity(1.0, box),
             target = milliliter,
             links = emptyList(),
-            archiveUnitConversion = "1 盒 = 12 瓶\\n1 瓶 = 250 ml\\n1 盒 = 2000 ml",
+            archiveUnitConversion = "1 盒 = 12 瓶\n1 瓶 = 250 ml\n1 盒 = 2000 ml",
         )
 
         assertThat(result).isInstanceOf(Outcome.Failure::class.java)
