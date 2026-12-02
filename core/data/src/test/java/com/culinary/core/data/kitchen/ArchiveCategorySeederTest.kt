@@ -66,6 +66,9 @@ class ArchiveCategorySeederTest {
             insertLibraryCategory("legacy-sauce-root", "SAUCE", null, "酱汁")
             insertLibraryCategory("legacy-sauce-base", "SAUCE", "legacy-sauce-root", "基础母酱")
             insertLibraryCategory("legacy-sauce-leaf", "SAUCE", "legacy-sauce-base", "乳化酱汁")
+            // 旧根下的子分类与新分类树的根同名：提升时必须合并，不能制造同级重名。
+            insertLibraryCategory("legacy-sauce-duplicate-root", "SAUCE", "legacy-sauce-root", "基础酱汁")
+            insertLibraryCategory("legacy-sauce-duplicate-leaf", "SAUCE", "legacy-sauce-duplicate-root", "特殊母酱")
             database.openHelper.writableDatabase.execSQL(
                 "INSERT INTO archive_category_assignment " +
                     "(id, record_kind, record_id, category_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -100,6 +103,9 @@ class ArchiveCategorySeederTest {
             assertThat(sauceMiddle).isNotNull()
             val sauceLeaf = categoryId("SAUCE", sauceMiddle, "乳化酱汁")
             assertThat(parentOf(sauceLeaf!!)).isEqualTo(sauceMiddle)
+            assertThat(categoryId("SAUCE", sauceRoot, "特殊母酱")).isNotNull()
+            assertThat(parentOf("legacy-sauce-duplicate-root")).isNull()
+            assertThat(categoryStatus("SAUCE", "基础酱汁")).isEqualTo("ACTIVE")
             val migratedAssignment = database.openHelper.writableDatabase.query(
                 "SELECT category_id FROM archive_category_assignment WHERE record_id = ?",
                 arrayOf("legacy-sauce-record"),
