@@ -273,8 +273,8 @@ class ArchiveCategorySeeder
                     } else {
                         mergeCategoryTree(childId, matchingTarget)
                         db.execSQL(
-                            "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
-                            arrayOf(now, childId),
+                            "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
+                            arrayOf(targetId, now, childId),
                         )
                     }
                 }
@@ -342,8 +342,8 @@ class ArchiveCategorySeeder
                         } else if (seasonalTarget != null && seasonalTarget != childId) {
                             mergeCategoryTree(childId, seasonalTarget)
                             db.execSQL(
-                                "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
-                                arrayOf(now, childId),
+                                "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
+                                arrayOf(seasonalTarget, now, childId),
                             )
                         } else {
                             // 未识别的旧分支优先提升为根分类；若同名根节点已存在，
@@ -353,9 +353,9 @@ class ArchiveCategorySeeder
                             if (matchingRoot != null && matchingRoot != childId) {
                                 mergeCategoryTree(childId, matchingRoot)
                                 db.execSQL(
-                                    "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', " +
+                                    "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', " +
                                         "updated_at = ?, revision = revision + 1 WHERE id = ?",
-                                    arrayOf(now, childId),
+                                    arrayOf(matchingRoot, now, childId),
                                 )
                             } else {
                                 db.execSQL(
