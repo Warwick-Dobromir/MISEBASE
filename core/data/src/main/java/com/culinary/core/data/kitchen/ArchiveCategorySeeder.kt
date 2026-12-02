@@ -915,13 +915,57 @@ class ArchiveCategorySeeder
                     "(SELECT id FROM archive_category WHERE test_batch = ?)",
                 arrayOf(TEST_BATCH),
             )
-            // 先断开测试树的父子引用，避免自引用外键 RESTRICT 阻止整批删除。
-            db.execSQL(
-                "UPDATE archive_category SET parent_id = NULL WHERE test_batch = ?",
-                arrayOf(TEST_BATCH),
-            )
-            db.execSQL("DELETE FROM archive_category WHERE test_batch = ?", arrayOf(TEST_BATCH))
+            // 按叶节点自底向上删除测试树。不能把整棵树一次性 parent_id=NULL：
+            // sibling 唯一索引也约束已归档节点，不同分支的同名子分类会因此冲突。
+            deleteTestBatchCategories(db)
             deleteCategoriesWithTestPrefix(db)
+        }
+
+        /**
+         * 自底向上清理指定批次的分类。
+         * 若测试节点仍承载非测试子分类，则保留该节点并解除测试批次标记，
+         * 防止清理测试数据时移动或丢失正式分类。
+         */
+        private fun deleteTestBatchCategories(db: SupportSQLiteDatabase) {
+            while (true) {
+                val leaves = db.query(
+                    "SELECT category.id FROM archive_category category " +
+                        "WHERE category.test_batch = ? AND NOT EXISTS (" +
+                        "SELECT 1 FROM archive_category child WHERE child.parent_id = category.id)",
+                    arrayOf(TEST_BATCH),
+                ).useRows { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.getString(0))
+                    }
+                }
+                if (leaves.isNotEmpty()) {
+                    leaves.forEach { id ->
+                        db.execSQL("DELETE FROM archive_category WHERE id = ?", arrayOf(id))
+                    }
+                    continue
+                }
+
+                // 无可删除叶节点时，剩余测试节点必然承载非测试后代。
+                // 将这些节点转为普通分类容器；不改变名称、父级、状态及其档案关联。
+                val preserved = db.query(
+                    "SELECT DISTINCT category.id FROM archive_category category " +
+                        "JOIN archive_category child ON child.parent_id = category.id " +
+                        "WHERE category.test_batch = ? AND child.test_batch IS NULL",
+                    arrayOf(TEST_BATCH),
+                ).useRows { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.getString(0))
+                    }
+                }
+                if (preserved.isEmpty()) break
+                preserved.forEach { id ->
+                    db.execSQL(
+                        "UPDATE archive_category SET test_batch = NULL, updated_at = ?, " +
+                            "revision = revision + 1 WHERE id = ?",
+                        arrayOf(clock.now().toEpochMilli(), id),
+                    )
+                }
+            }
         }
 
         /**
