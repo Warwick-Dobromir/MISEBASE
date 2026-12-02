@@ -100,7 +100,212 @@ class ArchiveCategorySeeder
                 categoryValueIndex = 1,
             )
             seedRecipeCategories(db)
+            seedInventoryPresetCategories(db)
             seedReferenceCategories(db)
+        }
+
+
+        /**
+         * 库存预设目录只执行一次。稳定 ID + 元数据标记保证重复启动不覆盖用户后续新增/调整的分类。
+         * 只迁移能够明确识别的旧分类；未知自建分类与未分类档案均原样保留。
+         */
+        private fun seedInventoryPresetCategories(db: SupportSQLiteDatabase) {
+            val seeded = db.query(
+                "SELECT value FROM app_metadata WHERE key = ?",
+                arrayOf(INVENTORY_PRESET_KEY),
+            ).useRows { it.moveToFirst() && it.getString(0) == INVENTORY_PRESET_VERSION }
+            if (seeded) return
+
+            val roots = inventoryPreset()
+            roots.forEachIndexed { index, root ->
+                insertInventoryPresetNode(db, root, null, index, root.name)
+            }
+
+            // 仅迁移名称可明确对应的旧分类。未匹配的自建分类不会删除、归档或改名。
+            val aliases = inventoryLegacyAliases()
+            val existing = db.query(
+                "SELECT id, normalized_name FROM archive_category " +
+                    "WHERE library = 'INVENTORY' AND status = 'ACTIVE'",
+            ).useRows { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1))
+                }
+            }
+            existing.forEach { (oldId, normalized) ->
+                val targetPath = aliases[normalized] ?: return@forEach
+                val targetId = inventoryPresetId(targetPath)
+                if (oldId == targetId) return@forEach
+                db.execSQL(
+                    "UPDATE inventory_archive SET category_id = ?, updated_at = ?, revision = revision + 1 " +
+                        "WHERE category_id = ? AND deleted_at IS NULL",
+                    arrayOf(targetId, clock.now().toEpochMilli(), oldId),
+                )
+            }
+            putMetadata(db, INVENTORY_PRESET_KEY, INVENTORY_PRESET_VERSION)
+        }
+
+        private data class InventoryPresetNode(
+            val name: String,
+            val children: List<InventoryPresetNode> = emptyList(),
+        )
+
+        private fun node(name: String, vararg children: InventoryPresetNode) =
+            InventoryPresetNode(name, children.toList())
+
+        private fun inventoryPreset(): List<InventoryPresetNode> = listOf(
+            node("蔬菜与菌菇",
+                node("叶菜类", node("生食叶菜"), node("烹饪叶菜")),
+                node("根茎类", node("块根类"), node("鳞茎类")),
+                node("瓜果类", node("茄果类"), node("瓜类")),
+                node("豆荚与芽苗", node("鲜豆类"), node("芽苗类")),
+                node("菌菇类", node("鲜菌菇"), node("干菌菇")),
+                node("香草与鲜香料", node("鲜香草"), node("可食花卉")),
+            ),
+            node("水果",
+                node("仁果与核果", node("仁果类"), node("核果类")),
+                node("柑橘类", node("柑橘鲜果"), node("柑橘果皮")),
+                node("浆果与小型水果", node("浆果类"), node("藤本小果")),
+                node("热带与亚热带水果", node("热带水果"), node("瓜类水果")),
+                node("干制水果", node("果干"), node("蜜饯水果")),
+            ),
+            node("肉类与禽类",
+                node("牛肉", node("牛肉整切"), node("牛肉分割与加工")),
+                node("猪肉", node("猪肉整切"), node("猪肉分割与加工")),
+                node("羊肉", node("羊肉整切"), node("羊肉分割与加工")),
+                node("禽肉", node("鸡肉"), node("鸭肉与其他禽肉")),
+                node("其他肉类", node("内脏与副产品"), node("其他畜肉")),
+                node("肉类加工品", node("腌制肉品"), node("熟制肉品")),
+            ),
+            node("水产与贝类",
+                node("鱼类", node("海水鱼"), node("淡水鱼")),
+                node("甲壳类", node("虾类"), node("蟹类")),
+                node("贝类", node("双壳贝类"), node("单壳贝类")),
+                node("头足类", node("鱿鱼"), node("章鱼与墨鱼")),
+                node("其他水产", node("海藻与海菜"), node("其他水产食材")),
+                node("水产加工品", node("冷冻水产"), node("干制水产")),
+            ),
+            node("乳制品与蛋类",
+                node("牛奶与液态乳", node("鲜奶"), node("发酵乳")),
+                node("奶油与乳脂", node("稀奶油"), node("酸奶油与其他乳脂")),
+                node("黄油与乳酪", node("黄油"), node("软质与硬质奶酪")),
+                node("蛋类", node("鸡蛋"), node("其他禽蛋")),
+                node("其他乳制品", node("乳粉"), node("炼乳与乳制甜品")),
+            ),
+            node("粮食与淀粉",
+                node("谷物", node("大米"), node("小麦与其他谷物")),
+                node("面粉与粉类", node("小麦粉"), node("其他谷物粉")),
+                node("面食与面制品", node("鲜面"), node("干面与面皮")),
+                node("淀粉与增稠粉", node("淀粉"), node("凝胶与增稠材料")),
+                node("豆类与豆制品", node("干豆"), node("豆腐与豆制品")),
+                node("薯类与其他主食", node("薯类"), node("其他主食原料")),
+            ),
+            node("调味品与干货",
+                node("盐与糖", node("食盐"), node("糖与甜味剂")),
+                node("香辛料", node("单一香辛料"), node("复合香辛料")),
+                node("酱料与调味汁", node("发酵酱料"), node("复合调味汁")),
+                node("醋与烹饪酒", node("食醋"), node("料酒与烹饪酒")),
+                node("油脂与食用油", node("植物油"), node("动物油脂")),
+                node("干货与汤料", node("干制蔬菜菌菇"), node("高汤与汤料干货")),
+            ),
+            node("预包装与加工食品",
+                node("罐头与瓶装食品", node("蔬果罐头"), node("肉类与水产罐头")),
+                node("冷冻加工食品", node("冷冻半成品"), node("冷冻即食食品")),
+                node("熟食与即食食品", node("熟制食品"), node("即食食品")),
+                node("烘焙与糕点", node("面包糕点"), node("预拌粉与烘焙辅料")),
+                node("零食与其他加工食品", node("咸味零食"), node("甜味零食")),
+            ),
+            node("饮品与甜品原料",
+                node("咖啡与可可", node("咖啡豆与咖啡粉"), node("可可与巧克力")),
+                node("茶与植物饮品原料", node("茶叶"), node("花草与植物饮品")),
+                node("糖浆与甜味基底", node("风味糖浆"), node("果糖与甜味基底")),
+                node("果泥与饮品基底", node("果泥与果汁浓缩物"), node("饮品复配基底")),
+                node("甜品专用原料", node("烘焙甜品原料"), node("冰品与冷甜品原料")),
+            ),
+            node("酒水",
+                node("啤酒与发酵酒", node("啤酒"), node("苹果酒与其他发酵酒")),
+                node("葡萄酒", node("红葡萄酒"), node("白葡萄酒与桃红")),
+                node("烈酒与蒸馏酒", node("威士忌与白兰地"), node("伏特加朗姆金酒等")),
+                node("利口酒与开胃酒", node("利口酒"), node("开胃酒与苦味酒")),
+                node("无酒精饮品", node("无酒精啤酒与葡萄酒"), node("其他无酒精替代饮品")),
+                node("瓶装与即饮饮料", node("软饮料"), node("瓶装水与即饮茶咖啡")),
+            ),
+            node("非食品耗材",
+                node("食品接触耗材", node("保鲜膜与铝箔"), node("食品袋与包装材料")),
+                node("一次性用品", node("餐具与杯具"), node("纸品与清洁湿巾")),
+                node("清洁与洗涤用品", node("厨房清洁剂"), node("洗涤与消毒用品")),
+                node("厨房操作耗材", node("手套与防护用品"), node("标签与打印耗材")),
+                node("垃圾处理用品", node("垃圾袋"), node("分类与回收耗材")),
+            ),
+            node("生活与杂项",
+                node("家居与生活用品",
+                    node("家居用品", node("收纳用品"), node("家居日用")),
+                    node("清洁与洗护", node("家居清洁"), node("衣物洗护")),
+                    node("生活纸品", node("纸巾"), node("卫生纸品")),
+                ),
+                node("个人用品",
+                    node("个人护理", node("口腔护理"), node("身体与头发护理")),
+                    node("个人日用品", node("随身用品"), node("其他个人用品")),
+                ),
+                node("工具与配件",
+                    node("厨房工具", node("手动工具"), node("小型器具配件")),
+                    node("设备配件", node("电器配件"), node("维修与安装配件")),
+                ),
+                node("健康与医疗用品",
+                    node("药品", node("处方药"), node("非处方药"), node("外用药"), node("中成药及其他")),
+                    node("医疗耗材", node("敷料与消毒用品"), node("测量与护理耗材")),
+                    node("急救用品", node("急救包与基础用品"), node("应急防护用品")),
+                ),
+                node("杂项与其他",
+                    node("有保质期的非食品物品", node("日化与护理"), node("其他效期物品")),
+                    node("其他生活杂项", node("暂未细分物品"), node("其他非食品物品")),
+                ),
+            ),
+        )
+
+        private fun insertInventoryPresetNode(
+            db: SupportSQLiteDatabase,
+            node: InventoryPresetNode,
+            parentId: String?,
+            sortOrder: Int,
+            path: String,
+        ) {
+            val id = inventoryPresetId(path)
+            insertCategory(
+                db = db,
+                id = id,
+                library = "INVENTORY",
+                parentId = parentId,
+                name = node.name,
+                normalizedName = normalize(node.name),
+                englishName = null,
+                sortOrder = sortOrder,
+            )
+            node.children.forEachIndexed { index, child ->
+                insertInventoryPresetNode(db, child, id, index, path + "/" + child.name)
+            }
+        }
+
+        private fun inventoryPresetId(path: String): String =
+            UUID.nameUUIDFromBytes("MISEBASE-INVENTORY-PRESET-V1:$path".toByteArray()).toString()
+
+        private fun inventoryLegacyAliases(): Map<String, String> {
+            val mapping = linkedMapOf<String, String>()
+            fun add(path: String, vararg names: String) {
+                names.forEach { mapping[normalize(it)] = path }
+            }
+            add("蔬菜与菌菇", "蔬菜", "菌菇", "蔬菜菌菇")
+            add("水果", "鲜果", "水果类")
+            add("肉类与禽类", "肉类", "肉类禽类", "禽肉")
+            add("水产与贝类", "水产", "海鲜", "鱼类贝类")
+            add("乳制品与蛋类", "乳制品", "奶制品", "蛋类")
+            add("粮食与淀粉", "粮食", "主食", "淀粉")
+            add("调味品与干货", "调味品", "调味料", "干货")
+            add("预包装与加工食品", "加工食品", "预包装食品", "即食食品")
+            add("饮品与甜品原料", "饮品原料", "甜品原料", "咖啡茶饮")
+            add("酒水", "酒类", "酒水饮料", "饮酒")
+            add("非食品耗材", "耗材", "非食品", "厨房耗材")
+            add("生活与杂项", "生活用品", "杂项", "日用品")
+            return mapping
         }
 
         private fun seedRecipeCategories(db: SupportSQLiteDatabase) {
