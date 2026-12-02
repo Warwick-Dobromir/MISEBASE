@@ -1,6 +1,7 @@
 package com.culinary.core.data.kitchen
 
 import com.culinary.core.domain.model.ARCHIVE_CATEGORY_TEST_BATCH
+import com.culinary.core.database.dao.KitchenStudioRecordDao
 import com.culinary.core.domain.model.KitchenReferenceKind
 import com.culinary.core.domain.usecase.ingredient.ListIngredientsUseCase
 import com.culinary.core.domain.usecase.kitchen.ListKitchenReferencesUseCase
@@ -22,6 +23,7 @@ class DefaultKitchenCountsReader
         private val listIngredients: ListIngredientsUseCase,
         private val listRecipes: ListRecipesUseCase,
         private val listKitchenReferences: ListKitchenReferencesUseCase,
+        private val studioRecordDao: KitchenStudioRecordDao,
     ) : KitchenCountsReader {
         override fun observeCounts(): Flow<KitchenCounts> =
             combine(
@@ -29,7 +31,8 @@ class DefaultKitchenCountsReader
                 listIngredients(),
                 listRecipes(),
                 listKitchenReferences(),
-            ) { sauces, ingredients, recipes, references ->
+                studioRecordDao.observeAll(),
+            ) { sauces, ingredients, recipes, references, studioRecords ->
                 val formalSauces = sauces.filter { it.seedVersion != ARCHIVE_CATEGORY_TEST_BATCH }
                 val formalIngredients = ingredients.filter { it.seedVersion != ARCHIVE_CATEGORY_TEST_BATCH }
                 val formalRecipes = recipes.filter { it.seedVersion != ARCHIVE_CATEGORY_TEST_BATCH }
@@ -45,6 +48,9 @@ class DefaultKitchenCountsReader
                         formalReferences.count { it.kind == KitchenReferenceKind.PRODUCTION_STANDARD },
                     storageStandardCount =
                         formalReferences.count { it.kind == KitchenReferenceKind.STORAGE_STANDARD },
+                    cocktailCount = studioRecords.count { it.kind == "COCKTAIL" },
+                    seasonalMenuCount = studioRecords.count { it.kind == "SEASONAL_MENU" },
+                    historicalMenuCount = studioRecords.count { it.kind == "HISTORICAL_MENU" },
                 )
             }
     }
