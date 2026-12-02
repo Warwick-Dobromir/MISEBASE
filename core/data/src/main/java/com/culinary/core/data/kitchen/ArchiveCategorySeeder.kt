@@ -180,8 +180,9 @@ class ArchiveCategorySeeder
                             "SELECT 1 FROM archive_category AS target_sibling " +
                             "WHERE target_sibling.library = archive_category.library " +
                             "AND target_sibling.parent_id = ? " +
+                            // 唯一索引不区分 ACTIVE / ARCHIVED；归档节点同样占用同级名称。
                             "AND target_sibling.normalized_name = archive_category.normalized_name " +
-                            "AND target_sibling.status = 'ACTIVE' AND target_sibling.id <> archive_category.id" +
+                            "AND target_sibling.id <> archive_category.id" +
                             ")",
                         arrayOf(targetRootId, now, oldId, targetRootId),
                     )
