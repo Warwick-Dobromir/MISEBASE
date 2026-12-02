@@ -584,26 +584,62 @@ class ArchiveCategorySeeder
                 "DELETE FROM archive_category_assignment WHERE category_id IN " +
                     "(SELECT id FROM archive_category WHERE name LIKE '测试%')",
             )
-            while (true) {
-                val hasNonTestChild =
-                    db
-                        .query(
-                            "SELECT 1 FROM archive_category child " +
-                                "JOIN archive_category parent ON child.parent_id = parent.id " +
-                                "WHERE parent.name LIKE '测试%' AND child.name NOT LIKE '测试%' LIMIT 1",
-                        ).useRows { it.moveToFirst() }
-                if (!hasNonTestChild) break
-                db.execSQL(
-                    "UPDATE archive_category SET parent_id = " +
-                        "(SELECT parent_id FROM archive_category parent " +
-                        "WHERE parent.id = archive_category.parent_id) " +
-                        "WHERE parent_id IN " +
-                        "(SELECT id FROM archive_category WHERE name LIKE '测试%') " +
-                        "AND name NOT LIKE '测试%'",
-                )
+
+            // 历史测试分类下可能残留正式子分类。逐条提升，并按唯一索引的完整键检查
+            // 目标父级（包括已归档节点）；同名冲突时保留原父子关系，绝不批量 UPDATE。
+            val testParents = db.query(
+                "SELECT id, library, parent_id FROM archive_category WHERE name LIKE '测试%'",
+            ).useRows { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        add(Triple(cursor.getString(0), cursor.getString(1), cursor.getString(2)))
+                    }
+                }
             }
-            db.execSQL("UPDATE archive_category SET parent_id = NULL WHERE name LIKE '测试%'")
-            db.execSQL("DELETE FROM archive_category WHERE name LIKE '测试%'")
+            testParents.forEach { (testParentId, library, targetParentId) ->
+                val children = db.query(
+                    "SELECT id, normalized_name FROM archive_category " +
+                        "WHERE parent_id = ? AND name NOT LIKE '测试%' ORDER BY sort_order, id",
+                    arrayOf(testParentId),
+                ).useRows { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) {
+                            add(cursor.getString(0) to cursor.getString(1))
+                        }
+                    }
+                }
+                children.forEach { (childId, normalizedName) ->
+                    val collision = db.query(
+                        "SELECT 1 FROM archive_category WHERE library = ? AND parent_id IS ? " +
+                            "AND normalized_name = ? AND id <> ? LIMIT 1",
+                        arrayOf(library, targetParentId, normalizedName, childId),
+                    ).useRows { it.moveToFirst() }
+                    if (!collision) {
+                        db.execSQL(
+                            "UPDATE archive_category SET parent_id = ?, updated_at = ?, " +
+                                "revision = revision + 1 WHERE id = ? AND parent_id = ?",
+                            arrayOf(targetParentId, clock.now().toEpochMilli(), childId, testParentId),
+                        )
+                    }
+                }
+            }
+
+            // 只删除已经没有任何子节点的测试分类。仍承载正式分类的测试祖先保留，
+            // 避免为清理测试数据而丢失正式分类或触发同级唯一索引。
+            while (true) {
+                val deleted = db.query(
+                    "SELECT id FROM archive_category test WHERE name LIKE '测试%' " +
+                        "AND NOT EXISTS (SELECT 1 FROM archive_category child WHERE child.parent_id = test.id)",
+                ).useRows { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.getString(0))
+                    }
+                }
+                if (deleted.isEmpty()) break
+                deleted.forEach { id ->
+                    db.execSQL("DELETE FROM archive_category WHERE id = ?", arrayOf(id))
+                }
+            }
         }
 
         private fun insertCategory(
