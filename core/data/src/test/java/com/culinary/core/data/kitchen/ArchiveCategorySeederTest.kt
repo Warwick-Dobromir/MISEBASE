@@ -61,6 +61,40 @@ class ArchiveCategorySeederTest {
         }
 
     @Test
+    fun `duplicate library entry nodes are removed and legacy branches are merged`() =
+        runBlocking {
+            insertLibraryCategory("legacy-sauce-root", "SAUCE", null, "酱汁")
+            insertLibraryCategory("legacy-sauce-base", "SAUCE", "legacy-sauce-root", "基础母酱")
+            insertLibraryCategory("legacy-sauce-leaf", "SAUCE", "legacy-sauce-base", "乳化酱汁")
+
+            insertLibraryCategory("legacy-cocktail-root", "COCKTAIL", null, "调酒")
+            insertLibraryCategory("legacy-cocktail-alcoholic", "COCKTAIL", "legacy-cocktail-root", "含酒精饮品")
+
+            insertLibraryCategory("legacy-seasonal-root", "SEASONAL_MENU", null, "当季菜单")
+            insertLibraryCategory("legacy-seasonal-year", "SEASONAL_MENU", "legacy-seasonal-root", "2026")
+            insertLibraryCategory("legacy-seasonal-season", "SEASONAL_MENU", "legacy-seasonal-year", "冬季")
+
+            val result = seeder.ensureSeeded()
+
+            assertThat(result).isInstanceOf(Outcome.Success::class.java)
+            assertThat(categoryStatus("SAUCE", "酱汁")).isEqualTo("ARCHIVED")
+            val sauceRoot = categoryId("SAUCE", null, "基础酱汁")
+            val sauceMiddle = categoryId("SAUCE", sauceRoot, "基础母酱")
+            assertThat(sauceRoot).isNotNull()
+            assertThat(sauceMiddle).isNotNull()
+            assertThat(parentOf(categoryId("SAUCE", sauceMiddle, "乳化酱汁")!!)).isEqualTo(sauceMiddle)
+
+            assertThat(categoryStatus("COCKTAIL", "调酒")).isEqualTo("ARCHIVED")
+            assertThat(categoryId("COCKTAIL", null, "含酒精饮品")).isNotNull()
+
+            val seasonalRoot = categoryId("SEASONAL_MENU", null, "年度菜单")
+            val seasonalYear = categoryId("SEASONAL_MENU", seasonalRoot, "2026")
+            assertThat(seasonalRoot).isNotNull()
+            assertThat(seasonalYear).isNotNull()
+            assertThat(categoryId("SEASONAL_MENU", seasonalYear, "冬季")).isNotNull()
+        }
+
+    @Test
     fun `legacy test cleanup preserves formal child when promotion would collide`() =
         runBlocking {
             insertCategory("preset-vegetable-root", null, "蔬菜与菌菇")
@@ -74,6 +108,35 @@ class ArchiveCategorySeederTest {
             assertThat(parentOf("legacy-test-group")).isNull()
             assertThat(activePresetRootCount()).isEqualTo(12)
         }
+
+    private fun insertLibraryCategory(
+        id: String,
+        library: String,
+        parentId: String?,
+        name: String,
+    ) {
+        database.openHelper.writableDatabase.execSQL(
+            "INSERT INTO archive_category " +
+                "(id, library, parent_id, name, normalized_name, english_name, sort_order, status, " +
+                "test_batch, created_at, updated_at, revision) " +
+                "VALUES (?, ?, ?, ?, ?, NULL, 0, 'ACTIVE', NULL, ?, ?, 1)",
+            arrayOf(id, library, parentId, name, name.trim().lowercase(), NOW, NOW),
+        )
+    }
+
+    private fun categoryId(library: String, parentId: String?, name: String): String? =
+        database.openHelper.writableDatabase.query(
+            "SELECT id FROM archive_category WHERE library = ? AND parent_id IS ? " +
+                "AND normalized_name = ? AND status = 'ACTIVE' LIMIT 1",
+            arrayOf(library, parentId, name.trim().lowercase()),
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+
+    private fun categoryStatus(library: String, name: String): String? =
+        database.openHelper.writableDatabase.query(
+            "SELECT status FROM archive_category WHERE library = ? AND parent_id IS NULL " +
+                "AND normalized_name = ? ORDER BY id LIMIT 1",
+            arrayOf(library, name.trim().lowercase()),
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
     private fun insertLegacyRoot(id: String, name: String) {
         insertCategory(id, null, name)
