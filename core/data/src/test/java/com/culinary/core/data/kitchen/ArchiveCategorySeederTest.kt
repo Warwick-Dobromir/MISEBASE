@@ -70,9 +70,20 @@ class ArchiveCategorySeederTest {
             insertLibraryCategory("legacy-cocktail-root", "COCKTAIL", null, "调酒")
             insertLibraryCategory("legacy-cocktail-alcoholic", "COCKTAIL", "legacy-cocktail-root", "含酒精饮品")
 
+            insertLibraryCategory("legacy-ingredient-root", "INGREDIENT", null, "食材")
+            insertLibraryCategory("legacy-ingredient-group", "INGREDIENT", "legacy-ingredient-root", "蔬果与香草")
+            insertLibraryCategory("legacy-ingredient-leaf", "INGREDIENT", "legacy-ingredient-group", "蔬菜")
+
+            insertLibraryCategory("legacy-recipe-root", "RECIPE", null, "菜谱")
+            insertLibraryCategory("legacy-recipe-group", "RECIPE", "legacy-recipe-root", "基础制备")
+
             insertLibraryCategory("legacy-seasonal-root", "SEASONAL_MENU", null, "当季菜单")
             insertLibraryCategory("legacy-seasonal-year", "SEASONAL_MENU", "legacy-seasonal-root", "2026")
             insertLibraryCategory("legacy-seasonal-season", "SEASONAL_MENU", "legacy-seasonal-year", "冬季")
+
+            insertLibraryCategory("legacy-history-root", "HISTORICAL_MENU", null, "历史菜单")
+            insertLibraryCategory("legacy-history-year", "HISTORICAL_MENU", "legacy-history-root", "2026")
+            insertLibraryCategory("legacy-history-season", "HISTORICAL_MENU", "legacy-history-year", "冬季")
 
             val result = seeder.ensureSeeded()
 
@@ -87,11 +98,23 @@ class ArchiveCategorySeederTest {
             assertThat(categoryStatus("COCKTAIL", "调酒")).isEqualTo("ARCHIVED")
             assertThat(categoryId("COCKTAIL", null, "含酒精饮品")).isNotNull()
 
+            assertThat(categoryStatus("INGREDIENT", "食材")).isEqualTo("ARCHIVED")
+            val ingredientRoot = categoryId("INGREDIENT", null, "植物性食材")
+            assertThat(categoryId("INGREDIENT", ingredientRoot, "蔬果与香草")).isNotNull()
+
+            assertThat(categoryStatus("RECIPE", "菜谱")).isEqualTo("ARCHIVED")
+            assertThat(categoryId("RECIPE", null, "基础制备")).isNotNull()
+
             val seasonalRoot = categoryId("SEASONAL_MENU", null, "年度菜单")
             val seasonalYear = categoryId("SEASONAL_MENU", seasonalRoot, "2026")
             assertThat(seasonalRoot).isNotNull()
             assertThat(seasonalYear).isNotNull()
             assertThat(categoryId("SEASONAL_MENU", seasonalYear, "冬季")).isNotNull()
+
+            assertThat(categoryStatus("HISTORICAL_MENU", "历史菜单")).isEqualTo("ARCHIVED")
+            val historyRoot = categoryId("HISTORICAL_MENU", null, "历史归档")
+            val historyYear = categoryId("HISTORICAL_MENU", historyRoot, "2026")
+            assertThat(categoryId("HISTORICAL_MENU", historyYear, "冬季")).isNotNull()
         }
 
     @Test
