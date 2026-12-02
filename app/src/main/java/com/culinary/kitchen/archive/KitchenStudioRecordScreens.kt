@@ -470,7 +470,7 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
                         .put("name", parts[0].trim())
                         .put("quantity", parts[1].trim())
                         .put("unit", parts[2].trim())
-                        .put("inventoryArchiveId", parts.getOrNull(3)?.trim().orEmpty())
+                        .put("ingredientArchiveId", parts[3].trim())
                         .put("sortOrder", index),
                 )
             }
@@ -649,7 +649,11 @@ private fun KitchenStudioRecordScreen(
                 Text("配方与制作", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                 StudioField("基酒 / 风味基底", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
                 if (editable) {
-                    StudioField("原料与用量（每行：原料｜数量｜单位｜库存档案ID）", draft.fieldB, true, minLines = 4) { value -> onDraftChange { current -> current.copy(fieldB = value) } }
+                    CocktailIngredientsEditor(
+                        value = draft.fieldB,
+                        ingredients = state.availableLinks.filter { it.kind == KitchenArchiveKind.INGREDIENT },
+                        onChange = { value -> onDraftChange { current -> current.copy(fieldB = value) } },
+                    )
                 } else {
                     CocktailIngredientList(draft.fieldB)
                 }
@@ -661,12 +665,10 @@ private fun KitchenStudioRecordScreen(
                 Text("菜单信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                 StudioField("季节 / 版本", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
                 if (editable) {
-                    StudioField(
-                        "菜单项目（每行：分类｜名称｜售价｜菜单文案｜关联类型｜关联ID）",
-                        draft.fieldB,
-                        true,
-                        minLines = 8,
-                    ) { value -> onDraftChange { current -> current.copy(fieldB = value) } }
+                    SeasonalMenuItemsEditor(
+                        value = draft.fieldB,
+                        onChange = { value -> onDraftChange { current -> current.copy(fieldB = value) } },
+                    )
                     Spacer(Modifier.height(10.dp))
                     Text("从现有资料添加", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     state.availableLinks.forEach { source ->
@@ -774,6 +776,166 @@ private fun formatStudioDate(value: Long): String =
 
 private fun formatStudioDateTime(value: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(value))
+
+
+private fun structuredLines(value: String): List<String> =
+    value.lineSequence().filter(String::isNotBlank).toList()
+
+private fun updateStructuredLine(
+    value: String,
+    index: Int,
+    transform: (MutableList<String>) -> Unit,
+): String {
+    val lines = structuredLines(value).toMutableList()
+    val parts = lines.getOrNull(index)?.split("｜")?.toMutableList() ?: return value
+    while (parts.size < 6) parts.add("")
+    transform(parts)
+    lines[index] = parts.joinToString("｜")
+    return lines.joinToString("\n")
+}
+
+private fun moveStructuredLine(value: String, index: Int, offset: Int): String {
+    val lines = structuredLines(value).toMutableList()
+    val target = index + offset
+    if (target !in lines.indices) return value
+    val item = lines.removeAt(index)
+    lines.add(target, item)
+    return lines.joinToString("\n")
+}
+
+@Composable
+private fun CocktailIngredientsEditor(
+    value: String,
+    ingredients: List<KitchenArchiveEntry>,
+    onChange: (String) -> Unit,
+) {
+    val lines = structuredLines(value)
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("配方组成", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        lines.forEachIndexed { index, line ->
+            val parts = line.split("｜").toMutableList().apply { while (size < 4) add("") }
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(parts[0], style = MaterialTheme.typography.bodyLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StudioInlineField("用量", parts[1], Modifier.weight(1f)) { next ->
+                            onChange(updateStructuredLine(value, index) { it[1] = next })
+                        }
+                        StudioInlineField("单位", parts[2], Modifier.weight(1f)) { next ->
+                            onChange(updateStructuredLine(value, index) { it[2] = next })
+                        }
+                    }
+                    Text("已关联食材档案", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                StructuredLineActions(
+                    canMoveUp = index > 0,
+                    canMoveDown = index < lines.lastIndex,
+                    onMoveUp = { onChange(moveStructuredLine(value, index, -1)) },
+                    onMoveDown = { onChange(moveStructuredLine(value, index, 1)) },
+                    onRemove = { onChange(lines.filterIndexed { itemIndex, _ -> itemIndex != index }.joinToString("\n")) },
+                )
+            }
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("从食材库添加", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (ingredients.isEmpty()) {
+            Text("请先在食材库建立原料档案", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ingredients.forEach { ingredient ->
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    if (!value.contains(ingredient.id)) {
+                        val line = listOf(ingredient.name, "1", "份", ingredient.id).joinToString("｜")
+                        onChange(listOf(value, line).filter(String::isNotBlank).joinToString("\n"))
+                    }
+                }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(ingredient.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text("添加", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeasonalMenuItemsEditor(
+    value: String,
+    onChange: (String) -> Unit,
+) {
+    val lines = structuredLines(value)
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("菜单项目与顺序", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        lines.forEachIndexed { index, line ->
+            val parts = line.split("｜").toMutableList().apply { while (size < 6) add("") }
+            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(parts[1].ifBlank { "未命名项目" }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(if (parts[4] == "COCKTAIL") "调酒" else "菜谱", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    StructuredLineActions(
+                        canMoveUp = index > 0,
+                        canMoveDown = index < lines.lastIndex,
+                        onMoveUp = { onChange(moveStructuredLine(value, index, -1)) },
+                        onMoveDown = { onChange(moveStructuredLine(value, index, 1)) },
+                        onRemove = { onChange(lines.filterIndexed { itemIndex, _ -> itemIndex != index }.joinToString("\n")) },
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StudioInlineField("分类", parts[0], Modifier.weight(1f)) { next ->
+                        onChange(updateStructuredLine(value, index) { it[0] = next })
+                    }
+                    StudioInlineField("售价（元）", parts[2], Modifier.weight(1f)) { next ->
+                        onChange(updateStructuredLine(value, index) { it[2] = next })
+                    }
+                }
+                StudioInlineField("菜单文案", parts[3], Modifier.fillMaxWidth()) { next ->
+                    onChange(updateStructuredLine(value, index) { it[3] = next })
+                }
+            }
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        }
+        if (lines.isEmpty()) {
+            Text("从下方选择菜谱或调酒，添加到菜单", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun StudioInlineField(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onValueChange: (String) -> Unit,
+) {
+    Column(modifier = modifier.padding(vertical = 5.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        )
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+    }
+}
+
+@Composable
+private fun StructuredLineActions(
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("↑", modifier = Modifier.clickable(enabled = canMoveUp, onClick = onMoveUp).padding(4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("↓", modifier = Modifier.clickable(enabled = canMoveDown, onClick = onMoveDown).padding(4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("×", modifier = Modifier.clickable(onClick = onRemove).padding(4.dp), color = MaterialTheme.colorScheme.error)
+    }
+}
 
 @Composable
 private fun CocktailIngredientList(value: String) {
