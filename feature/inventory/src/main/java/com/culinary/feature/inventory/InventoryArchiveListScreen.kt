@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -298,7 +299,7 @@ private fun ArchiveSearchLine(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.clickable { onValueChange("") }
-                        .padding(start = CulinarySpacing.sm, vertical = CulinarySpacing.sm),
+                        .padding(start = CulinarySpacing.sm, top = CulinarySpacing.sm, bottom = CulinarySpacing.sm),
                 )
             }
         }
