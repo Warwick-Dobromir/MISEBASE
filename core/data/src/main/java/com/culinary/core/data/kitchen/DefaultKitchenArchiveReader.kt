@@ -211,9 +211,10 @@ class DefaultKitchenArchiveReader
             searchText: String,
             categoryById: Map<String, ArchiveCategoryEntity>,
             assignments: Map<Pair<String, String>, com.culinary.core.database.entity.ArchiveCategoryAssignmentEntity>,
+            explicitCategoryId: String? = null,
         ): KitchenArchiveEntry {
             val assignment = assignments[kind.name to id]
-            val category = assignment?.categoryId?.let(categoryById::get)
+            val category = (assignment?.categoryId ?: explicitCategoryId)?.let(categoryById::get)
             return KitchenArchiveEntry(
                 id = id,
                 kind = kind,
@@ -269,6 +270,7 @@ class DefaultKitchenArchiveReader
                 searchText = listOfNotNull(name, englishName, subtitle, description, detailsJson).joinToString(" "),
                 categoryById = categoryById,
                 assignments = assignments,
+                explicitCategoryId = categoryId,
             )
         }
 
