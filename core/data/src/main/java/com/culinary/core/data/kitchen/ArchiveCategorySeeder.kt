@@ -217,22 +217,118 @@ class ArchiveCategorySeeder
                 }
             }
 
+            val libraryEntryNames = mapOf(
+                "SAUCE" to "酱汁",
+                "INGREDIENT" to "食材",
+                "RECIPE" to "菜谱",
+                "SEASONAL_MENU" to "当季菜单",
+                "HISTORICAL_MENU" to "历史菜单",
+            )
+
             fun ensurePath(library: String, path: Path, sortOrder: Int): String {
-                val rootId = ensureNode(library, null, path.root, sortOrder, path.root)
-                val middleId = ensureNode(
-                    library,
-                    rootId,
-                    path.middle,
-                    sortOrder,
-                    "${path.root}/${path.middle}",
+                // 资料库入口已经由导航提供；不得再把“酱汁/食材/菜谱/当季菜单/历史菜单”
+                // 写成分类节点。调酒库的“含酒精/无酒精”则是真正的一级业务分类。
+                val nodes = if (libraryEntryNames[library] == path.root) {
+                    listOf(path.middle, path.leaf)
+                } else {
+                    listOf(path.root, path.middle, path.leaf)
+                }
+                var parentId: String? = null
+                nodes.forEachIndexed { index, name ->
+                    parentId = ensureNode(
+                        library = library,
+                        parentId = parentId,
+                        name = name,
+                        sortOrder = sortOrder + index,
+                        pathKey = nodes.take(index + 1).joinToString("/"),
+                    )
+                }
+                return requireNotNull(parentId)
+            }
+
+            fun mergeCategoryTree(oldId: String, targetId: String) {
+                db.execSQL(
+                    "UPDATE archive_category_assignment SET category_id = ?, updated_at = ? WHERE category_id = ?",
+                    arrayOf(targetId, now, oldId),
                 )
-                return ensureNode(
-                    library,
-                    middleId,
-                    path.leaf,
-                    sortOrder,
-                    "${path.root}/${path.middle}/${path.leaf}",
+                db.execSQL(
+                    "UPDATE kitchen_studio_record SET category_id = ?, updated_at = ? WHERE category_id = ?",
+                    arrayOf(targetId, now, oldId),
                 )
+                val oldChildren = db.query(
+                    "SELECT id, normalized_name FROM archive_category WHERE parent_id = ? ORDER BY sort_order, id",
+                    arrayOf(oldId),
+                ).useRows { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1))
+                    }
+                }
+                oldChildren.forEach { (childId, normalizedName) ->
+                    val matchingTarget = db.query(
+                        "SELECT id FROM archive_category WHERE library = " +
+                            "(SELECT library FROM archive_category WHERE id = ?) " +
+                            "AND parent_id = ? AND normalized_name = ? AND id <> ? " +
+                            "ORDER BY CASE status WHEN 'ACTIVE' THEN 0 ELSE 1 END, id LIMIT 1",
+                        arrayOf(targetId, targetId, normalizedName, childId),
+                    ).useRows { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    if (matchingTarget == null) {
+                        db.execSQL(
+                            "UPDATE archive_category SET parent_id = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
+                            arrayOf(targetId, now, childId),
+                        )
+                    } else {
+                        mergeCategoryTree(childId, matchingTarget)
+                        db.execSQL(
+                            "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', updated_at = ?, " +
+                                "revision = revision + 1 WHERE id = ?",
+                            arrayOf(now, childId),
+                        )
+                    }
+                }
+            }
+
+            fun removeDuplicateLibraryEntry(library: String, entryName: String) {
+                val duplicateRoots = db.query(
+                    "SELECT id FROM archive_category WHERE library = ? AND parent_id IS NULL " +
+                        "AND normalized_name = ? AND status = 'ACTIVE'",
+                    arrayOf(library, normalize(entryName)),
+                ).useRows { cursor ->
+                    buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+                }
+                duplicateRoots.forEach { duplicateRootId ->
+                    val children = db.query(
+                        "SELECT id, normalized_name FROM archive_category WHERE parent_id = ? ORDER BY sort_order, id",
+                        arrayOf(duplicateRootId),
+                    ).useRows { cursor ->
+                        buildList {
+                            while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1))
+                        }
+                    }
+                    children.forEach { (childId, normalizedName) ->
+                        val existingRootChild = db.query(
+                            "SELECT id FROM archive_category WHERE library = ? AND parent_id IS NULL " +
+                                "AND normalized_name = ? AND id <> ? AND status = 'ACTIVE' LIMIT 1",
+                            arrayOf(library, normalizedName, duplicateRootId),
+                        ).useRows { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                        if (existingRootChild == null) {
+                            db.execSQL(
+                                "UPDATE archive_category SET parent_id = NULL, updated_at = ?, revision = revision + 1 WHERE id = ?",
+                                arrayOf(now, childId),
+                            )
+                        } else {
+                            mergeCategoryTree(childId, existingRootChild)
+                            db.execSQL(
+                                "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', updated_at = ?, " +
+                                    "revision = revision + 1 WHERE id = ?",
+                                arrayOf(now, childId),
+                            )
+                        }
+                    }
+                    db.execSQL(
+                        "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
+                        arrayOf(now, duplicateRootId),
+                    )
+                }
             }
 
             val libraries = listOf("SAUCE", "INGREDIENT", "RECIPE", "COCKTAIL", "SEASONAL_MENU", "HISTORICAL_MENU")
@@ -299,6 +395,10 @@ class ArchiveCategorySeeder
                         "UPDATE archive_category_assignment SET category_id = ?, updated_at = ? WHERE category_id = ?",
                         arrayOf(targetLeafId, now, oldId),
                     )
+                    db.execSQL(
+                        "UPDATE kitchen_studio_record SET category_id = ?, updated_at = ? WHERE category_id = ?",
+                        arrayOf(targetLeafId, now, oldId),
+                    )
                     if (oldId != targetLeafId) {
                         db.execSQL(
                             "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, " +
@@ -306,6 +406,9 @@ class ArchiveCategorySeeder
                             arrayOf(now, oldId),
                         )
                     }
+                }
+                libraryEntryNames[library]?.let { entryName ->
+                    removeDuplicateLibraryEntry(library, entryName)
                 }
             }
         }
