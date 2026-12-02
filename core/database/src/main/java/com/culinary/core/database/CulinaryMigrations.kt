@@ -46,6 +46,7 @@ internal object CulinaryMigrations {
     val MIGRATION_19_20: Migration = MIGRATION_19_20_IMPL
     val MIGRATION_20_21: Migration = IdentityMigrations.MIGRATION_20_21
     val MIGRATION_21_22: Migration = CHAT_MIGRATION_21_22
+    val MIGRATION_22_23: Migration = KITCHEN_STUDIO_MIGRATION_22_23
 
     val ALL: Array<Migration> =
         arrayOf(
@@ -70,6 +71,7 @@ internal object CulinaryMigrations {
             MIGRATION_19_20,
             MIGRATION_20_21,
             MIGRATION_21_22,
+            MIGRATION_22_23,
         )
 }
 
@@ -1225,6 +1227,51 @@ private val CHAT_MIGRATION_21_22 =
                 "CREATE INDEX IF NOT EXISTS `index_chat_message_conversation_id_created_at` ON `chat_message` (`conversation_id`, `created_at`)",
                 "CREATE INDEX IF NOT EXISTS `index_chat_message_delivery_state_created_at` ON `chat_message` (`delivery_state`, `created_at`)",
                 "CREATE UNIQUE INDEX IF NOT EXISTS `index_chat_message_server_message_id` ON `chat_message` (`server_message_id`)",
+            ).forEach(db::execSQL)
+        }
+    }
+
+
+/**
+ * v23：新增调酒、当季菜单与历史菜单统一记录表。
+ * 不触碰现有六库、库存或身份数据；历史菜单快照通过 DAO 的只插入接口保持不可变。
+ */
+private val KITCHEN_STUDIO_MIGRATION_22_23 =
+    object : Migration(22, 23) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            CulinarySchemaExtras.dropPartialIndexes(db)
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS `kitchen_studio_record` (
+                    `id` TEXT NOT NULL,
+                    `kind` TEXT NOT NULL,
+                    `category_id` TEXT,
+                    `name` TEXT NOT NULL,
+                    `english_name` TEXT,
+                    `subtitle` TEXT,
+                    `description` TEXT,
+                    `image_uri` TEXT,
+                    `details_json` TEXT NOT NULL,
+                    `price_minor` INTEGER,
+                    `sort_order` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `source_id` TEXT,
+                    `snapshot_json` TEXT,
+                    `effective_from` INTEGER,
+                    `effective_to` INTEGER,
+                    `archived_at` INTEGER,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    `revision` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )""",
+            )
+            listOf(
+                "CREATE INDEX IF NOT EXISTS `index_kitchen_studio_record_kind_status_sort_order` " +
+                    "ON `kitchen_studio_record` (`kind`, `status`, `sort_order`)",
+                "CREATE INDEX IF NOT EXISTS `index_kitchen_studio_record_source_id` " +
+                    "ON `kitchen_studio_record` (`source_id`)",
+                "CREATE INDEX IF NOT EXISTS `index_kitchen_studio_record_category_id` " +
+                    "ON `kitchen_studio_record` (`category_id`)",
             ).forEach(db::execSQL)
         }
     }
