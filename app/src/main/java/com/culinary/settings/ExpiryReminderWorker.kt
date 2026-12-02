@@ -102,6 +102,7 @@ class ExpiryReminderWorker(context: Context, parameters: WorkerParameters) : Cor
                 val body = "过期 " + expired + " 批 · 临期 " + near + " 批 · 关注 " + attention + " 批"
                 val launchIntent = applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)
                     ?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    ?.putExtra("open_inventory_expiry_action", true)
                 val pending = launchIntent?.let {
                     PendingIntent.getActivity(
                         applicationContext,
@@ -126,7 +127,20 @@ class ExpiryReminderWorker(context: Context, parameters: WorkerParameters) : Cor
             }
         }
         val expiredProducts = result.second.getValue("过期").size
-        ExpiryAlertStore.save(if (expired > 0) InventoryExpiryAlert(expiredProducts, expired, emptyList(), System.currentTimeMillis()) else null)
+        ExpiryAlertStore.save(
+            if (actionableCount > 0) {
+                InventoryExpiryAlert(
+                    expiredProductCount = expiredProducts,
+                    expiredBatchCount = expired,
+                    nearExpiryBatchCount = near,
+                    attentionBatchCount = attention,
+                    archiveNames = emptyList(),
+                    scannedAtMillis = System.currentTimeMillis(),
+                )
+            } else {
+                null
+            },
+        )
         val completedAt = System.currentTimeMillis()
         applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putLong(KEY_LAST_SUCCESSFUL_SCAN, completedAt)
