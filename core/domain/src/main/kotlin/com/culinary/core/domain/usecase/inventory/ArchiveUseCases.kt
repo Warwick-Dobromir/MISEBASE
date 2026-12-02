@@ -525,6 +525,6 @@ class DeleteInventoryArchiveUseCase(
     private val repository: InventoryArchiveRepository,
     private val clock: Clock,
 ) {
-    suspend operator fun invoke(archiveId: String): Outcome<Unit> =
+    suspend operator fun invoke(archiveId: String): Outcome<kotlin.Unit> =
         repository.softDeleteArchive(archiveId, clock.now())
 }
