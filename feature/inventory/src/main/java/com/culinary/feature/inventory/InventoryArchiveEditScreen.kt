@@ -62,6 +62,7 @@ import com.culinary.core.designsystem.component.LoadingRows
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
+import com.culinary.core.domain.model.ArchiveCategory
 import com.culinary.core.domain.model.ArchiveKind
 import com.culinary.core.domain.model.InventoryArchive
 import com.culinary.core.domain.model.InventoryArchiveDetail
@@ -1049,11 +1050,9 @@ private fun ArchiveEditScreen(
         null -> Unit
 
         is EditPicker.Category ->
-            OptionPickerDialog(
-                title = "选择分类",
-                options = state.options.categories.sortedBy { it.pathLabel }.map { PickerOption(it.id, it.pathLabel) },
+            InventoryCategoryPathPickerDialog(
+                categories = state.options.categories,
                 selectedId = state.categoryId,
-                allowNone = true,
                 onDismiss = { picker = null },
                 onSelect = { id ->
                     onCategoryChange(id)
@@ -1304,6 +1303,119 @@ private fun EditPickerField(
             }
         }
     }
+}
+
+@Composable
+private fun InventoryCategoryPathPickerDialog(
+    categories: List<ArchiveCategory>,
+    selectedId: String?,
+    onDismiss: () -> Unit,
+    onSelect: (String?) -> Unit,
+) {
+    var path by remember { mutableStateOf(emptyList<ArchiveCategory>()) }
+    val parentId = path.lastOrNull()?.id
+    val visibleCategories = categories
+        .filter { it.parentId == parentId }
+        .sortedWith(compareBy<ArchiveCategory>({ it.sortOrder }, { it.name }))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraSmall,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Column {
+                Text(
+                    text = "选择分类",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (path.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.padding(top = CulinarySpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CulinaryTextButton(
+                            text = "‹ 上一级",
+                            onClick = { path = path.dropLast(1) },
+                        )
+                        Text(
+                            text = path.joinToString(" / ") { it.name },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                if (path.isEmpty()) {
+                    PickerRow(
+                        label = "不指定",
+                        selected = selectedId == null,
+                        onClick = { onSelect(null) },
+                    )
+                }
+                if (visibleCategories.isEmpty()) {
+                    Text(
+                        text = "当前层级暂无分类。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = CulinarySpacing.sm),
+                    )
+                }
+                visibleCategories.forEach { category ->
+                    val hasChildren = categories.any { it.parentId == category.id }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) {
+                                if (hasChildren) {
+                                    path = path + category
+                                } else {
+                                    onSelect(category.id)
+                                }
+                            }
+                            .defaultMinSize(minHeight = 48.dp)
+                            .padding(vertical = CulinarySpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = category.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (category.id == selectedId) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        when {
+                            hasChildren -> Text(
+                                text = "›",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            category.id == selectedId -> Text(
+                                text = "已选",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            CulinaryTextButton(text = "取消", onClick = onDismiss)
+        },
+    )
 }
 
 @Composable
