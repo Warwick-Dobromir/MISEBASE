@@ -87,6 +87,7 @@ import com.culinary.feature.inventory.InventoryHomeRoute
 import com.culinary.feature.inventory.InventoryLedgerRoute
 import com.culinary.feature.inventory.InventoryManagementRoute
 import com.culinary.feature.inventory.InventoryRoutes
+import com.culinary.feature.inventory.ExpiryActionRoute
 import com.culinary.feature.inventory.IssueRoute
 import com.culinary.feature.inventory.LedgerV9Route
 import com.culinary.feature.inventory.LocationRoute
@@ -438,6 +439,7 @@ private fun NavGraphBuilder.homeGraph(navController: NavHostController) {
             onOpenTimer = { navController.navigate(HOME_TIMER_ROUTE) },
             onSwitchToFrontOffice = { navController.navigateToTopLevel(FRONT_OFFICE_HOME_ROUTE) },
             onOpenInventory = { navController.navigateToTopLevel(INVENTORY_ROUTE) },
+            onOpenExpiryAction = { navController.navigate(InventoryRoutes.expiryAction()) },
             onOpenAllPlans = { navController.navigate(ALL_PLANS_ROUTE) },
             onAddPlan = { navController.navigate(PLAN_ADD_ROUTE) },
             onOpenPlan = { planId -> navController.navigate("home/plans/detail/$planId") },
@@ -814,6 +816,21 @@ private fun NavGraphBuilder.cookingGraph(navController: NavHostController) {
 }
 
 private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
+    composable(InventoryRoutes.EXPIRY_ACTION) {
+        ExpiryActionRoute(
+            onBack = { navController.popBackStack() },
+            onOpenBatch = { batchId -> navController.navigate(InventoryRoutes.batch(batchId)) },
+            onProcess = { archiveId, batchId, expired ->
+                navController.navigate(
+                    InventoryRoutes.issue(
+                        archiveId = archiveId,
+                        batchId = batchId,
+                        note = if (expired) "过期库存报废" else "库存效期处理",
+                    ),
+                )
+            },
+        )
+    }
     composable(INVENTORY_ROUTE) {
         InventoryHomeRoute(
             onOpenArchive = { archiveId -> navController.navigate(InventoryRoutes.archive(archiveId)) },
@@ -967,6 +984,8 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
                 nullableString(InventoryRoutes.ARG_ARCHIVE_ID),
                 nullableString(InventoryRoutes.ARG_RECIPE_VERSION_ID),
                 nullableString(InventoryRoutes.ARG_SAUCE_ID),
+                nullableString(InventoryRoutes.ARG_BATCH_ID),
+                nullableString(InventoryRoutes.ARG_NOTE),
             ),
     ) {
         IssueRoute(
