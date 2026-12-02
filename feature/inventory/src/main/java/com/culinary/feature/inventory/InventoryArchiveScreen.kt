@@ -94,7 +94,7 @@ class ArchiveDetailViewModel
         private val getArchiveDetail: GetInventoryArchiveDetailUseCase,
         private val listLocations: ListStorageLocationsUseCase,
         private val replaceBarcode: ReplaceInventoryArchiveBarcodeUseCase,
-        private val deleteArchive: DeleteInventoryArchiveUseCase,
+        private val deleteArchiveUseCase: DeleteInventoryArchiveUseCase,
     ) : ViewModel() {
         private val archiveId: String =
             savedStateHandle.get<String>(InventoryRoutes.ARG_ARCHIVE_ID).orEmpty()
@@ -208,7 +208,7 @@ class ArchiveDetailViewModel
             if (_uiState.value.isDeleting) return
             viewModelScope.launch {
                 _uiState.update { it.copy(isDeleting = true, error = null) }
-                when (val result = deleteArchive(archiveId)) {
+                when (val result = deleteArchiveUseCase(archiveId)) {
                     is Outcome.Success -> onComplete()
                     is Outcome.Failure -> {
                         _uiState.update {
