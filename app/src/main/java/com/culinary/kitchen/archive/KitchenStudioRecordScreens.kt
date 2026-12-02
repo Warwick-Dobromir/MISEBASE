@@ -60,6 +60,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToLong
 import coil3.compose.AsyncImage
 import javax.inject.Inject
 
@@ -441,7 +442,7 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
         draft.fieldB.lineSequence().filter { it.isNotBlank() }.forEachIndexed { index, line ->
             val parts = line.split("｜")
             if (parts.size < 6 || parts[1].isBlank()) return null
-            val price = parts[2].trim().removePrefix("¥").toDoubleOrNull() ?: return null
+            val price = parts[2].trim().removePrefix("¥").toDoubleOrNull()?.takeIf { it >= 0.0 } ?: return null
             val sourceKind = parts[4].trim().uppercase(Locale.ROOT)
             val sourceId = parts[5].trim()
             if (sourceKind !in setOf("RECIPE", "COCKTAIL") || sourceId.isBlank()) return null
@@ -449,7 +450,7 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
                 JSONObject()
                     .put("category", parts[0].trim())
                     .put("name", parts[1].trim())
-                    .put("priceMinor", (price * 100).toLong())
+                    .put("priceMinor", (price * 100).roundToLong())
                     .put("description", parts.getOrNull(3)?.trim().orEmpty())
                     .put("sourceKind", sourceKind)
                     .put("sourceId", sourceId)
