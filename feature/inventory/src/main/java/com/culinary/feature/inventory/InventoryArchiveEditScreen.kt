@@ -105,6 +105,9 @@ data class ArchiveEditUiState(
     val englishName: String = "",
     val categoryId: String? = null,
     val unitId: String = "",
+    // 仅对新档案的自动预填字段保持跟随；用户手动选择后立即关闭对应自动跟随。
+    val unitIdAutoSelected: Boolean = true,
+    val purchaseUnitIdAutoSelected: Boolean = true,
     val capacityUnitPerStockUnit: String = "1",
     val minimumStock: String = "",
     val targetStock: String = "",
@@ -270,6 +273,8 @@ class ArchiveEditViewModel
                     englishName = archive?.englishName.orEmpty(),
                     categoryId = archive?.categoryId,
                     unitId = archive?.stockUnit?.id?.value.orEmpty(),
+                    unitIdAutoSelected = archive == null,
+                    purchaseUnitIdAutoSelected = archive == null,
                     capacityUnitPerStockUnit = archive?.capacityUnitPerStockUnit?.let(::formatAmount) ?: "1",
                     minimumStock = archive?.minimumStock?.let(::formatAmount).orEmpty(),
                     targetStock = archive?.targetStock?.let(::formatAmount).orEmpty(),
@@ -322,7 +327,7 @@ class ArchiveEditViewModel
 
         fun onUnitChange(unitId: String) {
             _uiState.update { state ->
-                val changed = state.copy(unitId = unitId)
+                val changed = state.copy(unitId = unitId, unitIdAutoSelected = false)
                 refreshAutomaticConversion(changed)
             }
         }
@@ -357,12 +362,15 @@ class ArchiveEditViewModel
                 val shouldSyncPurchaseSpecification =
                     state.purchaseSpecification.isBlank() ||
                         state.purchaseSpecification == state.packageLabel
-                val updated = state.copy(
+                val inferredPackageUnitId = inferArchivePackageUnitId(value, state.options.units)
+                var updated = state.copy(
                     packageLabel = value,
-                    purchaseSpecification = if (shouldSyncPurchaseSpecification) {
-                        value
+                    purchaseSpecification = if (shouldSyncPurchaseSpecification) value else state.purchaseSpecification,
+                    unitId = if (state.unitIdAutoSelected) inferredPackageUnitId.orEmpty() else state.unitId,
+                    purchaseUnitId = if (shouldSyncPurchaseSpecification && state.purchaseUnitIdAutoSelected) {
+                        inferredPackageUnitId.orEmpty()
                     } else {
-                        state.purchaseSpecification
+                        state.purchaseUnitId
                     },
                 )
                 if (shouldSyncPurchaseSpecification) refreshAutomaticConversion(updated) else updated
@@ -379,14 +387,25 @@ class ArchiveEditViewModel
         fun onBarcodeChange(value: String) = update("barcode") { it.copy(barcode = value) }
         fun onPurchaseUnitIdChange(value: String) {
             _uiState.update { state ->
-                refreshAutomaticConversion(state.copy(purchaseUnitId = value))
-                    .copy(fieldErrors = state.fieldErrors - "purchaseUnit")
+                refreshAutomaticConversion(state.copy(
+                    purchaseUnitId = value,
+                    purchaseUnitIdAutoSelected = false,
+                )).copy(fieldErrors = state.fieldErrors - "purchaseUnit")
             }
         }
 
         fun onPurchaseSpecificationChange(value: String) {
             _uiState.update { state ->
-                refreshAutomaticConversion(state.copy(purchaseSpecification = value))
+                val inferredPackageUnitId = inferArchivePackageUnitId(value, state.options.units)
+                val updated = state.copy(
+                    purchaseSpecification = value,
+                    purchaseUnitId = if (state.purchaseUnitIdAutoSelected) {
+                        inferredPackageUnitId.orEmpty()
+                    } else {
+                        state.purchaseUnitId
+                    },
+                )
+                refreshAutomaticConversion(updated)
                     .copy(fieldErrors = state.fieldErrors - "purchaseSpecification")
             }
         }
@@ -1378,6 +1397,28 @@ private fun normalizeArchiveConversionRows(
     }
     if (currentId != stockUnitId || remaining.isNotEmpty()) return expression
     return ordered.joinToString("\n")
+}
+
+/**
+ * 从“500g/盒”或“2×500g/盒”中识别包装单位。
+ * 只接受单位库中唯一匹配且启用的单位；模糊匹配时不自动选择。
+ */
+private fun inferArchivePackageUnitId(
+    specification: String,
+    units: List<StockUnit>,
+): String? {
+    val match = Regex(
+        """^\s*(?:(\d+(?:[.,]\d+)?)\s*[×xX*]\s*)?(\d+(?:[.,]\d+)?)\s*([^\s/]+)\s*/\s*([^\s/]+)\s*$""",
+    ).matchEntire(specification.trim()) ?: return null
+    val packageLabel = match.groupValues[4]
+    val matches = units.filter { unit ->
+        unit.isActive && (
+            unit.symbol.equals(packageLabel, ignoreCase = true) ||
+                unit.name.equals(packageLabel, ignoreCase = true) ||
+                unit.code.equals(packageLabel, ignoreCase = true)
+            )
+    }.distinctBy { it.id.value }
+    return matches.singleOrNull()?.id?.value
 }
 
 private fun hasUnconvertibleArchiveSpecification(
