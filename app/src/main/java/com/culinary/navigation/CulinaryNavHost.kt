@@ -887,7 +887,8 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
                     }
                 } else {
                     navController.navigate(InventoryRoutes.archive(archiveId)) {
-                        popUpTo(INVENTORY_ROUTE)
+                        // 只移除编辑页，保留打开档案前的分类/列表页面，返回时回到真实来源。
+                        popUpTo(InventoryRoutes.ARCHIVE_EDIT) { inclusive = true }
                     }
                 }
             },
