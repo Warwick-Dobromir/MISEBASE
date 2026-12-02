@@ -273,13 +273,22 @@ class KitchenStudioSeedSeeder
         }
 
         private suspend fun ensureCategoryPath(library: String, path: List<String>, now: Long): String {
+            // The library name is already represented by its navigation entry. Store only
+            // meaningful taxonomy levels; COCKTAIL starts with real roots (alcoholic/zero-proof).
+            val libraryEntry = when (library) {
+                "INGREDIENT" -> "食材"
+                "SEASONAL_MENU" -> "当季菜单"
+                "HISTORICAL_MENU" -> "历史菜单"
+                else -> null
+            }
+            val effectivePath = if (path.firstOrNull() == libraryEntry) path.drop(1) else path
             var parentId: String? = null
-            path.forEachIndexed { index, name ->
+            effectivePath.forEachIndexed { index, name ->
                 val existing = categoryDao.listByParent(library, parentId).firstOrNull {
                     it.name.equals(name, ignoreCase = true) && it.status == EntityStatusDb.ACTIVE
                 }
                 val entity = existing ?: ArchiveCategoryEntity(
-                    id = stableId("CATEGORY:$library:${path.take(index + 1).joinToString("/")}") ,
+                    id = stableId("CATEGORY:$library:${effectivePath.take(index + 1).joinToString("/")}") ,
                     library = library,
                     parentId = parentId,
                     name = name,
