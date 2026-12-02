@@ -1412,10 +1412,11 @@ internal fun inferArchivePackageUnitId(
     ).matchEntire(specification.trim()) ?: return null
     val packageLabel = match.groupValues[4]
     val matches = units.filter { unit ->
-        unit.isActive && (
-            unit.symbol.equals(packageLabel, ignoreCase = true) ||
-                unit.name.equals(packageLabel, ignoreCase = true) ||
-                unit.code.equals(packageLabel, ignoreCase = true)
+        unit.isActive &&
+            unit.dimension == com.culinary.core.domain.model.UnitDimension.COUNT && (
+                unit.symbol.equals(packageLabel, ignoreCase = true) ||
+                    unit.name.equals(packageLabel, ignoreCase = true) ||
+                    unit.code.equals(packageLabel, ignoreCase = true)
             )
     }.distinctBy { it.id.value }
     return matches.singleOrNull()?.id?.value
