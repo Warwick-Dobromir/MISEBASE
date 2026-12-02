@@ -161,7 +161,7 @@ internal fun KitchenReferenceEditorScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                items.forEachIndexed { index, item ->
+                items.forEach { item ->
                     Column(verticalArrangement = Arrangement.spacedBy(CulinarySpacing.xs)) {
                         CulinaryTextField(
                             value = item.title,
@@ -362,13 +362,7 @@ internal fun KitchenReferenceDetailScreen(
                         items.forEachIndexed { index, item ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = CulinarySpacing.sm),
-                                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.sm),
                             ) {
-                                Text(
-                                    text = (index + 1).toString().padStart(2, '0'),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                                 Column(modifier = Modifier.weight(1f)) {
                                     item.label?.takeIf { it.isNotBlank() }?.let {
                                         Text(
