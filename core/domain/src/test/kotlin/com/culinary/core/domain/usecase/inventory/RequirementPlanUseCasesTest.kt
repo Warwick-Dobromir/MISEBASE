@@ -99,6 +99,24 @@ class RequirementPlanUseCasesTest {
         }
 
     @Test
+    fun `multiple products for one ingredient are not implicitly merged or selected`() =
+        runBlocking<kotlin.Unit> {
+            seedGraph()
+            inventory.products +=
+                product(FLOUR, "普通面粉", gram).copy(id = ProductId("product-flour-alt"))
+
+            val plan = (buildPlan(ROOT_VERSION, 4.0) as Outcome.Success).value
+            val flour = plan.requiredLines.first { it.ingredientId == FLOUR }
+
+            assertThat(flour.productCandidateCount).isEqualTo(2)
+            assertThat(flour.productId).isNull()
+            assertThat(flour.productName).isNull()
+            assertThat(flour.available.amount).isWithin(1e-9).of(0.0)
+            assertThat(flour.shortfall.amount).isWithin(1e-9).of(1000.0)
+            kotlin.Unit
+        }
+
+    @Test
     fun `plan scales the target servings and reports an unconvertible stock unit as zero`() =
         runBlocking<kotlin.Unit> {
             seedGraph(stockUnit = piece)
