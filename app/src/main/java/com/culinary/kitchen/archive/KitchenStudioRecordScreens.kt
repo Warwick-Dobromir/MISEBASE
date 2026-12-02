@@ -464,7 +464,7 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
             val ingredients = JSONArray()
             draft.fieldB.lineSequence().filter { it.isNotBlank() }.forEachIndexed { index, line ->
                 val parts = line.split("｜")
-                if (parts.size < 3 || parts[0].isBlank() || parts[1].isBlank() || parts[2].isBlank()) return null
+                if (parts.size < 4 || parts[0].isBlank() || parts[1].isBlank() || parts[2].isBlank() || parts[3].isBlank()) return null
                 ingredients.put(
                     JSONObject()
                         .put("name", parts[0].trim())
