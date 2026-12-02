@@ -691,7 +691,11 @@ private fun KitchenStudioRecordScreen(
                 } else {
                     CocktailIngredientList(draft.fieldB)
                 }
-                StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
+                if (editable) {
+                    StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
+                } else {
+                    CocktailStepsDisplay(draft.fieldC)
+                }
                 StudioField("杯型 / 冰型", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
                 StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
                 if (!editable && state.record != null) {
@@ -900,6 +904,20 @@ private fun CocktailProductionModeScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun CocktailStepsDisplay(value: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("制作步骤", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+        value.lineSequence().map(String::trim).filter(String::isNotBlank).forEach { step ->
+            Text(step, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        }
+        if (value.isBlank()) {
+            Text("尚未填写制作步骤", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
