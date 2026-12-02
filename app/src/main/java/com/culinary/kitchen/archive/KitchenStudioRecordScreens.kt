@@ -509,6 +509,7 @@ fun KitchenStudioRecordRoute(
     editable: Boolean,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onDuplicate: (String) -> Unit,
     viewModel: KitchenStudioRecordViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
