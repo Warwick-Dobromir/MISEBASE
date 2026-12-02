@@ -346,10 +346,23 @@ class ArchiveCategorySeeder
                                 arrayOf(now, childId),
                             )
                         } else {
-                            db.execSQL(
-                                "UPDATE archive_category SET parent_id = NULL, updated_at = ?, revision = revision + 1 WHERE id = ?",
-                                arrayOf(now, childId),
-                            )
+                            // 未识别的旧分支优先提升为根分类；若同名根节点已存在，
+                            // 则合并到该节点，不能直接 parent_id=NULL，否则触发
+                            // ux_archive_category_sibling_name（该索引也包含已归档节点）。
+                            val matchingRoot = findCategoryId(library, null, childName)
+                            if (matchingRoot != null && matchingRoot != childId) {
+                                mergeCategoryTree(childId, matchingRoot)
+                                db.execSQL(
+                                    "UPDATE archive_category SET parent_id = NULL, status = 'ARCHIVED', " +
+                                        "updated_at = ?, revision = revision + 1 WHERE id = ?",
+                                    arrayOf(now, childId),
+                                )
+                            } else {
+                                db.execSQL(
+                                    "UPDATE archive_category SET parent_id = NULL, updated_at = ?, revision = revision + 1 WHERE id = ?",
+                                    arrayOf(now, childId),
+                                )
+                            }
                         }
                     }
                     db.execSQL(
