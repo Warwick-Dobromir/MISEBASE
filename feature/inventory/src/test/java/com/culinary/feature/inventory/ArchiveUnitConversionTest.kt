@@ -15,6 +15,25 @@ import org.junit.Test
 
 class ArchiveUnitConversionTest {
     @Test
+    fun `package unit is inferred from product specification`() {
+        val box = Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
+        val gram = Unit(UnitId("g"), "g", "克", "g", UnitDimension.MASS, 1.0, true, false, 0)
+
+        assertThat(inferArchivePackageUnitId("500g/盒", listOf(box, gram))).isEqualTo("box")
+        assertThat(inferArchivePackageUnitId("2×500g/盒", listOf(box, gram))).isEqualTo("box")
+        assertThat(inferArchivePackageUnitId("500 g / 盒", listOf(box, gram))).isEqualTo("box")
+    }
+
+    @Test
+    fun `unknown or ambiguous package unit is not inferred`() {
+        val box = Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
+        val duplicateBox = Unit(UnitId("box-alt"), "box_alt", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
+
+        assertThat(inferArchivePackageUnitId("500g/袋", listOf(box))).isNull()
+        assertThat(inferArchivePackageUnitId("500g/盒", listOf(box, duplicateBox))).isNull()
+    }
+
+    @Test
     fun `archive conversion turns thirty eggs into three boxes`() = runBlocking {
         val box =
             Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
