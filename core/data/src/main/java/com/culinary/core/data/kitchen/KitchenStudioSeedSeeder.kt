@@ -271,6 +271,7 @@ class KitchenStudioSeedSeeder
                 .put("fieldE", seed.garnish)
                 .put("ingredients", rows)
                 .put("alcoholic", seed.alcoholic)
+                .put("alcoholClass", if (seed.alcoholic) "含酒精" else "无酒精")
                 .put("style", seed.style)
                 .put("flavor", seed.flavor)
         }
