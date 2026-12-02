@@ -6,17 +6,18 @@ import com.culinary.core.domain.model.ArchiveProductLink
 import com.culinary.core.domain.model.IngredientId
 import com.culinary.core.domain.model.Quantity
 import com.culinary.core.domain.model.Unit
+import com.culinary.core.domain.model.UnitId
 import com.culinary.core.domain.repository.UnitRepository
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.math.abs
 
 /**
  * Converts an archive operation's entered quantity into the archive stock unit.
  *
- * A linked purchase SKU's stock unit is a package unit (for example, box); its
- * archive link ratio is the number of archive stock units contained in one package.
- * Ingredient-level conversions remain the fallback for recipe-style units (for
- * example, egg / piece). A package ratio is never borrowed from an unrelated SKU.
+ * Archive-level conversion text supports one or more explicit equations. The equations
+ * are treated as an undirected graph, so reversed input and chained package relations
+ * resolve to the same canonical quantity without requiring a database migration.
  */
 class ArchiveQuantityConverter(
     private val unitRepository: UnitRepository,
@@ -80,26 +81,29 @@ class ArchiveQuantityConverter(
             return Outcome.success(Quantity(convertedAmount, target))
         }
 
-        // Honor the archive's explicit conversion before borrowing content metadata
-        // from a default-linked SKU. Manual archive issues do not identify a purchase SKU,
-        // so the archive-level ratio is the unambiguous source of truth.
+        // Archive-level explicit equations take precedence for manual inventory operations.
         if (sourceProductId == null) {
-            val archiveRatio = parseArchiveConversion(archiveUnitConversion, quantity.unit, target)
-            if (archiveRatio != null) {
-                val convertedAmount =
-                    decimal(quantity.amount).divide(decimal(archiveRatio), 12, RoundingMode.HALF_UP)
-                        .stripTrailingZeros().toDouble()
+            val resolution = resolveArchiveConversion(archiveUnitConversion, quantity.unit, target)
+            if (resolution.conflict) {
+                return Outcome.failure(
+                    CulinaryError.Validation(
+                        field = "unitConversion",
+                        rule = "单位换算链存在冲突，请检查重复或互相矛盾的关系",
+                    ),
+                )
+            }
+            resolution.factor?.let { factor ->
+                val convertedAmount = decimal(quantity.amount).multiply(decimal(factor)).toDouble()
                 if (!convertedAmount.isFinite() || convertedAmount <= 0.0) {
                     return Outcome.failure(
                         CulinaryError.Validation(field = "unitConversion", rule = "档案单位换算结果无效"),
                     )
                 }
-                return Outcome.success(Quantity(convertedAmount, target))
+                return Outcome.Success(Quantity(convertedAmount, target))
             }
         }
 
         // A linked product also defines its package content (for example 1 box = 10 eggs).
-        // This is the structured counterpart of the archive's human-readable unit-conversion field.
         val contentCandidates =
             (if (explicitLink != null) listOf(explicitLink) else links)
                 .filter { it.product.contentUnit.id == quantity.unit.id }
@@ -128,7 +132,8 @@ class ArchiveQuantityConverter(
                 selectedContent.product.contentQty *
                     selectedContent.product.stockToContentFactor /
                     selectedContent.conversionRatio
-            val convertedAmount = decimal(quantity.amount).divide(decimal(contentPerArchiveUnit), 12, RoundingMode.HALF_UP).stripTrailingZeros().toDouble()
+            val convertedAmount =
+                decimal(quantity.amount).divide(decimal(contentPerArchiveUnit), 12, RoundingMode.HALF_UP).stripTrailingZeros().toDouble()
             if (!convertedAmount.isFinite() || convertedAmount <= 0.0) {
                 return Outcome.failure(
                     CulinaryError.Validation(
@@ -147,27 +152,73 @@ class ArchiveQuantityConverter(
         return unitConverter.convert(quantity, target, conversions, ingredientId)
     }
 
-    private fun decimal(value: Double): BigDecimal = BigDecimal.valueOf(value)
+    private data class ConversionResolution(
+        val factor: Double? = null,
+        val conflict: Boolean = false,
+    )
 
-    private suspend fun parseArchiveConversion(
+    /**
+     * Returns the number of target units represented by one source unit.
+     * Each row may be entered in either direction, e.g. "12 瓶 = 1 盒".
+     */
+    private suspend fun resolveArchiveConversion(
         expression: String?,
         source: Unit,
         target: Unit,
-    ): Double? {
-        val match = Regex("""^\s*1\s*(.+?)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(.+?)\s*$""")
-            .matchEntire(expression.orEmpty()) ?: return null
-        val packageLabel = match.groupValues[1].trim()
-        val contentAmount = match.groupValues[2].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
-            ?: return null
-        val contentLabel = match.groupValues[3].trim()
+    ): ConversionResolution {
         val units = unitRepository.all()
-        fun matches(label: String, unit: Unit): Boolean =
-            label.equals(unit.symbol, ignoreCase = true) ||
-                label.equals(unit.name, ignoreCase = true) ||
-                label.equals(unit.code, ignoreCase = true)
-        val packageUnit = units.singleOrNull { matches(packageLabel, it) } ?: return null
-        val contentUnit = units.singleOrNull { matches(contentLabel, it) } ?: return null
-        if (packageUnit.id != target.id || contentUnit.id != source.id) return null
-        return contentAmount
+        val adjacency = mutableMapOf<UnitId, MutableList<Pair<UnitId, Double>>>()
+        val pattern = Regex("""^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(.+?)\\s*=\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(.+?)\\s*$""")
+
+        fun resolve(label: String): Unit? =
+            units.filter {
+                label.trim().equals(it.symbol, ignoreCase = true) ||
+                    label.trim().equals(it.name, ignoreCase = true) ||
+                    label.trim().equals(it.code, ignoreCase = true)
+            }.singleOrNull()
+
+        expression.orEmpty().lineSequence().forEach { raw ->
+            val match = pattern.matchEntire(raw.trim()) ?: return@forEach
+            val leftAmount = match.groupValues[1].toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO }
+                ?: return@forEach
+            val rightAmount = match.groupValues[3].toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO }
+                ?: return@forEach
+            val leftUnit = resolve(match.groupValues[2]) ?: return@forEach
+            val rightUnit = resolve(match.groupValues[4]) ?: return@forEach
+            if (leftUnit.id == rightUnit.id) return@forEach
+            val rightPerLeft = rightAmount.divide(leftAmount, 18, RoundingMode.HALF_UP).toDouble()
+            if (!rightPerLeft.isFinite() || rightPerLeft <= 0.0) return@forEach
+            adjacency.getOrPut(leftUnit.id) { mutableListOf() }.add(rightUnit.id to rightPerLeft)
+            adjacency.getOrPut(rightUnit.id) { mutableListOf() }.add(leftUnit.id to (1.0 / rightPerLeft))
+        }
+
+        if (adjacency.isEmpty()) return ConversionResolution()
+        val factors = mutableMapOf(source.id to 1.0)
+        val queue = ArrayDeque<UnitId>()
+        queue.add(source.id)
+        var conflict = false
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            val currentFactor = factors.getValue(current)
+            adjacency[current].orEmpty().forEach { (next, edgeFactor) ->
+                val candidate = currentFactor * edgeFactor
+                if (!candidate.isFinite() || candidate <= 0.0) {
+                    conflict = true
+                    return@forEach
+                }
+                val existing = factors[next]
+                if (existing == null) {
+                    factors[next] = candidate
+                    queue.add(next)
+                } else {
+                    val tolerance = maxOf(1e-9, maxOf(abs(existing), abs(candidate)) * 1e-8)
+                    if (abs(existing - candidate) > tolerance) conflict = true
+                }
+            }
+        }
+        if (conflict) return ConversionResolution(conflict = true)
+        return ConversionResolution(factor = factors[target.id])
     }
+
+    private fun decimal(value: Double): BigDecimal = BigDecimal.valueOf(value)
 }

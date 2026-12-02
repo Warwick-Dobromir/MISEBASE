@@ -39,6 +39,56 @@ class ArchiveUnitConversionTest {
     }
 
     @Test
+    fun `archive conversion resolves a reversed package equation`() = runBlocking {
+        val box = Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
+        val bottle = Unit(UnitId("bottle"), "bottle", "瓶", "瓶", UnitDimension.COUNT, 1.0, true, false, 0)
+        val repository = TestUnitRepository(listOf(box, bottle))
+
+        val result = ArchiveQuantityConverter(repository).convert(
+            quantity = Quantity(12.0, bottle),
+            target = box,
+            links = emptyList(),
+            archiveUnitConversion = "12 瓶 = 1 盒",
+        ) as Outcome.Success
+
+        assertThat(result.value.amount).isWithin(1e-9).of(1.0)
+    }
+
+    @Test
+    fun `archive conversion resolves multiple linked package levels`() = runBlocking {
+        val box = Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
+        val bottle = Unit(UnitId("bottle"), "bottle", "瓶", "瓶", UnitDimension.COUNT, 1.0, true, false, 0)
+        val milliliter = Unit(UnitId("ml"), "ml", "毫升", "ml", UnitDimension.VOLUME, 1.0, true, false, 0)
+        val repository = TestUnitRepository(listOf(box, bottle, milliliter))
+
+        val result = ArchiveQuantityConverter(repository).convert(
+            quantity = Quantity(2.0, box),
+            target = milliliter,
+            links = emptyList(),
+            archiveUnitConversion = "1 瓶 = 250 ml\\n12 瓶 = 1 盒",
+        ) as Outcome.Success
+
+        assertThat(result.value.amount).isWithin(1e-9).of(6000.0)
+    }
+
+    @Test
+    fun `archive conversion rejects contradictory conversion paths`() = runBlocking {
+        val box = Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
+        val bottle = Unit(UnitId("bottle"), "bottle", "瓶", "瓶", UnitDimension.COUNT, 1.0, true, false, 0)
+        val milliliter = Unit(UnitId("ml"), "ml", "毫升", "ml", UnitDimension.VOLUME, 1.0, true, false, 0)
+        val repository = TestUnitRepository(listOf(box, bottle, milliliter))
+
+        val result = ArchiveQuantityConverter(repository).convert(
+            quantity = Quantity(1.0, box),
+            target = milliliter,
+            links = emptyList(),
+            archiveUnitConversion = "1 盒 = 12 瓶\\n1 瓶 = 250 ml\\n1 盒 = 2000 ml",
+        )
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+    }
+
+    @Test
     fun `successive gram issues preserve the remaining package fraction`() = runBlocking {
         val pack = Unit(UnitId("pack"), "pack", "包", "包", UnitDimension.COUNT, 1.0, true, false, 2)
         val gram = Unit(UnitId("gram"), "g", "克", "g", UnitDimension.MASS, 1.0, true, false, 0)
