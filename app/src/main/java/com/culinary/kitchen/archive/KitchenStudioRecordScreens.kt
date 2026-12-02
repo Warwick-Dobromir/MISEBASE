@@ -40,6 +40,7 @@ import com.culinary.core.domain.model.KitchenRecordKind
 import com.culinary.core.domain.repository.ArchiveCategoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
