@@ -87,6 +87,9 @@ internal data class KitchenStudioDraft(
     val fieldC: String = "",
     val fieldD: String = "",
     val fieldE: String = "",
+    val alcoholClass: String = "含酒精",
+    val beverageStyle: String = "",
+    val flavorProfile: String = "",
     val effectiveFrom: Long? = null,
     val effectiveTo: Long? = null,
 )
@@ -436,6 +439,9 @@ private fun KitchenStudioRecordEntity.toDraft(kind: KitchenStudioKind): KitchenS
         fieldC = json.optString("fieldC"),
         fieldD = json.optString("fieldD"),
         fieldE = json.optString("fieldE"),
+        alcoholClass = json.optString("alcoholClass").ifBlank { if (json.optBoolean("alcoholic", true)) "含酒精" else "无酒精" },
+        beverageStyle = json.optString("style"),
+        flavorProfile = json.optString("flavor"),
         effectiveFrom = effectiveFrom,
         effectiveTo = effectiveTo,
     )
@@ -448,6 +454,10 @@ private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): S
             .put("fieldC", draft.fieldC)
             .put("fieldD", draft.fieldD)
             .put("fieldE", draft.fieldE)
+            .put("alcoholClass", draft.alcoholClass)
+            .put("alcoholic", draft.alcoholClass != "无酒精")
+            .put("style", draft.beverageStyle)
+            .put("flavor", draft.flavorProfile)
     if (kind == KitchenStudioKind.SEASONAL_MENU) {
         val items = JSONArray()
         draft.fieldB.lineSequence().filter { it.isNotBlank() }.forEachIndexed { index, line ->
@@ -667,7 +677,10 @@ private fun KitchenStudioRecordScreen(
         Spacer(Modifier.height(10.dp))
         when (kind) {
             KitchenStudioKind.COCKTAIL -> {
-                Text("配方与制作", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text("饮品档案", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                StudioField("酒精属性", draft.alcoholClass, editable) { value -> onDraftChange { draft -> draft.copy(alcoholClass = value) } }
+                StudioField("饮品类型 / 制作风格", draft.beverageStyle, editable) { value -> onDraftChange { draft -> draft.copy(beverageStyle = value) } }
+                StudioField("风味描述", draft.flavorProfile, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(flavorProfile = value) } }
                 StudioField("基酒 / 风味基底", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
                 if (editable) {
                     CocktailIngredientsEditor(
