@@ -1366,7 +1366,7 @@ private fun normalizeArchiveConversionRows(
             18,
             java.math.RoundingMode.HALF_UP,
         )
-        ordered += "1 \${from.symbol} = \${factor.stripTrailingZeros().toPlainString()} \${to.symbol}"
+        ordered += "1 ${from.symbol} = ${factor.stripTrailingZeros().toPlainString()} ${to.symbol}"
         currentId = to.id.value
     }
     if (currentId != stockUnitId || remaining.isNotEmpty()) return expression
