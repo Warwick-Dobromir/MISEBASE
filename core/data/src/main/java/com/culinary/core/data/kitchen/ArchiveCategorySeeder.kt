@@ -950,7 +950,7 @@ class ArchiveCategorySeeder
                 val preserved = db.query(
                     "SELECT DISTINCT category.id FROM archive_category category " +
                         "JOIN archive_category child ON child.parent_id = category.id " +
-                        "WHERE category.test_batch = ? AND child.test_batch IS NULL",
+                        "WHERE category.test_batch = ? AND child.test_batch IS NOT ?",
                     arrayOf(TEST_BATCH),
                 ).useRows { cursor ->
                     buildList {
