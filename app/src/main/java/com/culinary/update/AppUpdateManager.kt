@@ -75,8 +75,8 @@ object AppUpdateManager {
             val downloadUrl = apk.optString("browser_download_url")
             check(downloadUrl.isNotBlank()) { "安装包下载地址无效。" }
 
-            // 只有成功取得并解析发行版信息后才更新自动检查时间。
-            preferences.edit().putLong("last_check_at", now).apply()
+            // 手动检查不重置自动检查计时，自动检查仍严格保持 6 小时节流。
+            if (!force) preferences.edit().putLong("last_check_at", now).apply()
             if (revision.equals(installedRevision, ignoreCase = true)) return@runCatching null
             if (!force) {
                 val dismissedRevision = preferences.getString("dismissed_revision", null)
