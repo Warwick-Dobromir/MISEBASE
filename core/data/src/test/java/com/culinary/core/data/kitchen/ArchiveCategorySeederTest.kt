@@ -104,7 +104,7 @@ class ArchiveCategorySeederTest {
             val sauceLeaf = categoryId("SAUCE", sauceMiddle, "乳化酱汁")
             assertThat(parentOf(sauceLeaf!!)).isEqualTo(sauceMiddle)
             assertThat(categoryId("SAUCE", sauceRoot, "特殊母酱")).isNotNull()
-            assertThat(parentOf("legacy-sauce-duplicate-root")).isNull()
+            assertThat(parentOf("legacy-sauce-duplicate-root")).isEqualTo(sauceRoot)
             assertThat(categoryStatus("SAUCE", "基础酱汁")).isEqualTo("ACTIVE")
             val migratedAssignment = database.openHelper.writableDatabase.query(
                 "SELECT category_id FROM archive_category_assignment WHERE record_id = ?",
