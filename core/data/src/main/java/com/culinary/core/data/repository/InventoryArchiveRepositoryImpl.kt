@@ -1093,7 +1093,7 @@ class InventoryArchiveRepositoryImpl
             if (production == null || expiry == null) return ExpiryCapacityZone.UNCLASSIFIED
             val total = java.time.temporal.ChronoUnit.DAYS.between(production, expiry)
             if (total <= 0) return ExpiryCapacityZone.EXPIRED
-            val today = LocalDate.ofInstant(clock.now(), ZoneId.systemDefault())
+            val today = clock.now().atZone(ZoneId.systemDefault()).toLocalDate()
             val remaining = java.time.temporal.ChronoUnit.DAYS.between(today, expiry)
             val ratio = BigDecimal(remaining).divide(BigDecimal(total), 8, java.math.RoundingMode.HALF_UP)
             return ExpiryCapacityZone.fromRemainingRatio(ratio) ?: ExpiryCapacityZone.UNCLASSIFIED
