@@ -72,13 +72,64 @@ class ChatDaoAccessScopeTest {
                     ),
                 )
 
-                val conversations = listOf(
-                    ChatConversationEntity("direct", "DIRECT", null, null, null, "account-1", 1, 1, "direct-key"),
-                    ChatConversationEntity("org-a-global", "WORKSPACE_GROUP", "Org A", "org-a", null, "account-1", 1, 1, null),
-                    ChatConversationEntity("org-a-store-a", "WORKSPACE_GROUP", "Store A", "org-a", "store-a", "account-1", 1, 1, null),
-                    ChatConversationEntity("org-a-store-b", "WORKSPACE_GROUP", "Store B", "org-a", "store-b", "account-1", 1, 1, null),
-                    ChatConversationEntity("org-b-store-b2", "WORKSPACE_GROUP", "Org B", "org-b", "store-b2", "account-1", 1, 1, null),
-                )
+                val conversations =
+                    listOf(
+                        ChatConversationEntity(
+                            "direct",
+                            "DIRECT",
+                            null,
+                            null,
+                            null,
+                            "account-1",
+                            1,
+                            1,
+                            "direct-key",
+                        ),
+                        ChatConversationEntity(
+                            "org-a-global",
+                            "WORKSPACE_GROUP",
+                            "Org A",
+                            "org-a",
+                            null,
+                            "account-1",
+                            1,
+                            1,
+                            null,
+                        ),
+                        ChatConversationEntity(
+                            "org-a-store-a",
+                            "WORKSPACE_GROUP",
+                            "Store A",
+                            "org-a",
+                            "store-a",
+                            "account-1",
+                            1,
+                            1,
+                            null,
+                        ),
+                        ChatConversationEntity(
+                            "org-a-store-b",
+                            "WORKSPACE_GROUP",
+                            "Store B",
+                            "org-a",
+                            "store-b",
+                            "account-1",
+                            1,
+                            1,
+                            null,
+                        ),
+                        ChatConversationEntity(
+                            "org-b-store-b2",
+                            "WORKSPACE_GROUP",
+                            "Org B",
+                            "org-b",
+                            "store-b2",
+                            "account-1",
+                            1,
+                            1,
+                            null,
+                        ),
+                    )
                 conversations.forEach { conversation ->
                     chatDao.insertConversation(conversation)
                     chatDao.insertParticipants(

@@ -18,9 +18,9 @@ import com.culinary.core.domain.usecase.inventory.BuildRecipeIssuePlanUseCase
 import com.culinary.core.domain.usecase.inventory.ConfirmIssueUseCase
 import com.culinary.core.domain.usecase.inventory.ConfirmPendingStockUseCase
 import com.culinary.core.domain.usecase.inventory.CreatePrintJobUseCase
-import com.culinary.core.domain.usecase.inventory.DeleteInventoryArchiveUseCase
 import com.culinary.core.domain.usecase.inventory.FreezeBatchUseCase
 import com.culinary.core.domain.usecase.inventory.GetInventoryArchiveDetailUseCase
+import com.culinary.core.domain.usecase.inventory.DeleteInventoryArchiveUseCase
 import com.culinary.core.domain.usecase.inventory.GetLocationCapacityLimitUseCase
 import com.culinary.core.domain.usecase.inventory.InventoryCategoryUseCases
 import com.culinary.core.domain.usecase.inventory.InventoryLedgerUseCases
@@ -45,10 +45,10 @@ import com.culinary.core.domain.usecase.inventory.TemporaryStockUseCases
 import com.culinary.core.domain.usecase.inventory.TransferBatchLocationUseCase
 import com.culinary.core.domain.usecase.inventory.UnfreezeBatchUseCase
 import com.culinary.core.domain.usecase.inventory.UnlinkArchiveProductUseCase
+import dagger.hilt.components.SingletonComponent
+import dagger.hilt.InstallIn
 import dagger.Module
 import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 /** 库存档案化（v9）用例装配；规则与写入内核全部复用既有实现。 */
@@ -85,7 +85,8 @@ object InventoryArchiveUseCaseModule {
         categoryRepository: ArchiveCategoryRepository,
         idGenerator: IdGenerator,
         clock: Clock,
-    ): SaveInventoryArchiveUseCase = SaveInventoryArchiveUseCase(repository, categoryRepository, idGenerator, clock)
+    ): SaveInventoryArchiveUseCase =
+        SaveInventoryArchiveUseCase(repository, categoryRepository, idGenerator, clock)
 
     @Provides
     @Singleton
@@ -130,13 +131,13 @@ object InventoryArchiveUseCaseModule {
     fun provideEnsureInventoryCategoriesUseCase(
         categoryRepository: ArchiveCategoryRepository,
     ): com.culinary.core.domain.usecase.inventory.EnsureInventoryCategoriesUseCase =
-        com.culinary.core.domain.usecase.inventory
-            .EnsureInventoryCategoriesUseCase(categoryRepository)
+        com.culinary.core.domain.usecase.inventory.EnsureInventoryCategoriesUseCase(categoryRepository)
 
     @Provides
     @Singleton
-    fun provideListStorageLocationsUseCase(repository: InventoryArchiveRepository): ListStorageLocationsUseCase =
-        ListStorageLocationsUseCase(repository)
+    fun provideListStorageLocationsUseCase(
+        repository: InventoryArchiveRepository,
+    ): ListStorageLocationsUseCase = ListStorageLocationsUseCase(repository)
 
     @Provides
     @Singleton
@@ -165,18 +166,21 @@ object InventoryArchiveUseCaseModule {
 
     @Provides
     @Singleton
-    fun provideLinkArchiveProductUseCase(repository: InventoryArchiveRepository): LinkArchiveProductUseCase =
-        LinkArchiveProductUseCase(repository)
+    fun provideLinkArchiveProductUseCase(
+        repository: InventoryArchiveRepository,
+    ): LinkArchiveProductUseCase = LinkArchiveProductUseCase(repository)
 
     @Provides
     @Singleton
-    fun provideUnlinkArchiveProductUseCase(repository: InventoryArchiveRepository): UnlinkArchiveProductUseCase =
-        UnlinkArchiveProductUseCase(repository)
+    fun provideUnlinkArchiveProductUseCase(
+        repository: InventoryArchiveRepository,
+    ): UnlinkArchiveProductUseCase = UnlinkArchiveProductUseCase(repository)
 
     @Provides
     @Singleton
-    fun provideListArchiveProductLinksUseCase(repository: InventoryArchiveRepository): ListArchiveProductLinksUseCase =
-        ListArchiveProductLinksUseCase(repository)
+    fun provideListArchiveProductLinksUseCase(
+        repository: InventoryArchiveRepository,
+    ): ListArchiveProductLinksUseCase = ListArchiveProductLinksUseCase(repository)
 
     @Provides
     @Singleton
@@ -283,7 +287,8 @@ object InventoryArchiveUseCaseModule {
         transactionRunner: TransactionRunner,
         idGenerator: IdGenerator,
         clock: Clock,
-    ): TransferBatchLocationUseCase = TransferBatchLocationUseCase(repository, transactionRunner, idGenerator, clock)
+    ): TransferBatchLocationUseCase =
+        TransferBatchLocationUseCase(repository, transactionRunner, idGenerator, clock)
 
     @Provides
     @Singleton
@@ -302,8 +307,9 @@ object InventoryArchiveUseCaseModule {
 
     @Provides
     @Singleton
-    fun provideInventoryRulesUseCases(repository: InventoryArchiveRepository): InventoryRulesUseCases =
-        InventoryRulesUseCases(repository)
+    fun provideInventoryRulesUseCases(
+        repository: InventoryArchiveRepository,
+    ): InventoryRulesUseCases = InventoryRulesUseCases(repository)
 
     @Provides
     @Singleton
@@ -314,18 +320,21 @@ object InventoryArchiveUseCaseModule {
 
     @Provides
     @Singleton
-    fun provideInventoryLedgerUseCases(repository: InventoryArchiveRepository): InventoryLedgerUseCases =
-        InventoryLedgerUseCases(repository)
+    fun provideInventoryLedgerUseCases(
+        repository: InventoryArchiveRepository,
+    ): InventoryLedgerUseCases = InventoryLedgerUseCases(repository)
 
     @Provides
     @Singleton
-    fun provideListFrozenBatchesUseCase(repository: InventoryArchiveRepository): ListFrozenBatchesUseCase =
-        ListFrozenBatchesUseCase(repository)
+    fun provideListFrozenBatchesUseCase(
+        repository: InventoryArchiveRepository,
+    ): ListFrozenBatchesUseCase = ListFrozenBatchesUseCase(repository)
 
     @Provides
     @Singleton
-    fun provideBatchFreezeHistoryUseCase(repository: InventoryArchiveRepository): BatchFreezeHistoryUseCase =
-        BatchFreezeHistoryUseCase(repository)
+    fun provideBatchFreezeHistoryUseCase(
+        repository: InventoryArchiveRepository,
+    ): BatchFreezeHistoryUseCase = BatchFreezeHistoryUseCase(repository)
 
     @Provides
     @Singleton

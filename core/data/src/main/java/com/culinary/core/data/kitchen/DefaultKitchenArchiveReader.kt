@@ -3,8 +3,8 @@ package com.culinary.core.data.kitchen
 import com.culinary.core.database.dao.ArchiveCategoryAssignmentDao
 import com.culinary.core.database.dao.ArchiveCategoryDao
 import com.culinary.core.database.dao.KitchenStudioRecordDao
-import com.culinary.core.database.entity.ArchiveCategoryEntity
 import com.culinary.core.database.entity.KitchenStudioRecordEntity
+import com.culinary.core.database.entity.ArchiveCategoryEntity
 import com.culinary.core.domain.model.Ingredient
 import com.culinary.core.domain.model.KitchenReference
 import com.culinary.core.domain.model.KitchenReferenceKind
@@ -75,12 +75,7 @@ class DefaultKitchenArchiveReader
                 ) { sauces, ingredients, recipes, references ->
                     RawLists(sauces, ingredients, recipes, references)
                 }
-            return combine(
-                lists,
-                categoryDao.observeAllActive(),
-                assignmentDao.observeAll(),
-                studioRecordDao.observeAll(),
-            ) {
+            return combine(lists, categoryDao.observeAllActive(), assignmentDao.observeAll(), studioRecordDao.observeAll()) {
                 raw,
                 categories,
                 assignments,
@@ -246,6 +241,7 @@ class DefaultKitchenArchiveReader
             }
             return path
         }
+
 
         private fun KitchenStudioRecordEntity.toArchiveEntry(
             categoryById: Map<String, ArchiveCategoryEntity>,

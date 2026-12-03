@@ -60,17 +60,15 @@ internal fun MyHomeScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = CulinarySpacing.xl),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = CulinarySpacing.xl),
     ) {
         Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.lg),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.lg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -92,30 +90,27 @@ internal fun MyHomeScreen(
                 imageVector = CulinaryIcons.Settings,
                 contentDescription = "软件设置",
                 tint = MaterialTheme.colorScheme.secondary,
-                modifier =
-                    Modifier
-                        .size(27.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onOpenSoftwareSettings)
-                        .padding(2.dp),
+                modifier = Modifier
+                    .size(27.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenSoftwareSettings)
+                    .padding(2.dp),
             )
         }
         MyDivider()
 
         Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.xl),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.xl),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier =
-                    Modifier
-                        .size(112.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(onClick = onOpenProfile),
+                modifier = Modifier
+                    .size(112.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(onClick = onOpenProfile),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!identity.avatarUrl.isNullOrBlank()) {
@@ -158,11 +153,10 @@ internal fun MyHomeScreen(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        modifier =
-                            Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.tertiary),
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.tertiary),
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(
@@ -176,11 +170,10 @@ internal fun MyHomeScreen(
         MyDivider()
 
         Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CulinarySpacing.pageHorizontal)
-                    .padding(vertical = CulinarySpacing.lg),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal)
+                .padding(vertical = CulinarySpacing.lg),
         ) {
             Text(
                 text = "PERSONAL INFORMATION",
@@ -201,10 +194,9 @@ internal fun MyHomeScreen(
         MyDivider()
 
         Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CulinarySpacing.pageHorizontal),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal),
         ) {
             Spacer(Modifier.height(CulinarySpacing.lg))
             MySectionHeading("WORKSPACE", "工作空间")
@@ -228,12 +220,7 @@ internal fun MyHomeScreen(
                 MyCatalogRow("员工管理", "STAFF MANAGEMENT", onOpenEmployees, alignToWorkspaceIcon = true)
                 MyCatalogRow("排班管理", "SCHEDULING", onOpenScheduleManagement, alignToWorkspaceIcon = true)
                 MyCatalogRow("考勤管理", "ATTENDANCE", null, unavailable = true, alignToWorkspaceIcon = true)
-                MyCatalogRow(
-                    "请假与调班审批",
-                    "LEAVE & SHIFT APPROVALS",
-                    onOpenLeaveShiftApprovals,
-                    alignToWorkspaceIcon = true,
-                )
+                MyCatalogRow("请假与调班审批", "LEAVE & SHIFT APPROVALS", onOpenLeaveShiftApprovals, alignToWorkspaceIcon = true)
                 MyCatalogRow("组织与门店", "ORGANIZATION", onOpenOrganization, alignToWorkspaceIcon = true)
                 MyCatalogRow("岗位与权限", "ROLES & PERMISSIONS", onOpenRoles, alignToWorkspaceIcon = true)
             }
@@ -290,10 +277,9 @@ private fun MySectionHeading(
     chinese: String?,
 ) {
     Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = CulinarySpacing.sm),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = CulinarySpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
     ) {
@@ -328,11 +314,10 @@ private fun MyWorkspaceRow(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = CulinarySpacing.md),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = CulinarySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -376,11 +361,10 @@ private fun MyCatalogRow(
     alignToWorkspaceIcon: Boolean = false,
 ) {
     Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(vertical = CulinarySpacing.md),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = CulinarySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!alignToWorkspaceIcon) {

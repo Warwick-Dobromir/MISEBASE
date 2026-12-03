@@ -6,10 +6,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,29 +33,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import coil3.compose.AsyncImage
 import com.culinary.core.common.Outcome
+import com.culinary.core.database.dao.ArchiveCategoryDao
+import com.culinary.core.database.dao.KitchenStudioRecordDao
 import com.culinary.core.data.kitchen.KitchenArchiveEntry
 import com.culinary.core.data.kitchen.KitchenArchiveKind
 import com.culinary.core.data.kitchen.KitchenArchiveReader
-import com.culinary.core.database.dao.ArchiveCategoryDao
-import com.culinary.core.database.dao.KitchenStudioRecordDao
 import com.culinary.core.database.entity.KitchenStudioRecordEntity
 import com.culinary.core.domain.model.ArchiveLibrary
 import com.culinary.core.domain.model.KitchenRecordKind
 import com.culinary.core.domain.repository.ArchiveCategoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -63,13 +62,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
-import javax.inject.Inject
 import kotlin.math.roundToLong
+import coil3.compose.AsyncImage
+import javax.inject.Inject
 
-private enum class KitchenStudioKind(
-    val value: String,
-    val library: ArchiveLibrary,
-) {
+private enum class KitchenStudioKind(val value: String, val library: ArchiveLibrary) {
     COCKTAIL("COCKTAIL", ArchiveLibrary.COCKTAIL),
     SEASONAL_MENU("SEASONAL_MENU", ArchiveLibrary.SEASONAL_MENU),
     HISTORICAL_MENU("HISTORICAL_MENU", ArchiveLibrary.HISTORICAL_MENU),
@@ -130,23 +127,18 @@ class KitchenStudioRecordViewModel
         private var currentKind: KitchenStudioKind = KitchenStudioKind.COCKTAIL
         private var currentId: String? = null
 
-        fun load(
-            kindValue: String,
-            id: String?,
-            editable: Boolean,
-        ) {
+        fun load(kindValue: String, id: String?, editable: Boolean) {
             val kind = KitchenStudioKind.from(kindValue)
             if (currentKind == kind && currentId == id && !mutableState.value.loading) return
             currentKind = kind
             currentId = id
             viewModelScope.launch {
                 val categories = categoryDao.listActive(kind.library.name)
-                val availableLinks =
-                    archiveReader.observeEntries().first().filter {
-                        it.kind == KitchenArchiveKind.RECIPE ||
-                            it.kind == KitchenArchiveKind.COCKTAIL ||
-                            it.kind == KitchenArchiveKind.INGREDIENT
-                    }
+                val availableLinks = archiveReader.observeEntries().first().filter {
+                    it.kind == KitchenArchiveKind.RECIPE ||
+                        it.kind == KitchenArchiveKind.COCKTAIL ||
+                        it.kind == KitchenArchiveKind.INGREDIENT
+                }
                 if (id != null && !editable) {
                     recordDao.observeRecord(kind.value, id).collect { record ->
                         mutableState.value =
@@ -207,19 +199,15 @@ class KitchenStudioRecordViewModel
             val links = state.availableLinks.associateBy { it.kind.name to it.id }
             if (currentKind == KitchenStudioKind.SEASONAL_MENU) {
                 val itemArray = JSONObject(details).optJSONArray("items") ?: JSONArray()
-                val existingItems =
-                    state.record?.let { JSONObject(it.detailsJson).optJSONArray("items") } ?: JSONArray()
-                val existingLinkIds =
-                    (0 until existingItems.length())
-                        .mapNotNull { index ->
-                            existingItems.optJSONObject(index)?.optString("sourceId")?.takeIf(String::isNotBlank)
-                        }.toSet()
-                val invalidLink =
-                    (0 until itemArray.length()).any { index ->
-                        val item = itemArray.optJSONObject(index) ?: return@any true
-                        val sourceId = item.optString("sourceId")
-                        links[item.optString("sourceKind") to sourceId] == null && sourceId !in existingLinkIds
-                    }
+                val existingItems = state.record?.let { JSONObject(it.detailsJson).optJSONArray("items") } ?: JSONArray()
+                val existingLinkIds = (0 until existingItems.length()).mapNotNull { index ->
+                    existingItems.optJSONObject(index)?.optString("sourceId")?.takeIf(String::isNotBlank)
+                }.toSet()
+                val invalidLink = (0 until itemArray.length()).any { index ->
+                    val item = itemArray.optJSONObject(index) ?: return@any true
+                    val sourceId = item.optString("sourceId")
+                    links[item.optString("sourceKind") to sourceId] == null && sourceId !in existingLinkIds
+                }
                 if (itemArray.length() == 0 || invalidLink) {
                     mutableState.value = state.copy(error = "菜单至少需要一个有效关联项目；请从下方选择菜谱或调酒")
                     return
@@ -227,24 +215,15 @@ class KitchenStudioRecordViewModel
             }
             if (currentKind == KitchenStudioKind.COCKTAIL) {
                 val ingredientArray = JSONObject(details).optJSONArray("ingredients") ?: JSONArray()
-                val existingIngredients =
-                    state.record?.let { JSONObject(it.detailsJson).optJSONArray("ingredients") } ?: JSONArray()
-                val existingIngredientIds =
-                    (0 until existingIngredients.length())
-                        .mapNotNull { index ->
-                            existingIngredients
-                                .optJSONObject(
-                                    index,
-                                )?.optString("ingredientArchiveId")
-                                ?.takeIf(String::isNotBlank)
-                        }.toSet()
-                val invalidIngredient =
-                    (0 until ingredientArray.length()).any { index ->
-                        val ingredient = ingredientArray.optJSONObject(index) ?: return@any true
-                        val ingredientId = ingredient.optString("ingredientArchiveId")
-                        links[KitchenArchiveKind.INGREDIENT.name to ingredientId] == null &&
-                            ingredientId !in existingIngredientIds
-                    }
+                val existingIngredients = state.record?.let { JSONObject(it.detailsJson).optJSONArray("ingredients") } ?: JSONArray()
+                val existingIngredientIds = (0 until existingIngredients.length()).mapNotNull { index ->
+                    existingIngredients.optJSONObject(index)?.optString("ingredientArchiveId")?.takeIf(String::isNotBlank)
+                }.toSet()
+                val invalidIngredient = (0 until ingredientArray.length()).any { index ->
+                    val ingredient = ingredientArray.optJSONObject(index) ?: return@any true
+                    val ingredientId = ingredient.optString("ingredientArchiveId")
+                    links[KitchenArchiveKind.INGREDIENT.name to ingredientId] == null && ingredientId !in existingIngredientIds
+                }
                 if (ingredientArray.length() == 0 || invalidIngredient) {
                     mutableState.value = state.copy(error = "调酒至少需要一个有效食材；请从下方食材库选择")
                     return
@@ -253,73 +232,69 @@ class KitchenStudioRecordViewModel
             viewModelScope.launch {
                 mutableState.value = mutableState.value.copy(saving = true, error = null)
                 try {
-                    val now = System.currentTimeMillis()
-                    val id = currentId ?: UUID.randomUUID().toString()
-                    val existing = currentId?.let { recordDao.find(currentKind.value, it) }
-                    val record =
-                        if (existing == null) {
-                            KitchenStudioRecordEntity(
-                                id = id,
-                                kind = currentKind.value,
-                                categoryId = draft.categoryId,
-                                name = draft.name.trim(),
-                                englishName = draft.englishName.trim().ifBlank { null },
-                                subtitle = draft.subtitle.trim().ifBlank { null },
-                                description = draft.description.trim().ifBlank { null },
-                                imageUri = draft.imageUri.trim().ifBlank { null },
-                                detailsJson = details,
-                                sortOrder = recordDao.maxSortOrder(currentKind.value)?.plus(1) ?: 0,
-                                effectiveFrom = startDate,
-                                effectiveTo = endDate,
-                                createdAt = now,
-                                updatedAt = now,
-                            ).also { recordDao.insert(it) }
-                        } else {
-                            val updated =
-                                recordDao.updateMutable(
-                                    id = id,
-                                    kind = currentKind.value,
-                                    name = draft.name.trim(),
-                                    englishName = draft.englishName.trim().ifBlank { null },
-                                    subtitle = draft.subtitle.trim().ifBlank { null },
-                                    description = draft.description.trim().ifBlank { null },
-                                    imageUri = draft.imageUri.trim().ifBlank { null },
-                                    categoryId = draft.categoryId,
-                                    detailsJson = details,
-                                    priceMinor = null,
-                                    sortOrder = existing.sortOrder,
-                                    sourceId = existing.sourceId,
-                                    effectiveFrom = startDate,
-                                    effectiveTo = endDate,
-                                    updatedAt = now,
-                                )
-                            if (updated != 1) {
-                                mutableState.value =
-                                    mutableState.value.copy(saving = false, error = "档案已变化或不可编辑，请重新打开后再试")
-                                return@launch
-                            }
-                            recordDao.find(currentKind.value, id) ?: existing
-                        }
-                    val recordKind = KitchenRecordKind.valueOf(currentKind.value)
-                    val categoryResult =
-                        if (draft.categoryId == null) {
-                            categoryRepository.clearAssignment(recordKind, id)
-                        } else {
-                            categoryRepository.assign(recordKind, id, draft.categoryId)
-                        }
-                    if (categoryResult is Outcome.Failure) {
-                        mutableState.value =
-                            mutableState.value.copy(saving = false, error = "分类保存失败：${categoryResult.error}")
-                        return@launch
-                    }
-                    currentId = id
-                    mutableState.value = mutableState.value.copy(record = record, saving = false, saved = true)
-                } catch (exception: Exception) {
-                    mutableState.value =
-                        mutableState.value.copy(
-                            saving = false,
-                            error = exception.message ?: "保存失败，请重试",
+                val now = System.currentTimeMillis()
+                val id = currentId ?: UUID.randomUUID().toString()
+                val existing = currentId?.let { recordDao.find(currentKind.value, it) }
+                val record =
+                    if (existing == null) {
+                        KitchenStudioRecordEntity(
+                            id = id,
+                            kind = currentKind.value,
+                            categoryId = draft.categoryId,
+                            name = draft.name.trim(),
+                            englishName = draft.englishName.trim().ifBlank { null },
+                            subtitle = draft.subtitle.trim().ifBlank { null },
+                            description = draft.description.trim().ifBlank { null },
+                            imageUri = draft.imageUri.trim().ifBlank { null },
+                            detailsJson = details,
+                            sortOrder = recordDao.maxSortOrder(currentKind.value)?.plus(1) ?: 0,
+                            effectiveFrom = startDate,
+                            effectiveTo = endDate,
+                            createdAt = now,
+                            updatedAt = now,
+                        ).also { recordDao.insert(it) }
+                    } else {
+                        val updated = recordDao.updateMutable(
+                            id = id,
+                            kind = currentKind.value,
+                            name = draft.name.trim(),
+                            englishName = draft.englishName.trim().ifBlank { null },
+                            subtitle = draft.subtitle.trim().ifBlank { null },
+                            description = draft.description.trim().ifBlank { null },
+                            imageUri = draft.imageUri.trim().ifBlank { null },
+                            categoryId = draft.categoryId,
+                            detailsJson = details,
+                            priceMinor = null,
+                            sortOrder = existing.sortOrder,
+                            sourceId = existing.sourceId,
+                            effectiveFrom = startDate,
+                            effectiveTo = endDate,
+                            updatedAt = now,
                         )
+                        if (updated != 1) {
+                            mutableState.value = mutableState.value.copy(saving = false, error = "档案已变化或不可编辑，请重新打开后再试")
+                            return@launch
+                        }
+                        recordDao.find(currentKind.value, id) ?: existing
+                    }
+                val recordKind = KitchenRecordKind.valueOf(currentKind.value)
+                val categoryResult =
+                    if (draft.categoryId == null) {
+                        categoryRepository.clearAssignment(recordKind, id)
+                    } else {
+                        categoryRepository.assign(recordKind, id, draft.categoryId)
+                    }
+                if (categoryResult is Outcome.Failure) {
+                    mutableState.value = mutableState.value.copy(saving = false, error = "分类保存失败：${categoryResult.error}")
+                    return@launch
+                }
+                currentId = id
+                mutableState.value = mutableState.value.copy(record = record, saving = false, saved = true)
+                } catch (exception: Exception) {
+                    mutableState.value = mutableState.value.copy(
+                        saving = false,
+                        error = exception.message ?: "保存失败，请重试",
+                    )
                 }
             }
         }
@@ -330,87 +305,75 @@ class KitchenStudioRecordViewModel
             viewModelScope.launch {
                 mutableState.value = mutableState.value.copy(saving = true, error = null)
                 try {
-                    val now = System.currentTimeMillis()
-                    val seasonLabel =
-                        JSONObject(menu.detailsJson).optString("fieldA").ifBlank {
-                            menu.subtitle?.takeIf(String::isNotBlank) ?: "其他历史菜单"
-                        }
-                    val historyCategories = categoryDao.listActive(KitchenStudioKind.HISTORICAL_MENU.library.name)
-                    val existingRoot = historyCategories.firstOrNull { it.parentId == null && it.name == seasonLabel }
-                    val hasChildren =
-                        existingRoot?.let { root -> historyCategories.any { it.parentId == root.id } } == true
-                    val historyCategoryId =
-                        when {
-                            existingRoot == null ->
-                                (
-                                    categoryRepository.createCategory(
-                                        KitchenStudioKind.HISTORICAL_MENU.library,
-                                        null,
-                                        seasonLabel,
-                                    ) as? Outcome.Success
-                                )?.value?.id
-                            hasChildren -> {
-                                val rootId = existingRoot?.id ?: return@launch
-                                val existingLeaf =
-                                    historyCategories.firstOrNull {
-                                        it.parentId == rootId && it.name == menu.name
-                                    }
-                                existingLeaf?.id ?: (
-                                    categoryRepository.createCategory(
-                                        KitchenStudioKind.HISTORICAL_MENU.library,
-                                        rootId,
-                                        menu.name,
-                                    ) as? Outcome.Success
-                                )?.value?.id
+                val now = System.currentTimeMillis()
+                val seasonLabel = JSONObject(menu.detailsJson).optString("fieldA").ifBlank {
+                    menu.subtitle?.takeIf(String::isNotBlank) ?: "其他历史菜单"
+                }
+                val historyCategories = categoryDao.listActive(KitchenStudioKind.HISTORICAL_MENU.library.name)
+                val existingRoot = historyCategories.firstOrNull { it.parentId == null && it.name == seasonLabel }
+                val hasChildren = existingRoot?.let { root -> historyCategories.any { it.parentId == root.id } } == true
+                val historyCategoryId =
+                    when {
+                        existingRoot == null ->
+                            (categoryRepository.createCategory(KitchenStudioKind.HISTORICAL_MENU.library, null, seasonLabel) as? Outcome.Success)?.value?.id
+                        hasChildren -> {
+                            val rootId = existingRoot?.id ?: return@launch
+                            val existingLeaf = historyCategories.firstOrNull {
+                                it.parentId == rootId && it.name == menu.name
                             }
-                            else -> existingRoot?.id
+                            existingLeaf?.id ?: (categoryRepository.createCategory(
+                                KitchenStudioKind.HISTORICAL_MENU.library,
+                                rootId,
+                                menu.name,
+                            ) as? Outcome.Success)?.value?.id
                         }
-                    val snapshotJson =
-                        JSONObject()
-                            .put("id", menu.id)
-                            .put("name", menu.name)
-                            .put("englishName", menu.englishName)
-                            .put("subtitle", menu.subtitle)
-                            .put("description", menu.description)
-                            .put("imageUri", menu.imageUri)
-                            .put("sourceCategoryId", menu.categoryId)
-                            .put("historyCategoryId", historyCategoryId)
-                            .put("detailsJson", menu.detailsJson)
-                            .put("effectiveFrom", menu.effectiveFrom)
-                            .put("effectiveTo", menu.effectiveTo)
-                            .put("capturedAt", now)
-                            .toString()
-                    val snapshot =
-                        KitchenStudioRecordEntity(
-                            id = UUID.randomUUID().toString(),
-                            kind = KitchenStudioKind.HISTORICAL_MENU.value,
-                            categoryId = historyCategoryId,
-                            name = menu.name,
-                            englishName = menu.englishName,
-                            subtitle = menu.subtitle,
-                            description = menu.description,
-                            imageUri = menu.imageUri,
-                            detailsJson = menu.detailsJson,
-                            status = "ACTIVE",
-                            sourceId = menu.id,
-                            snapshotJson = snapshotJson,
-                            effectiveFrom = menu.effectiveFrom,
-                            effectiveTo = menu.effectiveTo,
-                            archivedAt = now,
-                            createdAt = now,
-                            updatedAt = now,
-                        )
-                    recordDao.archiveMenuAndSnapshot(menu, snapshot)
-                    if (historyCategoryId != null) {
-                        categoryRepository.assign(KitchenRecordKind.HISTORICAL_MENU, snapshot.id, historyCategoryId)
+                        else -> existingRoot?.id
                     }
-                    mutableState.value = mutableState.value.copy(archived = true, saving = false)
+                val snapshotJson =
+                    JSONObject()
+                        .put("id", menu.id)
+                        .put("name", menu.name)
+                        .put("englishName", menu.englishName)
+                        .put("subtitle", menu.subtitle)
+                        .put("description", menu.description)
+                        .put("imageUri", menu.imageUri)
+                        .put("sourceCategoryId", menu.categoryId)
+                        .put("historyCategoryId", historyCategoryId)
+                        .put("detailsJson", menu.detailsJson)
+                        .put("effectiveFrom", menu.effectiveFrom)
+                        .put("effectiveTo", menu.effectiveTo)
+                        .put("capturedAt", now)
+                        .toString()
+                val snapshot =
+                    KitchenStudioRecordEntity(
+                        id = UUID.randomUUID().toString(),
+                        kind = KitchenStudioKind.HISTORICAL_MENU.value,
+                        categoryId = historyCategoryId,
+                        name = menu.name,
+                        englishName = menu.englishName,
+                        subtitle = menu.subtitle,
+                        description = menu.description,
+                        imageUri = menu.imageUri,
+                        detailsJson = menu.detailsJson,
+                        status = "ACTIVE",
+                        sourceId = menu.id,
+                        snapshotJson = snapshotJson,
+                        effectiveFrom = menu.effectiveFrom,
+                        effectiveTo = menu.effectiveTo,
+                        archivedAt = now,
+                        createdAt = now,
+                        updatedAt = now,
+                    )
+                recordDao.archiveMenuAndSnapshot(menu, snapshot)
+                if (historyCategoryId != null) {
+                    categoryRepository.assign(KitchenRecordKind.HISTORICAL_MENU, snapshot.id, historyCategoryId)
+                }
+                mutableState.value = mutableState.value.copy(archived = true, saving = false)
                 } catch (exception: Exception) {
-                    mutableState.value =
-                        mutableState.value.copy(
-                            saving = false,
-                            error = exception.message ?: "归档失败，请重试",
-                        )
+                    mutableState.value = mutableState.value.copy(
+                        saving = false,
+                        error = exception.message ?: "归档失败，请重试",
+                    )
                 }
             }
         }
@@ -480,22 +443,11 @@ private fun KitchenStudioRecordEntity.toDraft(kind: KitchenStudioKind): KitchenS
         imageSourceUrl = json.optString("imageSourceUrl"),
         categoryId = categoryId,
         fieldA = json.optString("fieldA"),
-        fieldB =
-            if (kind ==
-                KitchenStudioKind.SEASONAL_MENU
-            ) {
-                menuItemsToText(json.optJSONArray("items"))
-            } else {
-                json.optString("fieldB")
-            },
+        fieldB = if (kind == KitchenStudioKind.SEASONAL_MENU) menuItemsToText(json.optJSONArray("items")) else json.optString("fieldB"),
         fieldC = json.optString("fieldC"),
         fieldD = json.optString("fieldD"),
         fieldE = json.optString("fieldE"),
-        alcoholClass =
-            json
-                .optString(
-                    "alcoholClass",
-                ).ifBlank { if (json.optBoolean("alcoholic", true)) "含酒精" else "无酒精" },
+        alcoholClass = json.optString("alcoholClass").ifBlank { if (json.optBoolean("alcoholic", true)) "含酒精" else "无酒精" },
         beverageStyle = json.optString("style"),
         flavorProfile = json.optString("flavor"),
         effectiveFrom = effectiveFrom,
@@ -503,10 +455,7 @@ private fun KitchenStudioRecordEntity.toDraft(kind: KitchenStudioKind): KitchenS
     )
 }
 
-private fun encodeDetails(
-    kind: KitchenStudioKind,
-    draft: KitchenStudioDraft,
-): String? {
+private fun encodeDetails(kind: KitchenStudioKind, draft: KitchenStudioDraft): String? {
     val json =
         JSONObject()
             .put("fieldA", draft.fieldA)
@@ -525,12 +474,7 @@ private fun encodeDetails(
         draft.fieldB.lineSequence().filter { it.isNotBlank() }.forEachIndexed { index, line ->
             val parts = line.split("｜")
             if (parts.size < 6 || parts[1].isBlank()) return null
-            val price =
-                parts[2]
-                    .trim()
-                    .removePrefix("¥")
-                    .toDoubleOrNull()
-                    ?.takeIf { it >= 0.0 } ?: return null
+            val price = parts[2].trim().removePrefix("¥").toDoubleOrNull()?.takeIf { it >= 0.0 } ?: return null
             val sourceKind = parts[4].trim().uppercase(Locale.ROOT)
             val sourceId = parts[5].trim()
             if (sourceKind !in setOf("RECIPE", "COCKTAIL") || sourceId.isBlank()) return null
@@ -553,14 +497,7 @@ private fun encodeDetails(
             val ingredients = JSONArray()
             draft.fieldB.lineSequence().filter { it.isNotBlank() }.forEachIndexed { index, line ->
                 val parts = line.split("｜")
-                if (parts.size < 4 ||
-                    parts[0].isBlank() ||
-                    parts[1].isBlank() ||
-                    parts[2].isBlank() ||
-                    parts[3].isBlank()
-                ) {
-                    return null
-                }
+                if (parts.size < 4 || parts[0].isBlank() || parts[1].isBlank() || parts[2].isBlank() || parts[3].isBlank()) return null
                 ingredients.put(
                     JSONObject()
                         .put("name", parts[0].trim())
@@ -610,15 +547,14 @@ fun KitchenStudioRecordRoute(
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
-    val imagePicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                viewModel.updateDraft { it.copy(imageUri = uri.toString()) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            viewModel.updateDraft { it.copy(imageUri = uri.toString()) }
         }
+    }
     LaunchedEffect(kind, id, editable) { viewModel.load(kind, id, editable) }
     KitchenStudioRecordScreen(
         kind = KitchenStudioKind.from(kind),
@@ -678,22 +614,17 @@ private fun KitchenStudioRecordScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text =
-                    when (kind) {
-                        KitchenStudioKind.COCKTAIL -> "调酒"
-                        KitchenStudioKind.SEASONAL_MENU -> "当季菜单"
-                        KitchenStudioKind.HISTORICAL_MENU -> "历史菜单"
-                    },
+                text = when (kind) {
+                    KitchenStudioKind.COCKTAIL -> "调酒"
+                    KitchenStudioKind.SEASONAL_MENU -> "当季菜单"
+                    KitchenStudioKind.HISTORICAL_MENU -> "历史菜单"
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             if (!editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
-                Text(
-                    "编辑",
-                    modifier = Modifier.clickable(onClick = onEdit).padding(8.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Text("编辑", modifier = Modifier.clickable(onClick = onEdit).padding(8.dp), color = MaterialTheme.colorScheme.primary)
             }
             if (editable) {
                 Text(
@@ -710,29 +641,16 @@ private fun KitchenStudioRecordScreen(
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                StudioField("名称", draft.name, editable) { value ->
-                    onDraftChange { current ->
-                        current.copy(name = value)
-                    }
-                }
-                StudioField("英文名称", draft.englishName, editable) { value ->
-                    onDraftChange { current ->
-                        current.copy(englishName = value)
-                    }
-                }
-                StudioField("副标题", draft.subtitle, editable) { value ->
-                    onDraftChange { current ->
-                        current.copy(subtitle = value)
-                    }
-                }
+                StudioField("名称", draft.name, editable) { value -> onDraftChange { current -> current.copy(name = value) } }
+                StudioField("英文名称", draft.englishName, editable) { value -> onDraftChange { current -> current.copy(englishName = value) } }
+                StudioField("副标题", draft.subtitle, editable) { value -> onDraftChange { current -> current.copy(subtitle = value) } }
             }
             Column(modifier = Modifier.width(148.dp)) {
                 androidx.compose.foundation.layout.Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (draft.imageUri.isNotBlank()) {
@@ -743,11 +661,7 @@ private fun KitchenStudioRecordScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
-                        Text(
-                            "暂无图片",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall,
-                        )
+                        Text("暂无图片", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 if (draft.imageCredit.isNotBlank()) {
@@ -768,18 +682,10 @@ private fun KitchenStudioRecordScreen(
                 }
             }
         }
-        StudioField("简介", draft.description, editable, minLines = 2) { value ->
-            onDraftChange { current ->
-                current.copy(description = value)
-            }
-        }
+        StudioField("简介", draft.description, editable, minLines = 2) { value -> onDraftChange { current -> current.copy(description = value) } }
         if (editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
             Column {
-                Text(
-                    "分类",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text("分类", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { categoryMenuOpen = true }.padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -796,15 +702,12 @@ private fun KitchenStudioRecordScreen(
                         onDraftChange { it.copy(categoryId = null) }
                         categoryMenuOpen = false
                     })
-                    state.categories
-                        .filter { category ->
-                            state.categories.none { it.parentId == category.id }
-                        }.forEach { category ->
-                            DropdownMenuItem(text = { Text(category.name) }, onClick = {
-                                onDraftChange { it.copy(categoryId = category.id) }
-                                categoryMenuOpen = false
-                            })
-                        }
+                    state.categories.filter { category -> state.categories.none { it.parentId == category.id } }.forEach { category ->
+                        DropdownMenuItem(text = { Text(category.name) }, onClick = {
+                            onDraftChange { it.copy(categoryId = category.id) }
+                            categoryMenuOpen = false
+                        })
+                    }
                 }
             }
         } else {
@@ -814,26 +717,10 @@ private fun KitchenStudioRecordScreen(
         when (kind) {
             KitchenStudioKind.COCKTAIL -> {
                 Text("饮品档案", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                StudioField("酒精属性", draft.alcoholClass, editable) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(alcoholClass = value)
-                    }
-                }
-                StudioField("饮品类型 / 制作风格", draft.beverageStyle, editable) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(beverageStyle = value)
-                    }
-                }
-                StudioField("风味描述", draft.flavorProfile, editable, minLines = 2) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(flavorProfile = value)
-                    }
-                }
-                StudioField("基酒 / 风味基底", draft.fieldA, editable) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(fieldA = value)
-                    }
-                }
+                StudioField("酒精属性", draft.alcoholClass, editable) { value -> onDraftChange { draft -> draft.copy(alcoholClass = value) } }
+                StudioField("饮品类型 / 制作风格", draft.beverageStyle, editable) { value -> onDraftChange { draft -> draft.copy(beverageStyle = value) } }
+                StudioField("风味描述", draft.flavorProfile, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(flavorProfile = value) } }
+                StudioField("基酒 / 风味基底", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
                 if (editable) {
                     CocktailIngredientsEditor(
                         value = draft.fieldB,
@@ -844,67 +731,29 @@ private fun KitchenStudioRecordScreen(
                     CocktailIngredientList(draft.fieldB)
                 }
                 if (editable) {
-                    StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { value ->
-                        onDraftChange { draft ->
-                            draft.copy(fieldC = value)
-                        }
-                    }
+                    StudioField("制作步骤", draft.fieldC, editable, minLines = 4) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
                 } else {
                     CocktailStepsDisplay(draft.fieldC)
                 }
-                StudioField("杯型 / 冰型", draft.fieldD, editable) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(fieldD = value)
-                    }
-                }
-                StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(fieldE = value)
-                    }
-                }
+                StudioField("杯型 / 冰型", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
+                StudioField("装饰 / 出品标准", draft.fieldE, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
                 if (!editable && state.record != null) {
                     Spacer(Modifier.height(22.dp))
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(
-                            modifier =
-                                Modifier
-                                    .weight(
-                                        1f,
-                                    ).clickable { cocktailMode = "SINGLE" }
-                                    .padding(vertical = 16.dp),
+                            modifier = Modifier.weight(1f).clickable { cocktailMode = "SINGLE" }.padding(vertical = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(
-                                "制作模式",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                "单杯现调",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Text("制作模式", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            Text("单杯现调", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Column(
-                            modifier =
-                                Modifier
-                                    .weight(
-                                        1f,
-                                    ).clickable { cocktailMode = "BATCH" }
-                                    .padding(vertical = 16.dp),
+                            modifier = Modifier.weight(1f).clickable { cocktailMode = "BATCH" }.padding(vertical = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(
-                                "批量制作",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                "批量配方换算",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Text("批量制作", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            Text("批量配方换算", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -912,93 +761,44 @@ private fun KitchenStudioRecordScreen(
             }
             KitchenStudioKind.SEASONAL_MENU -> {
                 Text("菜单信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                StudioField("季节 / 版本", draft.fieldA, editable) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(fieldA = value)
-                    }
-                }
+                StudioField("季节 / 版本", draft.fieldA, editable) { value -> onDraftChange { draft -> draft.copy(fieldA = value) } }
                 if (editable) {
                     SeasonalMenuItemsEditor(
                         value = draft.fieldB,
                         onChange = { value -> onDraftChange { current -> current.copy(fieldB = value) } },
                     )
                     Spacer(Modifier.height(10.dp))
-                    Text(
-                        "从现有资料添加",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text("从现有资料添加", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     state.availableLinks.forEach { source ->
                         val sourceKind = if (source.kind == KitchenArchiveKind.RECIPE) "RECIPE" else "COCKTAIL"
                         Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        val line =
-                                            listOf(
-                                                if (sourceKind == "RECIPE") "主菜" else "饮品",
-                                                source.name,
-                                                "0.00",
-                                                "",
-                                                sourceKind,
-                                                source.id,
-                                            ).joinToString("｜")
-                                        onDraftChange { current ->
-                                            if (current.fieldB.contains(source.id)) {
-                                                current
-                                            } else {
-                                                current.copy(
-                                                    fieldB =
-                                                        listOf(
-                                                            current.fieldB,
-                                                            line,
-                                                        ).filter(String::isNotBlank).joinToString("\n"),
-                                                )
-                                            }
-                                        }
-                                    }.padding(vertical = 9.dp),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val line = listOf(
+                                    if (sourceKind == "RECIPE") "主菜" else "饮品",
+                                    source.name,
+                                    "0.00",
+                                    "",
+                                    sourceKind,
+                                    source.id,
+                                ).joinToString("｜")
+                                onDraftChange { current ->
+                                    if (current.fieldB.contains(source.id)) current
+                                    else current.copy(fieldB = listOf(current.fieldB, line).filter(String::isNotBlank).joinToString("\n"))
+                                }
+                            }.padding(vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                source.name,
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                if (sourceKind ==
-                                    "RECIPE"
-                                ) {
-                                    "菜谱"
-                                } else {
-                                    "调酒"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Text(source.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(if (sourceKind == "RECIPE") "菜谱" else "调酒", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        androidx.compose.material3.HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        )
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
                     }
                 } else {
                     SeasonalMenuItems(state.record?.detailsJson.orEmpty())
                 }
-                StudioField("菜单说明", draft.fieldC, editable, minLines = 2) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(fieldC = value)
-                    }
-                }
-                StudioField("生效日期", draft.fieldD, editable) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(fieldD = value)
-                    }
-                }
-                StudioField("结束日期", draft.fieldE, editable) { value ->
-                    onDraftChange { draft ->
-                        draft.copy(fieldE = value)
-                    }
-                }
+                StudioField("菜单说明", draft.fieldC, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(fieldC = value) } }
+                StudioField("生效日期", draft.fieldD, editable) { value -> onDraftChange { draft -> draft.copy(fieldD = value) } }
+                StudioField("结束日期", draft.fieldE, editable) { value -> onDraftChange { draft -> draft.copy(fieldE = value) } }
             }
             KitchenStudioKind.HISTORICAL_MENU -> {
                 Text("归档快照", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
@@ -1007,13 +807,7 @@ private fun KitchenStudioRecordScreen(
                 StudioReadField("菜单说明", draft.fieldC)
                 StudioReadField("生效起始时间", draft.fieldD)
                 StudioReadField("生效结束时间", draft.fieldE)
-                StudioReadField(
-                    "归档时间",
-                    state.record
-                        ?.archivedAt
-                        ?.let(::formatStudioDateTime)
-                        .orEmpty(),
-                )
+                StudioReadField("归档时间", state.record?.archivedAt?.let(::formatStudioDateTime).orEmpty())
             }
         }
         if (state.error != null) {
@@ -1022,35 +816,15 @@ private fun KitchenStudioRecordScreen(
         }
         if (!editable && kind == KitchenStudioKind.HISTORICAL_MENU && state.record != null) {
             Spacer(Modifier.height(18.dp))
-            Text(
-                "复制为新当季菜单",
-                modifier = Modifier.clickable(onClick = onDuplicate).padding(vertical = 12.dp),
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Text("复制为新当季菜单", modifier = Modifier.clickable(onClick = onDuplicate).padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
         }
         if (!editable && kind == KitchenStudioKind.SEASONAL_MENU && state.record != null) {
             Spacer(Modifier.height(20.dp))
-            Text(
-                "归档为历史菜单",
-                modifier =
-                    Modifier
-                        .clickable {
-                            showArchiveConfirm = true
-                        }.padding(vertical = 12.dp),
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Text("归档为历史菜单", modifier = Modifier.clickable { showArchiveConfirm = true }.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
         }
         if (!editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
             Spacer(Modifier.height(12.dp))
-            Text(
-                "删除档案",
-                modifier =
-                    Modifier
-                        .clickable {
-                            showDeleteConfirm = true
-                        }.padding(vertical = 12.dp),
-                color = MaterialTheme.colorScheme.error,
-            )
+            Text("删除档案", modifier = Modifier.clickable { showDeleteConfirm = true }.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.error)
         }
         if (showArchiveConfirm) {
             androidx.compose.material3.AlertDialog(
@@ -1087,6 +861,7 @@ private fun KitchenStudioRecordScreen(
     }
 }
 
+
 @Composable
 private fun CocktailProductionModeScreen(
     draft: KitchenStudioDraft,
@@ -1094,62 +869,29 @@ private fun CocktailProductionModeScreen(
     onBack: () -> Unit,
 ) {
     var batchCount by remember { mutableStateOf("10") }
-    val ingredients =
-        remember(draft.fieldB) {
-            draft.fieldB
-                .lineSequence()
-                .filter(String::isNotBlank)
-                .mapNotNull { line ->
-                    val parts = line.split("｜")
-                    if (parts.size < 4) null else parts
-                }.toList()
-        }
-    val steps =
-        remember(draft.fieldC) {
-            draft.fieldC
-                .lineSequence()
-                .map(String::trim)
-                .filter(String::isNotBlank)
-                .toList()
-        }
+    val ingredients = remember(draft.fieldB) {
+        draft.fieldB.lineSequence().filter(String::isNotBlank).mapNotNull { line ->
+            val parts = line.split("｜")
+            if (parts.size < 4) null else parts
+        }.toList()
+    }
+    val steps = remember(draft.fieldC) {
+        draft.fieldC.lineSequence().map(String::trim).filter(String::isNotBlank).toList()
+    }
     Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+        modifier = Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
-        Text(
-            "调酒 / ${draft.name}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "返回档案",
-            modifier = Modifier.clickable(onClick = onBack).padding(vertical = 12.dp),
-            color = MaterialTheme.colorScheme.primary,
-        )
+        Text("调酒 / ${draft.name}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("返回档案", modifier = Modifier.clickable(onClick = onBack).padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(8.dp))
         Text(if (mode == "SINGLE") "单杯制作" else "批量制作", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            if (mode ==
-                "SINGLE"
-            ) {
-                "SINGLE SERVING"
-            } else {
-                "BATCH RECIPE"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(if (mode == "SINGLE") "SINGLE SERVING" else "BATCH RECIPE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(22.dp))
         if (mode == "BATCH") {
-            Text(
-                "目标杯数",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("目标杯数", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.text.BasicTextField(
                 value = batchCount,
                 onValueChange = { value -> batchCount = value.filter(Char::isDigit).take(4) },
@@ -1165,49 +907,32 @@ private fun CocktailProductionModeScreen(
         ingredients.forEach { parts ->
             val quantity = parts[1].trim().toDoubleOrNull()
             val count = if (mode == "BATCH") batchCount.toIntOrNull()?.coerceAtLeast(1) ?: 1 else 1
-            val scaled =
-                quantity?.let { value ->
-                    val result = value * count
-                    if (result % 1.0 == 0.0) result.toLong().toString() else String.format(Locale.ROOT, "%.2f", result)
-                } ?: parts[1].trim()
+            val scaled = quantity?.let { value ->
+                val result = value * count
+                if (result % 1.0 == 0.0) result.toLong().toString() else String.format(Locale.ROOT, "%.2f", result)
+            } ?: parts[1].trim()
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(parts[0].trim(), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "$scaled ${parts[2].trim()}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text("$scaled ${parts[2].trim()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            androidx.compose.material3.HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-            )
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         }
         Spacer(Modifier.height(22.dp))
         Text("制作步骤", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
         if (steps.isEmpty()) {
-            Text(
-                "此档案尚未填写制作步骤。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("此档案尚未填写制作步骤。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             steps.forEachIndexed { index, step ->
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp)) {
-                    Text(
-                        "步骤 ${index + 1}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text("步骤 ${index + 1}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(5.dp))
                     Text(step, style = MaterialTheme.typography.bodyLarge)
                 }
-                androidx.compose.material3.HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                )
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             }
         }
         if (mode == "BATCH") {
@@ -1227,21 +952,11 @@ private fun CocktailStepsDisplay(value: String) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text("制作步骤", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
         value.lineSequence().map(String::trim).filter(String::isNotBlank).forEach { step ->
-            Text(
-                step,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            androidx.compose.material3.HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-            )
+            Text(step, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         }
         if (value.isBlank()) {
-            Text(
-                "尚未填写制作步骤",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("尚未填写制作步骤", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1269,12 +984,15 @@ private fun parseStudioDate(value: String): Long? =
         }.getOrNull()
     }
 
-private fun formatStudioDate(value: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(value))
+private fun formatStudioDate(value: Long): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(value))
 
 private fun formatStudioDateTime(value: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(value))
 
-private fun structuredLines(value: String): List<String> = value.lineSequence().filter(String::isNotBlank).toList()
+
+private fun structuredLines(value: String): List<String> =
+    value.lineSequence().filter(String::isNotBlank).toList()
 
 private fun updateStructuredLine(
     value: String,
@@ -1289,11 +1007,7 @@ private fun updateStructuredLine(
     return lines.joinToString("\n")
 }
 
-private fun moveStructuredLine(
-    value: String,
-    index: Int,
-    offset: Int,
-): String {
+private fun moveStructuredLine(value: String, index: Int, offset: Int): String {
     val lines = structuredLines(value).toMutableList()
     val target = index + offset
     if (target !in lines.indices) return value
@@ -1324,54 +1038,31 @@ private fun CocktailIngredientsEditor(
                             onChange(updateStructuredLine(value, index) { it[2] = next })
                         }
                     }
-                    Text(
-                        "已关联食材档案",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text("已关联食材档案", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 StructuredLineActions(
                     canMoveUp = index > 0,
                     canMoveDown = index < lines.lastIndex,
                     onMoveUp = { onChange(moveStructuredLine(value, index, -1)) },
                     onMoveDown = { onChange(moveStructuredLine(value, index, 1)) },
-                    onRemove = {
-                        onChange(
-                            lines
-                                .filterIndexed {
-                                    itemIndex,
-                                    _,
-                                    ->
-                                    itemIndex != index
-                                }.joinToString("\n"),
-                        )
-                    },
+                    onRemove = { onChange(lines.filterIndexed { itemIndex, _ -> itemIndex != index }.joinToString("\n")) },
                 )
             }
-            androidx.compose.material3.HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-            )
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         }
         Spacer(Modifier.height(10.dp))
         Text("从食材库添加", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (ingredients.isEmpty()) {
-            Text(
-                "请先在食材库建立原料档案",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("请先在食材库建立原料档案", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ingredients.forEach { ingredient ->
             Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (!value.contains(ingredient.id)) {
-                                val line = listOf(ingredient.name, "1", "份", ingredient.id).joinToString("｜")
-                                onChange(listOf(value, line).filter(String::isNotBlank).joinToString("\n"))
-                            }
-                        }.padding(vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().clickable {
+                    if (!value.contains(ingredient.id)) {
+                        val line = listOf(ingredient.name, "1", "份", ingredient.id).joinToString("｜")
+                        onChange(listOf(value, line).filter(String::isNotBlank).joinToString("\n"))
+                    }
+                }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(ingredient.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -1396,33 +1087,13 @@ private fun SeasonalMenuItemsEditor(
                     StudioInlineField("菜单名称", parts[1], Modifier.weight(1f)) { next ->
                         onChange(updateStructuredLine(value, index) { it[1] = next })
                     }
-                    Text(
-                        if (parts[4] ==
-                            "COCKTAIL"
-                        ) {
-                            "调酒"
-                        } else {
-                            "菜谱"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(if (parts[4] == "COCKTAIL") "调酒" else "菜谱", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     StructuredLineActions(
                         canMoveUp = index > 0,
                         canMoveDown = index < lines.lastIndex,
                         onMoveUp = { onChange(moveStructuredLine(value, index, -1)) },
                         onMoveDown = { onChange(moveStructuredLine(value, index, 1)) },
-                        onRemove = {
-                            onChange(
-                                lines
-                                    .filterIndexed {
-                                        itemIndex,
-                                        _,
-                                        ->
-                                        itemIndex != index
-                                    }.joinToString("\n"),
-                            )
-                        },
+                        onRemove = { onChange(lines.filterIndexed { itemIndex, _ -> itemIndex != index }.joinToString("\n")) },
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1437,16 +1108,10 @@ private fun SeasonalMenuItemsEditor(
                     onChange(updateStructuredLine(value, index) { it[3] = next })
                 }
             }
-            androidx.compose.material3.HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-            )
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         }
         if (lines.isEmpty()) {
-            Text(
-                "从下方选择菜谱或调酒，添加到菜单",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("从下方选择菜谱或调酒，添加到菜单", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1468,9 +1133,7 @@ private fun StudioInlineField(
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         )
-        androidx.compose.material3.HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-        )
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
     }
 }
 
@@ -1483,21 +1146,9 @@ private fun StructuredLineActions(
     onRemove: () -> Unit,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            "↑",
-            modifier = Modifier.clickable(enabled = canMoveUp, onClick = onMoveUp).padding(4.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "↓",
-            modifier = Modifier.clickable(enabled = canMoveDown, onClick = onMoveDown).padding(4.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "×",
-            modifier = Modifier.clickable(onClick = onRemove).padding(4.dp),
-            color = MaterialTheme.colorScheme.error,
-        )
+        Text("↑", modifier = Modifier.clickable(enabled = canMoveUp, onClick = onMoveUp).padding(4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("↓", modifier = Modifier.clickable(enabled = canMoveDown, onClick = onMoveDown).padding(4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("×", modifier = Modifier.clickable(onClick = onRemove).padding(4.dp), color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -1511,47 +1162,40 @@ private fun CocktailIngredientList(value: String) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    parts.firstOrNull().orEmpty(),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                Text(parts.firstOrNull().orEmpty(), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     listOfNotNull(parts.getOrNull(1), parts.getOrNull(2)).joinToString(" "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            androidx.compose.material3.HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-            )
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         }
     }
 }
 
 @Composable
 private fun SeasonalMenuItems(detailsJson: String) {
-    val items =
-        remember(detailsJson) {
-            runCatching {
-                val array = JSONObject(detailsJson).optJSONArray("items") ?: JSONArray()
-                buildList {
-                    for (index in 0 until array.length()) {
-                        val item = array.optJSONObject(index) ?: continue
-                        add(
-                            MenuDisplayItem(
-                                category = item.optString("category"),
-                                name = item.optString("name"),
-                                priceMinor = item.optLong("priceMinor"),
-                                description = item.optString("description"),
-                                sourceKind = item.optString("sourceKind"),
-                                sortOrder = item.optInt("sortOrder", index),
-                            ),
-                        )
-                    }
-                }.sortedBy(MenuDisplayItem::sortOrder)
-            }.getOrDefault(emptyList())
-        }
+    val items = remember(detailsJson) {
+        runCatching {
+            val array = JSONObject(detailsJson).optJSONArray("items") ?: JSONArray()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    add(
+                        MenuDisplayItem(
+                            category = item.optString("category"),
+                            name = item.optString("name"),
+                            priceMinor = item.optLong("priceMinor"),
+                            description = item.optString("description"),
+                            sourceKind = item.optString("sourceKind"),
+                            sortOrder = item.optInt("sortOrder", index),
+                        ),
+                    )
+                }
+            }.sortedBy(MenuDisplayItem::sortOrder)
+        }.getOrDefault(emptyList())
+    }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text("菜单项目", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         var currentCategory = ""
@@ -1571,18 +1215,10 @@ private fun SeasonalMenuItems(detailsJson: String) {
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        item.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Text(item.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     if (item.description.isNotBlank()) {
                         Spacer(Modifier.height(3.dp))
-                        Text(
-                            item.description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(
                         if (item.sourceKind == "COCKTAIL") "制作资料 · 调酒" else "制作资料 · 菜谱",
@@ -1597,16 +1233,10 @@ private fun SeasonalMenuItems(detailsJson: String) {
                 )
             }
             Spacer(Modifier.height(9.dp))
-            androidx.compose.material3.HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-            )
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         }
         if (items.isEmpty()) {
-            Text(
-                "尚未添加菜单项目",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("尚未添加菜单项目", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1641,23 +1271,14 @@ private fun StudioField(
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             )
         } else {
-            Text(
-                value.ifBlank { "—" },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Text(value.ifBlank { "—" }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.height(9.dp))
-        androidx.compose.material3.HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-        )
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     }
 }
 
 @Composable
-private fun StudioReadField(
-    label: String,
-    value: String,
-) {
+private fun StudioReadField(label: String, value: String) {
     StudioField(label = label, value = value, editable = false, onValueChange = {})
 }

@@ -12,10 +12,10 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import kotlinx.coroutines.CancellationException
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 
 /** 每日 05:00 刷新日历情境；独立于库存效期提醒。 */
 object StartupCalendarScheduler {
@@ -30,20 +30,17 @@ object StartupCalendarScheduler {
         val target = if (now.isBefore(todayTarget)) todayTarget else todayTarget.plusDays(1)
         val triggerAt = target.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent =
-            Intent(appContext, StartupCalendarRefreshReceiver::class.java)
-                .setAction(ACTION_REFRESH)
-        val pending =
-            PendingIntent.getBroadcast(
-                appContext,
-                REQUEST_CODE,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+        val intent = Intent(appContext, StartupCalendarRefreshReceiver::class.java)
+            .setAction(ACTION_REFRESH)
+        val pending = PendingIntent.getBroadcast(
+            appContext,
+            REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         alarmManager.cancel(pending)
-        val exactAllowed =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-                runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
         if (exactAllowed) {
             runCatching {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
@@ -55,11 +52,10 @@ object StartupCalendarScheduler {
         }
         // WorkManager 作为持久化兜底；AlarmManager 负责尽量贴近 05:00。
         val delay = (triggerAt - System.currentTimeMillis()).coerceAtLeast(0L)
-        val fallback =
-            OneTimeWorkRequestBuilder<StartupCalendarRefreshWorker>()
-                .setInputData(Data.Builder().putBoolean(StartupCalendarRefreshWorker.KEY_FORCE, false).build())
-                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-                .build()
+        val fallback = OneTimeWorkRequestBuilder<StartupCalendarRefreshWorker>()
+            .setInputData(Data.Builder().putBoolean(StartupCalendarRefreshWorker.KEY_FORCE, false).build())
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .build()
         WorkManager.getInstance(appContext).enqueueUniqueWork(
             FALLBACK_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
@@ -67,14 +63,10 @@ object StartupCalendarScheduler {
         )
     }
 
-    fun enqueueRefresh(
-        context: Context,
-        force: Boolean,
-    ) {
-        val request =
-            OneTimeWorkRequestBuilder<StartupCalendarRefreshWorker>()
-                .setInputData(Data.Builder().putBoolean(StartupCalendarRefreshWorker.KEY_FORCE, force).build())
-                .build()
+    fun enqueueRefresh(context: Context, force: Boolean) {
+        val request = OneTimeWorkRequestBuilder<StartupCalendarRefreshWorker>()
+            .setInputData(Data.Builder().putBoolean(StartupCalendarRefreshWorker.KEY_FORCE, force).build())
+            .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.REPLACE,
@@ -86,10 +78,7 @@ object StartupCalendarScheduler {
 }
 
 class StartupCalendarRefreshReceiver : BroadcastReceiver() {
-    override fun onReceive(
-        context: Context,
-        intent: Intent?,
-    ) {
+    override fun onReceive(context: Context, intent: Intent?) {
         StartupCalendarScheduler.ensureScheduled(context.applicationContext)
         StartupCalendarScheduler.enqueueRefresh(context.applicationContext, force = true)
     }

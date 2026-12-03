@@ -11,52 +11,49 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.snapping.SnapPosition
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +71,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.compose.LottieAnimation
@@ -83,17 +83,25 @@ import com.culinary.R
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.kitchen.archive.ArchiveBackFloatButton
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
-import java.util.UUID
+
+
+
+
+
+
+
+
 
 const val HOME_TIMER_ROUTE = "home/timer"
 
@@ -126,10 +134,8 @@ internal fun timerPresetSlotCount(presetCount: Int): Int =
 
 private object TimerPresetStore {
     fun load(context: Context): List<TimerPreset> {
-        val raw =
-            context
-                .getSharedPreferences(TIMER_PREFERENCES, Context.MODE_PRIVATE)
-                .getString(TIMER_PRESETS_KEY, "[]") ?: "[]"
+        val raw = context.getSharedPreferences(TIMER_PREFERENCES, Context.MODE_PRIVATE)
+            .getString(TIMER_PRESETS_KEY, "[]") ?: "[]"
         return runCatching {
             val json = JSONArray(raw)
             buildList {
@@ -144,10 +150,7 @@ private object TimerPresetStore {
         }.getOrDefault(emptyList())
     }
 
-    fun save(
-        context: Context,
-        presets: List<TimerPreset>,
-    ) {
+    fun save(context: Context, presets: List<TimerPreset>) {
         val json = JSONArray()
         presets.forEach { preset ->
             json.put(
@@ -157,8 +160,7 @@ private object TimerPresetStore {
                     .put("seconds", preset.seconds),
             )
         }
-        context
-            .getSharedPreferences(TIMER_PREFERENCES, Context.MODE_PRIVATE)
+        context.getSharedPreferences(TIMER_PREFERENCES, Context.MODE_PRIVATE)
             .edit()
             .putString(TIMER_PRESETS_KEY, json.toString())
             .apply()
@@ -180,62 +182,43 @@ fun HomeTimerRoute(
     var editingPreset by remember { mutableStateOf<TimerPreset?>(null) }
     var showPresetEditor by remember { mutableStateOf(false) }
 
-    val timerRuntime =
-        remember(context) {
-            context.getSharedPreferences(TimerOverlayService.PREFS, Context.MODE_PRIVATE)
-        }
+    val timerRuntime = remember(context) {
+        context.getSharedPreferences(TimerOverlayService.PREFS, Context.MODE_PRIVATE)
+    }
     val restoredRunning = remember(context) { timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false) }
-    val restoredRemaining =
-        remember(context) {
-            val endAt = timerRuntime.getLong(TimerOverlayService.KEY_END_AT, 0L)
-            if (restoredRunning) {
-                ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt().coerceAtLeast(0)
-            } else {
-                timerRuntime.getInt(TimerOverlayService.KEY_REMAINING, 0)
-            }
-        }
+    val restoredRemaining = remember(context) {
+        val endAt = timerRuntime.getLong(TimerOverlayService.KEY_END_AT, 0L)
+        if (restoredRunning) ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt().coerceAtLeast(0)
+        else timerRuntime.getInt(TimerOverlayService.KEY_REMAINING, 0)
+    }
     var selectedSeconds by remember {
         mutableStateOf(
-            if (restoredRunning ||
-                restoredRemaining > 0
-            ) {
-                timerRuntime.getInt(TimerOverlayService.KEY_DURATION, INITIAL_TIMER_SECONDS)
-            } else {
-                INITIAL_TIMER_SECONDS
-            },
+            if (restoredRunning || restoredRemaining > 0) timerRuntime.getInt(TimerOverlayService.KEY_DURATION, INITIAL_TIMER_SECONDS)
+            else INITIAL_TIMER_SECONDS,
         )
     }
     var remainingSeconds by remember { mutableStateOf(restoredRemaining) }
     var hasStarted by remember { mutableStateOf(restoredRunning || restoredRemaining > 0) }
     var isRunning by remember { mutableStateOf(restoredRunning && restoredRemaining > 0) }
     var endAtTimestamp by remember {
-        mutableStateOf(
-            if (restoredRunning &&
-                restoredRemaining > 0
-            ) {
-                timerRuntime.getLong(TimerOverlayService.KEY_END_AT, 0L)
-            } else {
-                0L
-            },
-        )
+        mutableStateOf(if (restoredRunning && restoredRemaining > 0) timerRuntime.getLong(TimerOverlayService.KEY_END_AT, 0L) else 0L)
     }
 
     DisposableEffect(lifecycleOwner) {
-        val observer =
-            androidx.lifecycle.LifecycleEventObserver { _, event ->
-                if (
-                    event == androidx.lifecycle.Lifecycle.Event.ON_START &&
-                    timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)
-                ) {
-                    TimerOverlayService.hideOverlay(context)
-                } else if (
-                    event == androidx.lifecycle.Lifecycle.Event.ON_STOP &&
-                    timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false) &&
-                    !timerRuntime.getBoolean(TimerOverlayService.KEY_OVERLAY_DISMISSED, false)
-                ) {
-                    TimerOverlayService.showOverlay(context)
-                }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (
+                event == androidx.lifecycle.Lifecycle.Event.ON_START &&
+                timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)
+            ) {
+                TimerOverlayService.hideOverlay(context)
+            } else if (
+                event == androidx.lifecycle.Lifecycle.Event.ON_STOP &&
+                timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false) &&
+                !timerRuntime.getBoolean(TimerOverlayService.KEY_OVERLAY_DISMISSED, false)
+            ) {
+                TimerOverlayService.showOverlay(context)
             }
+        }
         lifecycleOwner.lifecycle.addObserver(observer)
         if (timerRuntime.getBoolean(TimerOverlayService.KEY_RUNNING, false)) {
             TimerOverlayService.hideOverlay(context)
@@ -286,12 +269,11 @@ fun HomeTimerRoute(
     fun savePreset(preset: TimerPreset) {
         val isNewPreset = presets.none { it.id == preset.id }
         val targetPage = if (isNewPreset) presets.size / PRESET_PAGE_SIZE else null
-        presets =
-            if (isNewPreset) {
-                presets + preset
-            } else {
-                presets.map { if (it.id == preset.id) preset else it }
-            }
+        presets = if (isNewPreset) {
+            presets + preset
+        } else {
+            presets.map { if (it.id == preset.id) preset else it }
+        }
         showPresetEditor = false
         editingPreset = null
         if (targetPage != null) {
@@ -307,10 +289,9 @@ fun HomeTimerRoute(
     }
 
     Box(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Spacer(modifier = Modifier.height(48.dp + CulinarySpacing.xs))
@@ -321,10 +302,9 @@ fun HomeTimerRoute(
                 modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal),
             )
             Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
                 AnimatedContent(
@@ -351,17 +331,12 @@ fun HomeTimerRoute(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     TimerTextAction(
-                                        text =
-                                            if (isRunning) {
-                                                stringResource(R.string.home_timer_pause)
-                                            } else {
-                                                stringResource(R.string.home_timer_resume)
-                                            },
+                                        text = if (isRunning) stringResource(R.string.home_timer_pause)
+                                        else stringResource(R.string.home_timer_resume),
                                         onClick = {
                                             if (isRunning) {
-                                                val millis =
-                                                    (endAtTimestamp - System.currentTimeMillis())
-                                                        .coerceAtLeast(0L)
+                                                val millis = (endAtTimestamp - System.currentTimeMillis())
+                                                    .coerceAtLeast(0L)
                                                 remainingSeconds = ((millis + 999L) / 1000L).toInt()
                                                 isRunning = false
                                                 TimerOverlayService.pause(context)
@@ -393,10 +368,9 @@ fun HomeTimerRoute(
                             verticalArrangement = Arrangement.spacedBy(CulinarySpacing.lg),
                         ) {
                             Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = CulinarySpacing.pageHorizontal),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = CulinarySpacing.pageHorizontal),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -477,10 +451,9 @@ fun HomeTimerRoute(
         ArchiveBackFloatButton(
             label = stringResource(R.string.home_timer_back),
             onClick = onBack,
-            modifier =
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = CulinarySpacing.xs, start = CulinarySpacing.pageHorizontal),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = CulinarySpacing.xs, start = CulinarySpacing.pageHorizontal),
         )
     }
 
@@ -515,10 +488,9 @@ private fun PresetTimeSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         CulinaryRule()
         Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.xs),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -536,18 +508,16 @@ private fun PresetTimeSection(
         val pages = presets.chunked(PRESET_PAGE_SIZE)
         if (pages.isNotEmpty()) {
             BoxWithConstraints(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(164.dp)
-                        .padding(horizontal = CulinarySpacing.pageHorizontal),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(164.dp)
+                    .padding(horizontal = CulinarySpacing.pageHorizontal),
             ) {
                 val tileWidth = (maxWidth - 24.dp) / 3
-                val snapBehavior =
-                    rememberSnapFlingBehavior(
-                        lazyListState = listState,
-                        snapPosition = SnapPosition.Start,
-                    )
+                val snapBehavior = rememberSnapFlingBehavior(
+                    lazyListState = listState,
+                    snapPosition = SnapPosition.Start,
+                )
                 LazyRow(
                     state = listState,
                     flingBehavior = snapBehavior,
@@ -565,10 +535,9 @@ private fun PresetTimeSection(
                                         val preset = page.getOrNull(rowIndex * 3 + columnIndex)
                                         if (preset == null) {
                                             Spacer(
-                                                modifier =
-                                                    Modifier
-                                                        .width(tileWidth)
-                                                        .height(78.dp),
+                                                modifier = Modifier
+                                                    .width(tileWidth)
+                                                    .height(78.dp),
                                             )
                                         } else {
                                             TimerPresetTile(
@@ -585,31 +554,27 @@ private fun PresetTimeSection(
                     }
                 }
                 androidx.compose.animation.AnimatedVisibility(
-                    visible =
-                        listState.firstVisibleItemIndex > 0 ||
-                            listState.firstVisibleItemScrollOffset > 0,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 2.dp, bottom = 8.dp),
+                    visible = listState.firstVisibleItemIndex > 0 ||
+                        listState.firstVisibleItemScrollOffset > 0,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 2.dp, bottom = 8.dp),
                     enter = fadeIn(tween(160)),
                     exit = fadeOut(tween(120)),
                 ) {
                     Surface(
-                        modifier =
-                            Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    scope.launch { listState.animateScrollToItem(0) }
-                                },
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                scope.launch { listState.animateScrollToItem(0) }
+                            },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surface,
-                        border =
-                            androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant,
-                            ),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant,
+                        ),
                         shadowElevation = 1.dp,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -635,14 +600,14 @@ private fun TimerPresetTile(
     onEdit: () -> Unit,
 ) {
     Column(
-        modifier =
-            modifier
-                .height(78.dp)
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = onSelect,
-                    onLongClick = onEdit,
-                ).padding(horizontal = 5.dp, vertical = 8.dp),
+        modifier = modifier
+            .height(78.dp)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onSelect,
+                onLongClick = onEdit,
+            )
+            .padding(horizontal = 5.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
@@ -665,44 +630,43 @@ private fun TimerPresetTile(
 
 @Suppress("LongMethod")
 private fun loadSquarePanComposition(context: Context): LottieComposition? {
-    val json =
-        runCatching {
-            context.assets.open("home_stir_fry.zip").use { assetStream ->
-                java.util.zip.ZipInputStream(assetStream).use { zip ->
-                    var entry = zip.nextEntry
-                    while (entry != null && !entry.name.endsWith(".json")) entry = zip.nextEntry
-                    requireNotNull(entry) { "Lottie animation JSON not found" }
-                    val root = JSONObject(zip.readBytes().toString(Charsets.UTF_8))
-                    val assets = root.optJSONArray("assets") ?: JSONArray()
-                    for (assetIndex in 0 until assets.length()) {
-                        val asset = assets.optJSONObject(assetIndex) ?: continue
-                        if (asset.optString("id") != "comp_0") continue
-                        val layers = asset.optJSONArray("layers") ?: continue
-                        for (layerIndex in 0 until layers.length()) {
-                            val layer = layers.optJSONObject(layerIndex) ?: continue
-                            if (layer.optString("nm") != "Pot") continue
-                            val shapes = layer.optJSONArray("shapes") ?: continue
-                            for (shapeIndex in 0 until shapes.length()) {
-                                val group = shapes.optJSONObject(shapeIndex) ?: continue
-                                if (group.optString("nm") !in setOf("Group 3", "Group 4")) continue
-                                val items = group.optJSONArray("it") ?: continue
-                                for (itemIndex in 0 until items.length()) {
-                                    val path = items.optJSONObject(itemIndex) ?: continue
-                                    if (path.optString("ty") != "sh") continue
-                                    val pathData = path.optJSONObject("ks")?.optJSONObject("k") ?: continue
-                                    val vertices = pathData.optJSONArray("v") ?: continue
-                                    val straightHandles = JSONArray()
-                                    repeat(vertices.length()) { straightHandles.put(JSONArray().put(0).put(0)) }
-                                    pathData.put("i", straightHandles)
-                                    pathData.put("o", straightHandles)
-                                }
+    val json = runCatching {
+        context.assets.open("home_stir_fry.zip").use { assetStream ->
+            java.util.zip.ZipInputStream(assetStream).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null && !entry.name.endsWith(".json")) entry = zip.nextEntry
+                requireNotNull(entry) { "Lottie animation JSON not found" }
+                val root = JSONObject(zip.readBytes().toString(Charsets.UTF_8))
+                val assets = root.optJSONArray("assets") ?: JSONArray()
+                for (assetIndex in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(assetIndex) ?: continue
+                    if (asset.optString("id") != "comp_0") continue
+                    val layers = asset.optJSONArray("layers") ?: continue
+                    for (layerIndex in 0 until layers.length()) {
+                        val layer = layers.optJSONObject(layerIndex) ?: continue
+                        if (layer.optString("nm") != "Pot") continue
+                        val shapes = layer.optJSONArray("shapes") ?: continue
+                        for (shapeIndex in 0 until shapes.length()) {
+                            val group = shapes.optJSONObject(shapeIndex) ?: continue
+                            if (group.optString("nm") !in setOf("Group 3", "Group 4")) continue
+                            val items = group.optJSONArray("it") ?: continue
+                            for (itemIndex in 0 until items.length()) {
+                                val path = items.optJSONObject(itemIndex) ?: continue
+                                if (path.optString("ty") != "sh") continue
+                                val pathData = path.optJSONObject("ks")?.optJSONObject("k") ?: continue
+                                val vertices = pathData.optJSONArray("v") ?: continue
+                                val straightHandles = JSONArray()
+                                repeat(vertices.length()) { straightHandles.put(JSONArray().put(0).put(0)) }
+                                pathData.put("i", straightHandles)
+                                pathData.put("o", straightHandles)
                             }
                         }
                     }
-                    root.toString()
                 }
+                root.toString()
             }
-        }.getOrNull() ?: return null
+        }
+    }.getOrNull() ?: return null
     return LottieCompositionFactory.fromJsonStringSync(json, "home_stir_fry_square").value
 }
 
@@ -725,21 +689,20 @@ private fun TimerCookingScene(
     )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            modifier =
-                Modifier
-                    .size(224.dp)
-                    .then(
-                        if (finished) {
-                            Modifier
-                                .clickable(onClick = onReturn)
-                                .semantics {
-                                    contentDescription = "计时已完成，点击炒锅返回"
-                                    role = Role.Button
-                                }
-                        } else {
-                            Modifier
-                        },
-                    ),
+            modifier = Modifier
+                .size(224.dp)
+                .then(
+                    if (finished) {
+                        Modifier
+                            .clickable(onClick = onReturn)
+                            .semantics {
+                                contentDescription = "计时已完成，点击炒锅返回"
+                                role = Role.Button
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             LottieAnimation(
@@ -755,13 +718,12 @@ private fun TimerCookingScene(
                 text = "计时已完成",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.secondary,
-                modifier =
-                    Modifier
-                        .clickable(onClick = onReturn)
-                        .semantics {
-                            contentDescription = "计时已完成，点击返回"
-                            role = Role.Button
-                        },
+                modifier = Modifier
+                    .clickable(onClick = onReturn)
+                    .semantics {
+                        contentDescription = "计时已完成，点击返回"
+                        role = Role.Button
+                    },
             )
             Text(
                 text = "请点击返回",
@@ -772,12 +734,11 @@ private fun TimerCookingScene(
         } else {
             Text(
                 text = formatTimerDuration(remainingSeconds),
-                style =
-                    MaterialTheme.typography.displayMedium.copy(
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 42.sp,
-                        letterSpacing = 0.sp,
-                    ),
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 42.sp,
+                    letterSpacing = 0.sp,
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -791,15 +752,15 @@ private fun TimerAdjustButton(
     onClick: () -> Unit,
 ) {
     Box(
-        modifier =
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                .semantics {
-                    this.contentDescription = contentDescription
-                    role = Role.Button
-                }.clickable(onClick = onClick),
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .semantics {
+                this.contentDescription = contentDescription
+                role = Role.Button
+            }
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -821,23 +782,15 @@ private fun TimerTextAction(
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color =
-            if (!enabled) {
-                MaterialTheme.colorScheme.outline
-            } else {
-                color ?: if (emphasized) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            },
+        color = if (!enabled) MaterialTheme.colorScheme.outline
+        else color ?: if (emphasized) MaterialTheme.colorScheme.secondary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
-        modifier =
-            Modifier
-                .clip(CircleShape)
-                .heightIn(min = 48.dp)
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.xs),
+        modifier = Modifier
+            .clip(CircleShape)
+            .heightIn(min = 48.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = CulinarySpacing.sm, vertical = CulinarySpacing.xs),
     )
 }
 
@@ -873,22 +826,20 @@ private fun TimerPresetEditorDialog(
         tonalElevation = 0.dp,
         dragHandle = {
             Box(
-                modifier =
-                    Modifier
-                        .padding(top = 10.dp, bottom = 2.dp)
-                        .size(width = 36.dp, height = 4.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 2.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
             )
         },
     ) {
         Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp)
-                    .padding(horizontal = CulinarySpacing.pageHorizontal)
-                    .padding(bottom = 20.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .padding(horizontal = CulinarySpacing.pageHorizontal)
+                .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
         ) {
             Row(
@@ -896,12 +847,11 @@ private fun TimerPresetEditorDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text =
-                        if (initialPreset == null) {
-                            stringResource(R.string.home_timer_add_title)
-                        } else {
-                            stringResource(R.string.home_timer_edit_title)
-                        },
+                    text = if (initialPreset == null) {
+                        stringResource(R.string.home_timer_add_title)
+                    } else {
+                        stringResource(R.string.home_timer_edit_title)
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
@@ -910,11 +860,10 @@ private fun TimerPresetEditorDialog(
                     text = "×",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onDismiss)
-                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
                 )
             }
 
@@ -933,10 +882,9 @@ private fun TimerPresetEditorDialog(
             )
 
             Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(166.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(166.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -967,48 +915,40 @@ private fun TimerPresetEditorDialog(
 
             Text(
                 text = "%02d:%02d:%02d".format(Locale.ROOT, hours, minutes, seconds),
-                style =
-                    MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 1.sp,
-                    ),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.sp,
+                ),
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
 
             Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (valid) {
-                                MaterialTheme.colorScheme.secondary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                        ).clickable(enabled = valid) {
-                            onSave(
-                                TimerPreset(
-                                    id = initialPreset?.id ?: UUID.randomUUID().toString(),
-                                    name = name.trim(),
-                                    seconds = total,
-                                ),
-                            )
-                        },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (valid) MaterialTheme.colorScheme.secondary
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                    .clickable(enabled = valid) {
+                        onSave(
+                            TimerPreset(
+                                id = initialPreset?.id ?: UUID.randomUUID().toString(),
+                                name = name.trim(),
+                                seconds = total,
+                            ),
+                        )
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = stringResource(R.string.home_timer_save),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
-                    color =
-                        if (valid) {
-                            MaterialTheme.colorScheme.onSecondary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                    color = if (valid) MaterialTheme.colorScheme.onSecondary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -1035,19 +975,17 @@ private fun TimerWheelColumn(
     // 60,000 is divisible by both 60 and 100, so each wheel starts on the requested value.
     val initialIndex = 60_000 + value.coerceIn(0, rangeSize - 1)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
-    val flingBehavior =
-        rememberSnapFlingBehavior(
-            lazyListState = listState,
-            snapPosition = SnapPosition.Center,
-        )
+    val flingBehavior = rememberSnapFlingBehavior(
+        lazyListState = listState,
+        snapPosition = SnapPosition.Center,
+    )
     val centeredIndex by remember(listState) {
         androidx.compose.runtime.derivedStateOf {
             val layoutInfo = listState.layoutInfo
             val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
-            layoutInfo.visibleItemsInfo
-                .minByOrNull { item ->
-                    kotlin.math.abs((item.offset + item.size / 2) - viewportCenter)
-                }?.index
+            layoutInfo.visibleItemsInfo.minByOrNull { item ->
+                kotlin.math.abs((item.offset + item.size / 2) - viewportCenter)
+            }?.index
         }
     }
 
@@ -1088,10 +1026,9 @@ private fun TimerWheelColumn(
             state = listState,
             flingBehavior = flingBehavior,
             contentPadding = PaddingValues(vertical = 44.dp),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(132.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(132.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             items(100_000) { index ->
@@ -1099,22 +1036,16 @@ private fun TimerWheelColumn(
                 val isSelected = index == centeredIndex
                 Text(
                     text = "%02d".format(Locale.ROOT, number),
-                    style =
-                        if (isSelected) {
-                            MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium)
-                        } else {
-                            MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal)
-                        },
-                    color =
-                        if (isSelected) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    modifier =
-                        Modifier
-                            .height(44.dp)
-                            .padding(top = 3.dp),
+                    style = if (isSelected) {
+                        MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium)
+                    } else {
+                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal)
+                    },
+                    color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier
+                        .height(44.dp)
+                        .padding(top = 3.dp),
                 )
             }
         }
@@ -1147,10 +1078,9 @@ private fun TimerEditorField(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 5.dp, bottom = 4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 5.dp, bottom = 4.dp),
         ) {
             if (value.isEmpty()) {
                 Text(
@@ -1163,10 +1093,9 @@ private fun TimerEditorField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                textStyle =
-                    MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth(),

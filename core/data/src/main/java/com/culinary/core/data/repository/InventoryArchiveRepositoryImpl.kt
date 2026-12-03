@@ -68,10 +68,10 @@ import com.culinary.core.domain.model.PrintKind
 import com.culinary.core.domain.model.PrintStatus
 import com.culinary.core.domain.model.Stocktake
 import com.culinary.core.domain.model.StorageLocation
+import com.culinary.core.domain.model.Unit as UnitModel
 import com.culinary.core.domain.repository.InventoryArchiveRepository
 import com.culinary.core.domain.rule.common.NameText
 import com.culinary.core.domain.transaction.TransactionRunner
-import kotlinx.coroutines.CancellationException
 import java.math.BigDecimal
 import java.security.SecureRandom
 import java.time.Instant
@@ -79,7 +79,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.math.abs
-import com.culinary.core.domain.model.Unit as UnitModel
+import kotlinx.coroutines.CancellationException
 
 /**
  * 库存档案化 Repository 的 Room 实现（v9）。
@@ -160,49 +160,41 @@ class InventoryArchiveRepositoryImpl
                 archive.id
             }
 
-        override suspend fun softDeleteArchive(
-            id: String,
-            at: Instant,
-        ): Outcome<kotlin.Unit> =
-            when (
-                val result =
-                    transactionRunner.write {
-                        val existing = archiveDao.findById(id) ?: return@write false
-                        // 在同一事务内校验库存、关闭档案、清除流水与批次，冻结库存同样计入。
-                        if (batchDao.sumOnHand(id) > EPSILON) return@write false
-                        val stamp = at.toEpochMilli()
-                        archiveDao.update(
-                            existing.copy(
-                                status = EntityStatusDb.ARCHIVED,
-                                deletedAt = stamp,
-                                updatedAt = stamp,
-                                revision = existing.revision + 1,
-                            ),
-                        )
-                        ledgerDao.deleteByArchive(id)
-                        batchDao.deleteCapacityAllocationsByArchive(id)
-                        batchDao.deleteFreezeRecordsByArchive(id)
-                        batchDao.deleteLocationTransfersByArchive(id)
-                        batchDao.deleteReservationsByArchive(id)
-                        batchDao.deleteStocktakeLinesByArchive(id)
-                        batchDao.deleteByArchive(id)
-                        true
-                    }
-            ) {
+        override suspend fun softDeleteArchive(id: String, at: Instant): Outcome<kotlin.Unit> =
+            when (val result = transactionRunner.write {
+                val existing = archiveDao.findById(id) ?: return@write false
+                // 在同一事务内校验库存、关闭档案、清除流水与批次，冻结库存同样计入。
+                if (batchDao.sumOnHand(id) > EPSILON) return@write false
+                val stamp = at.toEpochMilli()
+                archiveDao.update(
+                    existing.copy(
+                        status = EntityStatusDb.ARCHIVED,
+                        deletedAt = stamp,
+                        updatedAt = stamp,
+                        revision = existing.revision + 1,
+                    ),
+                )
+                ledgerDao.deleteByArchive(id)
+                batchDao.deleteCapacityAllocationsByArchive(id)
+                batchDao.deleteFreezeRecordsByArchive(id)
+                batchDao.deleteLocationTransfersByArchive(id)
+                batchDao.deleteReservationsByArchive(id)
+                batchDao.deleteStocktakeLinesByArchive(id)
+                batchDao.deleteByArchive(id)
+                true
+            }) {
                 is Outcome.Failure -> result
-                is Outcome.Success ->
-                    if (result.value) {
-                        Outcome.success(kotlin.Unit)
+                is Outcome.Success -> if (result.value) {
+                    Outcome.success(kotlin.Unit)
+                } else {
+                    val exists = archiveDao.findById(id) != null
+                    if (exists) {
+                        Outcome.failure(CulinaryError.Conflict(entity = "inventory_archive_has_stock"))
                     } else {
-                        val exists = archiveDao.findById(id) != null
-                        if (exists) {
-                            Outcome.failure(CulinaryError.Conflict(entity = "inventory_archive_has_stock"))
-                        } else {
-                            Outcome.failure(CulinaryError.NotFound(entity = "inventory_archive", id = id))
-                        }
+                        Outcome.failure(CulinaryError.NotFound(entity = "inventory_archive", id = id))
                     }
+                }
             }
-
         override suspend fun findArchiveForSauce(sauceId: String): Outcome<InventoryArchive?> =
             guard {
                 val archives = archiveDao.listBySauce(sauceId)
@@ -278,10 +270,8 @@ class InventoryArchiveRepositoryImpl
                 Outcome.success(Unit)
             }
 
-        override suspend fun unlinkProduct(
-            archiveId: String,
-            productId: String,
-        ): Outcome<Unit> = read { archiveProductDao.delete(archiveId, productId) }
+        override suspend fun unlinkProduct(archiveId: String, productId: String): Outcome<Unit> =
+            read { archiveProductDao.delete(archiveId, productId) }
 
         override suspend fun archiveForProduct(productId: String): Outcome<String?> =
             read { archiveProductDao.findByProduct(productId)?.archiveId }
@@ -325,7 +315,8 @@ class InventoryArchiveRepositoryImpl
         override suspend fun listTemporaryBatches(): Outcome<List<InventoryBatchRecord>> =
             read { toBatchRecords(batchDao.listTemporary()) }
 
-        override suspend fun countBatches(archiveId: String): Outcome<Int> = read { batchDao.countByArchive(archiveId) }
+        override suspend fun countBatches(archiveId: String): Outcome<Int> =
+            read { batchDao.countByArchive(archiveId) }
 
         override suspend fun createBatch(batch: NewArchiveBatch): Outcome<String> =
             read {
@@ -382,7 +373,8 @@ class InventoryArchiveRepositoryImpl
 
         // ---- 流水 ----
 
-        override suspend fun appendLedger(entry: InventoryLedgerEntry): Outcome<Boolean> = applyLedger(entry)
+        override suspend fun appendLedger(entry: InventoryLedgerEntry): Outcome<Boolean> =
+            applyLedger(entry)
 
         override suspend fun findLedgerByIdempotencyKey(key: String): Outcome<InventoryLedgerEntry?> =
             read { ledgerDao.findByIdempotencyKey(key)?.let { toLedger(it) } }
@@ -402,7 +394,8 @@ class InventoryArchiveRepositoryImpl
         override suspend fun ledgerByReference(
             refType: String,
             refId: String,
-        ): Outcome<List<InventoryLedgerEntry>> = read { ledgerDao.listByReference(refType, refId).map { toLedger(it) } }
+        ): Outcome<List<InventoryLedgerEntry>> =
+            read { ledgerDao.listByReference(refType, refId).map { toLedger(it) } }
 
         // ---- 冻结 / 解冻 / 转移 ----
 
@@ -469,9 +462,8 @@ class InventoryArchiveRepositoryImpl
             note: String?,
             at: Instant,
         ): Outcome<Unit> {
-            val batch =
-                batchDao.findById(batchId)
-                    ?: return Outcome.failure(CulinaryError.NotFound(entity = "inventory_batch", id = batchId))
+            val batch = batchDao.findById(batchId)
+                ?: return Outcome.failure(CulinaryError.NotFound(entity = "inventory_batch", id = batchId))
             val stamp = at.toEpochMilli()
             if (batch.quantityOnHand > EPSILON) releaseCapacity(batch, batch.quantityOnHand)
             check(batchDao.updateLocation(batchId, toLocationId, stamp) == 1) {
@@ -505,10 +497,7 @@ class InventoryArchiveRepositoryImpl
                 }
             }
 
-        override suspend fun restoreBatch(
-            batchId: String,
-            at: Instant,
-        ): Outcome<Unit> =
+        override suspend fun restoreBatch(batchId: String, at: Instant): Outcome<Unit> =
             guard {
                 val rows = batchDao.restore(batchId, at.toEpochMilli())
                 if (rows != 1) {
@@ -519,10 +508,7 @@ class InventoryArchiveRepositoryImpl
                 Outcome.success(Unit)
             }
 
-        override suspend fun purgeBatch(
-            batchId: String,
-            at: Instant,
-        ): Outcome<Unit> =
+        override suspend fun purgeBatch(batchId: String, at: Instant): Outcome<Unit> =
             guard {
                 val rows = batchDao.updateStatus(batchId, BatchStatusDb.DISCARDED, at.toEpochMilli())
                 if (rows != 1) {
@@ -533,20 +519,15 @@ class InventoryArchiveRepositoryImpl
                 Outcome.success(Unit)
             }
 
-        override suspend fun markTemporary(
-            batchId: String,
-            temporary: Boolean,
-            at: Instant,
-        ): Outcome<Unit> =
+        override suspend fun markTemporary(batchId: String, temporary: Boolean, at: Instant): Outcome<Unit> =
             guard {
                 val stamp = at.toEpochMilli()
-                val rows =
-                    batchDao.setTemporary(
-                        id = batchId,
-                        temporary = temporary,
-                        since = if (temporary) stamp else null,
-                        at = stamp,
-                    )
+                val rows = batchDao.setTemporary(
+                    id = batchId,
+                    temporary = temporary,
+                    since = if (temporary) stamp else null,
+                    at = stamp,
+                )
                 if (rows != 1) {
                     return@guard Outcome.failure(
                         CulinaryError.NotFound(entity = "inventory_batch", id = batchId),
@@ -676,10 +657,7 @@ class InventoryArchiveRepositoryImpl
                 Outcome.success(InventoryArchiveMapper.toDomain(entity))
             }
 
-        override suspend fun latestPrintJob(
-            refType: String,
-            refId: String,
-        ): Outcome<PrintJobRecord?> =
+        override suspend fun latestPrintJob(refType: String, refId: String): Outcome<PrintJobRecord?> =
             read { issueDao.latestPrintJob(refType, refId)?.let { InventoryArchiveMapper.toDomain(it) } }
 
         override suspend fun printJob(id: String): Outcome<PrintJobRecord?> =
@@ -764,10 +742,7 @@ class InventoryArchiveRepositoryImpl
                 Outcome.success(InventoryArchiveMapper.toDomain(updated, updatedLines))
             }
 
-        override suspend fun confirmStocktake(
-            id: String,
-            at: Instant,
-        ): Outcome<Stocktake> =
+        override suspend fun confirmStocktake(id: String, at: Instant): Outcome<Stocktake> =
             guard {
                 val entity =
                     stocktakeDao.findStocktake(id)
@@ -826,17 +801,11 @@ class InventoryArchiveRepositoryImpl
                 if (locationDao.findById(locationId) == null) {
                     throw NoSuchElementException("storage location not found: $locationId")
                 }
-                metadataDao
-                    .find(capacityLimitKey(locationId))
-                    ?.value
-                    ?.toDoubleOrNull()
+                metadataDao.find(capacityLimitKey(locationId))?.value?.toDoubleOrNull()
                     ?.takeIf { it.isFinite() && it > 0.0 } ?: DEFAULT_CELL_CAPACITY_CU
             }
 
-        override suspend fun setLocationCapacityLimit(
-            locationId: String,
-            capacityCu: Double,
-        ): Outcome<Unit> {
+        override suspend fun setLocationCapacityLimit(locationId: String, capacityCu: Double): Outcome<Unit> {
             if (!capacityCu.isFinite() || capacityCu <= 0.0) {
                 return Outcome.failure(CulinaryError.Validation("capacityCu", "must be finite and positive"))
             }
@@ -844,9 +813,7 @@ class InventoryArchiveRepositoryImpl
                 return Outcome.failure(CulinaryError.NotFound("storage_location", locationId))
             }
             return transactionRunner.write {
-                check(
-                    locationDao.findById(locationId) != null,
-                ) { "storage location disappeared during capacity update" }
+                check(locationDao.findById(locationId) != null) { "storage location disappeared during capacity update" }
                 val stamp = clock.now().toEpochMilli()
                 writeMetadata(capacityLimitKey(locationId), capacityCu.toString(), stamp)
                 // Lowering the template never silently shrinks a currently occupied cell.
@@ -862,29 +829,23 @@ class InventoryArchiveRepositoryImpl
                 refreshExpiryCapacityZones()
                 capacityDao.allCells().mapNotNull { cell ->
                     val location = locationDao.findById(cell.baseLocationId) ?: return@mapNotNull null
-                    val configured =
-                        metadataDao
-                            .find(capacityLimitKey(cell.baseLocationId))
-                            ?.value
-                            ?.toDoubleOrNull()
-                            ?.takeIf { it.isFinite() && it > 0.0 }
-                            ?: DEFAULT_CELL_CAPACITY_CU
+                    val configured = metadataDao.find(capacityLimitKey(cell.baseLocationId))
+                        ?.value?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+                        ?: DEFAULT_CELL_CAPACITY_CU
                     // Once an over-capacity cell falls back under the new template, apply the
                     // configured limit. Until then its previous limit remains visible.
-                    val effectiveCapacity =
-                        if (cell.occupiedCu <= configured) {
-                            capacityDao.updateCapacityIfFits(cell.id, configured, clock.now().toEpochMilli())
-                            configured
-                        } else {
-                            cell.capacityCu
-                        }
+                    val effectiveCapacity = if (cell.occupiedCu <= configured) {
+                        capacityDao.updateCapacityIfFits(cell.id, configured, clock.now().toEpochMilli())
+                        configured
+                    } else {
+                        cell.capacityCu
+                    }
                     CapacityCellSummary(
                         id = cell.id,
                         baseLocationId = LocationId(cell.baseLocationId),
                         baseLocationName = location.name,
-                        expiryZone =
-                            ExpiryCapacityZone.entries.firstOrNull { it.name == cell.expiryZone }
-                                ?: ExpiryCapacityZone.UNCLASSIFIED,
+                        expiryZone = ExpiryCapacityZone.entries.firstOrNull { it.name == cell.expiryZone }
+                            ?: ExpiryCapacityZone.UNCLASSIFIED,
                         sequence = cell.sequence,
                         capacityCu = BigDecimal(effectiveCapacity.toString()),
                         occupiedCu = BigDecimal(cell.occupiedCu.toString()),
@@ -908,7 +869,8 @@ class InventoryArchiveRepositoryImpl
             }
         }
 
-        private fun capacityLimitKey(locationId: String): String = "inventory.capacity.location.$locationId.limit_cu"
+        private fun capacityLimitKey(locationId: String): String =
+            "inventory.capacity.location.$locationId.limit_cu"
 
         // ---- 规则 ----
 
@@ -1005,38 +967,30 @@ class InventoryArchiveRepositoryImpl
                 return Outcome.failure(CulinaryError.Conflict(entity = "inventory_batch"))
             }
             ledgerDao.insert(
-                InventoryMapper.toEntity(
-                    entry.copy(
-                        onHandDelta = normalizedOnHandDelta,
-                        reservedDelta = normalizedReservedDelta,
-                        onHandAfter = newOnHand,
-                        reservedAfter = newReserved,
-                    ),
-                ),
+                InventoryMapper.toEntity(entry.copy(
+                    onHandDelta = normalizedOnHandDelta,
+                    reservedDelta = normalizedReservedDelta,
+                    onHandAfter = newOnHand,
+                    reservedAfter = newReserved,
+                )),
             )
             return Outcome.success(true)
         }
+
 
         /**
          * Capacity is a materialized projection of stock ledger changes. Generated cells are
          * logical partitions only; physical location remains inventory_batch.location_id.
          */
-        private suspend fun allocateCapacity(
-            batch: InventoryBatchEntity,
-            quantity: Double,
-        ) {
+        private suspend fun allocateCapacity(batch: InventoryBatchEntity, quantity: Double) {
             if (quantity <= EPSILON) return
             val archiveId = batch.archiveId ?: return
             val archive = archiveDao.findById(archiveId) ?: return
             val coefficient = archive.capacityUnitPerStockUnit
             require(coefficient.isFinite() && coefficient > 0.0) { "invalid archive CU coefficient" }
             val zone = expiryZone(batch)
-            val cellLimit =
-                metadataDao
-                    .find(capacityLimitKey(batch.locationId))
-                    ?.value
-                    ?.toDoubleOrNull()
-                    ?.takeIf { it.isFinite() && it > 0.0 } ?: DEFAULT_CELL_CAPACITY_CU
+            val cellLimit = metadataDao.find(capacityLimitKey(batch.locationId))?.value?.toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it > 0.0 } ?: DEFAULT_CELL_CAPACITY_CU
             val stamp = clock.now().toEpochMilli()
             val initialCells = capacityDao.cellsForScope(batch.locationId, zone.name)
             // Apply a changed template to cells that currently fit. A cell already above the
@@ -1045,31 +999,29 @@ class InventoryArchiveRepositoryImpl
                 capacityDao.updateCapacityIfFits(cell.id, cellLimit, stamp)
             }
             val cells = capacityDao.cellsForScope(batch.locationId, zone.name)
-            val snapshots =
-                cells.map {
-                    CapacityCellSnapshot(
-                        it.sequence,
-                        BigDecimal(minOf(it.capacityCu, cellLimit).toString()),
-                        BigDecimal(it.occupiedCu.toString()),
-                    )
-                }
+            val snapshots = cells.map {
+                CapacityCellSnapshot(
+                    it.sequence,
+                    BigDecimal(minOf(it.capacityCu, cellLimit).toString()),
+                    BigDecimal(it.occupiedCu.toString()),
+                )
+            }
             val requestedCu = CapacityUnitAllocator.calculateRequiredCu(quantity, coefficient)
             val plan = CapacityUnitAllocator.plan(requestedCu, BigDecimal(cellLimit.toString()), snapshots)
             val bySequence = cells.associateBy { it.sequence }
             val existingAllocations = capacityDao.allocationsForBatch(batch.id).associateBy { it.cellId }
             var quantityRemaining = quantity
             plan.allocations.forEachIndexed { index, item ->
-                val cell =
-                    bySequence[item.sequence] ?: InventoryCapacityCellEntity(
-                        id = idGenerator.newId(),
-                        baseLocationId = batch.locationId,
-                        expiryZone = zone.name,
-                        sequence = item.sequence,
-                        capacityCu = cellLimit,
-                        occupiedCu = 0.0,
-                        createdAt = stamp,
-                        updatedAt = stamp,
-                    ).also { capacityDao.insertCell(it) }
+                val cell = bySequence[item.sequence] ?: InventoryCapacityCellEntity(
+                    id = idGenerator.newId(),
+                    baseLocationId = batch.locationId,
+                    expiryZone = zone.name,
+                    sequence = item.sequence,
+                    capacityCu = cellLimit,
+                    occupiedCu = 0.0,
+                    createdAt = stamp,
+                    updatedAt = stamp,
+                ).also { capacityDao.insertCell(it) }
                 val cu = item.allocatedCu.toDouble()
                 check(capacityDao.changeOccupied(cell.id, cu, stamp) == 1) {
                     "capacity cell is full or concurrently allocated"
@@ -1106,10 +1058,7 @@ class InventoryArchiveRepositoryImpl
         }
 
         /** Partial outbound releases the exact CU share from batch allocations in stable order. */
-        private suspend fun releaseCapacity(
-            batch: InventoryBatchEntity,
-            quantity: Double,
-        ) {
+        private suspend fun releaseCapacity(batch: InventoryBatchEntity, quantity: Double) {
             if (quantity <= EPSILON || batch.archiveId == null) return
             var remaining = quantity
             var allocations = capacityDao.allocationsForBatch(batch.id)
@@ -1131,9 +1080,7 @@ class InventoryArchiveRepositoryImpl
                 if (leftQuantity <= EPSILON || leftCu <= EPSILON) {
                     capacityDao.deleteAllocation(allocation.id)
                 } else {
-                    capacityDao.updateAllocation(
-                        allocation.copy(quantity = leftQuantity, occupiedCu = leftCu, updatedAt = stamp),
-                    )
+                    capacityDao.updateAllocation(allocation.copy(quantity = leftQuantity, occupiedCu = leftCu, updatedAt = stamp))
                 }
                 remaining -= take
             }
@@ -1144,14 +1091,10 @@ class InventoryArchiveRepositoryImpl
             val production = batch.productionDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val expiry = batch.expiryDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             if (production == null || expiry == null) return ExpiryCapacityZone.UNCLASSIFIED
-            val total =
-                java.time.temporal.ChronoUnit.DAYS
-                    .between(production, expiry)
+            val total = java.time.temporal.ChronoUnit.DAYS.between(production, expiry)
             if (total <= 0) return ExpiryCapacityZone.EXPIRED
-            val today = LocalDate.ofInstant(clock.now(), ZoneId.systemDefault())
-            val remaining =
-                java.time.temporal.ChronoUnit.DAYS
-                    .between(today, expiry)
+            val today = clock.now().atZone(ZoneId.systemDefault()).toLocalDate()
+            val remaining = java.time.temporal.ChronoUnit.DAYS.between(today, expiry)
             val ratio = BigDecimal(remaining).divide(BigDecimal(total), 8, java.math.RoundingMode.HALF_UP)
             return ExpiryCapacityZone.fromRemainingRatio(ratio) ?: ExpiryCapacityZone.UNCLASSIFIED
         }
@@ -1209,37 +1152,17 @@ class InventoryArchiveRepositoryImpl
 
         private fun unitNotFound(unitId: String): Nothing = throw NoSuchElementException("missing unit: $unitId")
 
-        private suspend fun readInt(
-            key: String,
-            fallback: Int,
-        ): Int =
-            metadataDao
-                .find(key)
-                ?.value
-                ?.trim()
-                ?.toIntOrNull() ?: fallback
+        private suspend fun readInt(key: String, fallback: Int): Int =
+            metadataDao.find(key)?.value?.trim()?.toIntOrNull() ?: fallback
 
-        private suspend fun readBoolean(
-            key: String,
-            fallback: Boolean,
-        ): Boolean =
-            when (
-                metadataDao
-                    .find(key)
-                    ?.value
-                    ?.trim()
-                    ?.lowercase()
-            ) {
+        private suspend fun readBoolean(key: String, fallback: Boolean): Boolean =
+            when (metadataDao.find(key)?.value?.trim()?.lowercase()) {
                 "true" -> true
                 "false" -> false
                 else -> fallback
             }
 
-        private suspend fun writeMetadata(
-            key: String,
-            value: String,
-            at: Long,
-        ) {
+        private suspend fun writeMetadata(key: String, value: String, at: Long) {
             metadataDao.put(AppMetadataEntity(key = key, value = value, updatedAt = at))
         }
 

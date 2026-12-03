@@ -84,13 +84,7 @@ object InventoryArchiveMapper {
             measurementPrecision = entity.measurementPrecision,
             batchManagementEnabled = entity.batchManagementEnabled,
             defaultShelfLifeValue = entity.defaultShelfLifeValue,
-            defaultShelfLifeUnit =
-                entity.defaultShelfLifeUnit?.let { raw ->
-                    DefaultShelfLifeUnit.entries.firstOrNull {
-                        it.name ==
-                            raw
-                    }
-                },
+            defaultShelfLifeUnit = entity.defaultShelfLifeUnit?.let { raw -> DefaultShelfLifeUnit.entries.firstOrNull { it.name == raw } },
             shelfLifeEnabled = entity.shelfLifeEnabled,
             shelfLifeCalculationMethod = entity.shelfLifeCalculationMethod,
             shelfLifeDays = entity.shelfLifeDays,

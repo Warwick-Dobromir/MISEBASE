@@ -9,26 +9,29 @@ import com.culinary.core.database.dao.IngredientDao
 import com.culinary.core.database.dao.KitchenReferenceDao
 import com.culinary.core.database.dao.KitchenRelationDao
 import com.culinary.core.database.dao.ProductDao
-import com.culinary.core.database.dao.ProductionPlanDao
 import com.culinary.core.database.dao.PurchaseOrderDao
 import com.culinary.core.database.dao.PurchaseOrderItemDao
-import com.culinary.core.database.dao.RecipeDao
-import com.culinary.core.database.dao.SauceDao
 import com.culinary.core.database.dao.SupplierDao
 import com.culinary.core.database.dao.UnitDao
-import com.culinary.core.database.dao.WorkPlanDao
-import com.culinary.core.database.entity.AppMetadataEntity
-import com.culinary.core.database.entity.KitchenRelationEntity
 import com.culinary.core.database.entity.ProductEntity
-import com.culinary.core.database.entity.ProductionPlanEntity
 import com.culinary.core.database.entity.PurchaseOrderEntity
 import com.culinary.core.database.entity.PurchaseOrderItemEntity
 import com.culinary.core.database.entity.SupplierEntity
-import com.culinary.core.database.entity.WorkPlanEntity
 import com.culinary.core.database.model.EntityStatusDb
 import com.culinary.core.database.model.PurchaseOrderItemStatusDb
 import com.culinary.core.database.model.PurchaseOrderStatusDb
+import com.culinary.core.database.dao.ProductionPlanDao
+import com.culinary.core.database.dao.WorkPlanDao
+import com.culinary.core.database.dao.RecipeDao
+import com.culinary.core.database.dao.SauceDao
+import com.culinary.core.database.entity.AppMetadataEntity
+import com.culinary.core.database.entity.KitchenRelationEntity
+import com.culinary.core.database.entity.ProductionPlanEntity
+import com.culinary.core.database.entity.WorkPlanEntity
 import com.culinary.core.domain.model.ComponentTarget
+import com.culinary.core.domain.model.KitchenStep
+import com.culinary.core.domain.model.KitchenStepCodec
+import com.culinary.core.domain.model.SauceComponent
 import com.culinary.core.domain.model.EntityStatus
 import com.culinary.core.domain.model.Ingredient
 import com.culinary.core.domain.model.IngredientId
@@ -36,8 +39,6 @@ import com.culinary.core.domain.model.KitchenRecordKind
 import com.culinary.core.domain.model.KitchenReference
 import com.culinary.core.domain.model.KitchenReferenceId
 import com.culinary.core.domain.model.KitchenReferenceKind
-import com.culinary.core.domain.model.KitchenStep
-import com.culinary.core.domain.model.KitchenStepCodec
 import com.culinary.core.domain.model.Quantity
 import com.culinary.core.domain.model.Recipe
 import com.culinary.core.domain.model.RecipeCategory
@@ -48,7 +49,6 @@ import com.culinary.core.domain.model.RecipeImageRole
 import com.culinary.core.domain.model.RecipeVersion
 import com.culinary.core.domain.model.RecipeVersionId
 import com.culinary.core.domain.model.Sauce
-import com.culinary.core.domain.model.SauceComponent
 import com.culinary.core.domain.model.SauceId
 import com.culinary.core.domain.model.SauceVersion
 import com.culinary.core.domain.model.SauceVersionId
@@ -56,8 +56,8 @@ import com.culinary.core.domain.model.Unit
 import com.culinary.core.domain.model.VersionStatus
 import com.culinary.core.domain.repository.IngredientRepository
 import com.culinary.core.domain.repository.KitchenReferenceRepository
-import com.culinary.core.domain.repository.RecipeImageRepository
 import com.culinary.core.domain.repository.RecipeRepository
+import com.culinary.core.domain.repository.RecipeImageRepository
 import com.culinary.core.domain.repository.SauceRepository
 import com.culinary.core.domain.repository.UnitRepository
 import com.culinary.core.domain.rule.common.NameText
@@ -151,14 +151,9 @@ class KitchenSeedImporter
                     existingVersion == seed.version -> {
                         ensureRecipeImages(seed.recipes)
                         when (val supplemental = ensureSupplementalSeeds()) {
-                            is Outcome.Success ->
-                                Outcome.success(
-                                    KitchenSeedImportResult(
-                                        imported = false,
-                                        version = seed.version,
-                                        counts = status().counts,
-                                    ),
-                                )
+                            is Outcome.Success -> Outcome.success(
+                                KitchenSeedImportResult(imported = false, version = seed.version, counts = status().counts),
+                            )
                             is Outcome.Failure -> supplemental
                         }
                     }
@@ -264,14 +259,7 @@ class KitchenSeedImporter
                 }
 
                 is Outcome.Failure -> {
-                    logger.warn(
-                        "kitchen_seed_import_failed",
-                        null,
-                        mapOf(
-                            "version" to seed.version,
-                            "error" to result.error.toString(),
-                        ),
-                    )
+                    logger.warn("kitchen_seed_import_failed", null, mapOf("version" to seed.version, "error" to result.error.toString()))
                     result
                 }
             }
@@ -287,34 +275,28 @@ class KitchenSeedImporter
                 val recipeId = seedRecordId(item.seedId)
                 val recipeVersionId = seedRecordId("${item.seedId}:V1")
                 val primaryExists =
-                    recipeImageRepository
-                        .listForRecipe(recipeId)
+                    recipeImageRepository.listForRecipe(recipeId)
                         .any { it.role == RecipeImageRole.PRIMARY }
                 if (!primaryExists) {
                     item.heroImage?.let { image ->
                         val bytes = seedReader.readAsset(image.assetPath)
                         if (bytes != null) {
                             when (
-                                val result =
-                                    recipeImageRepository.add(
-                                        owner = RecipeImageOwner.RECIPE,
-                                        ownerId = recipeId,
-                                        role = RecipeImageRole.PRIMARY,
-                                        stepNo = null,
-                                        bytes = bytes,
-                                        mimeType = imageMimeType(image.assetPath),
-                                    )
+                                val result = recipeImageRepository.add(
+                                    owner = RecipeImageOwner.RECIPE,
+                                    ownerId = recipeId,
+                                    role = RecipeImageRole.PRIMARY,
+                                    stepNo = null,
+                                    bytes = bytes,
+                                    mimeType = imageMimeType(image.assetPath),
+                                )
                             ) {
                                 is Outcome.Success -> Unit
                                 is Outcome.Failure ->
                                     logger.warn(
                                         "recipe_seed_hero_image_failed",
                                         null,
-                                        mapOf(
-                                            "seedId" to item.seedId,
-                                            "asset" to image.assetPath,
-                                            "error" to result.error.toString(),
-                                        ),
+                                        mapOf("seedId" to item.seedId, "asset" to image.assetPath, "error" to result.error.toString()),
                                     )
                             }
                         }
@@ -322,35 +304,28 @@ class KitchenSeedImporter
                 }
 
                 val existingSteps =
-                    recipeImageRepository
-                        .listForVersion(recipeVersionId)
+                    recipeImageRepository.listForVersion(recipeVersionId)
                         .filter { it.role == RecipeImageRole.PROCESS }
                         .mapNotNull { it.stepNo }
                         .toSet()
                 item.stepImages.filterNot { it.stepNo in existingSteps }.forEach { stepImage ->
                     val bytes = seedReader.readAsset(stepImage.image.assetPath) ?: return@forEach
                     when (
-                        val result =
-                            recipeImageRepository.add(
-                                owner = RecipeImageOwner.RECIPE_VERSION,
-                                ownerId = recipeVersionId,
-                                role = RecipeImageRole.PROCESS,
-                                stepNo = stepImage.stepNo,
-                                bytes = bytes,
-                                mimeType = imageMimeType(stepImage.image.assetPath),
-                            )
+                        val result = recipeImageRepository.add(
+                            owner = RecipeImageOwner.RECIPE_VERSION,
+                            ownerId = recipeVersionId,
+                            role = RecipeImageRole.PROCESS,
+                            stepNo = stepImage.stepNo,
+                            bytes = bytes,
+                            mimeType = imageMimeType(stepImage.image.assetPath),
+                        )
                     ) {
                         is Outcome.Success -> Unit
                         is Outcome.Failure ->
                             logger.warn(
                                 "recipe_seed_step_image_failed",
                                 null,
-                                mapOf(
-                                    "seedId" to item.seedId,
-                                    "stepNo" to stepImage.stepNo,
-                                    "asset" to stepImage.image.assetPath,
-                                    "error" to result.error.toString(),
-                                ),
+                                mapOf("seedId" to item.seedId, "stepNo" to stepImage.stepNo, "asset" to stepImage.image.assetPath, "error" to result.error.toString()),
                             )
                     }
                 }
@@ -409,11 +384,7 @@ class KitchenSeedImporter
         }
 
         private suspend fun ensurePurchaseTestSeeds(): Outcome<kotlin.Unit> {
-            if (metadataDao.find(PURCHASE_SEED_VERSION_KEY)?.value ==
-                PURCHASE_SEED_VERSION
-            ) {
-                return Outcome.success(kotlin.Unit)
-            }
+            if (metadataDao.find(PURCHASE_SEED_VERSION_KEY)?.value == PURCHASE_SEED_VERSION) return Outcome.success(kotlin.Unit)
             val now = clock.now().toEpochMilli()
             return transactionRunner.write {
                 insertPurchaseTestSeeds(now)
@@ -422,15 +393,8 @@ class KitchenSeedImporter
         }
 
         private suspend fun insertPlanSeeds(now: Long) {
-            val today =
-                clock
-                    .now()
-                    .atZone(ZoneId.of("Asia/Hong_Kong"))
-                    .toLocalDate()
-                    .toString()
-
-            fun id(seedId: String): String =
-                UUID.nameUUIDFromBytes("$PLAN_ID_NAMESPACE:$seedId".toByteArray(Charsets.UTF_8)).toString()
+            val today = clock.now().atZone(ZoneId.of("Asia/Hong_Kong")).toLocalDate().toString()
+            fun id(seedId: String): String = UUID.nameUUIDFromBytes("$PLAN_ID_NAMESPACE:$seedId".toByteArray(Charsets.UTF_8)).toString()
             listOf(
                 Triple("TODAY-PROD-01", "制作法式番茄酱", "按标准批量制作，记录成品状态与实际产量。"),
                 Triple("TODAY-PROD-02", "测试奶油蘑菇酱配方", "验证奶油比例、浓稠度与冷藏后的质地变化。"),
@@ -439,14 +403,8 @@ class KitchenSeedImporter
                 if (productionPlanDao.findById(planId) == null) {
                     productionPlanDao.insert(
                         ProductionPlanEntity(
-                            id = planId,
-                            title = title,
-                            plannedDate = today,
-                            notes = notes,
-                            createdAt = now,
-                            updatedAt = now,
-                            seedId = seedId,
-                            seedVersion = PLAN_SEED_VERSION,
+                            id = planId, title = title, plannedDate = today, notes = notes,
+                            createdAt = now, updatedAt = now, seedId = seedId, seedVersion = PLAN_SEED_VERSION,
                         ),
                     )
                 }
@@ -460,14 +418,8 @@ class KitchenSeedImporter
                 if (workPlanDao.findById(planId) == null) {
                     workPlanDao.insert(
                         WorkPlanEntity(
-                            id = planId,
-                            title = title,
-                            description = description,
-                            plannedDate = today,
-                            createdAt = now,
-                            updatedAt = now,
-                            seedId = seedId,
-                            seedVersion = PLAN_SEED_VERSION,
+                            id = planId, title = title, description = description, plannedDate = today,
+                            createdAt = now, updatedAt = now, seedId = seedId, seedVersion = PLAN_SEED_VERSION,
                         ),
                     )
                 }
@@ -491,18 +443,10 @@ class KitchenSeedImporter
             if (metadataDao.find(PURCHASE_SEED_VERSION_KEY)?.value == PURCHASE_SEED_VERSION) return
             clearPurchaseTestSeeds()
             val ingredients = ingredientDao.allActive()
-            val fallbackUnit =
-                unitDao.findByCode("g") ?: unitDao.all().firstOrNull()
-                    ?: throw SeedAbort(
-                        CulinaryError.Validation(field = "purchaseSeed.unit", rule = "no unit available"),
-                    )
+            val fallbackUnit = unitDao.findByCode("g") ?: unitDao.all().firstOrNull()
+                ?: throw SeedAbort(CulinaryError.Validation(field = "purchaseSeed.unit", rule = "no unit available"))
             if (ingredients.isEmpty()) {
-                throw SeedAbort(
-                    CulinaryError.Validation(
-                        field = "purchaseSeed.ingredient",
-                        rule = "no seeded ingredient available",
-                    ),
-                )
+                throw SeedAbort(CulinaryError.Validation(field = "purchaseSeed.ingredient", rule = "no seeded ingredient available"))
             }
             val supplierNames = listOf("青岛优选食材供应", "海岸线食品商行", "中央厨房配料中心")
             supplierNames.forEachIndexed { index, name ->
@@ -517,123 +461,88 @@ class KitchenSeedImporter
                     ),
                 )
             }
-            val products =
-                (0 until PURCHASE_TEST_PRODUCT_COUNT).map { index ->
-                    val ingredient = ingredients[index % ingredients.size]
-                    val unitId = ingredient.defaultUnitId ?: fallbackUnit.id
-                    ProductEntity(
-                        id = purchaseSeedId("product:$index"),
-                        ingredientId = ingredient.id,
-                        supplierId = purchaseSeedId("supplier:${index % PURCHASE_TEST_SUPPLIER_COUNT}"),
-                        name = "${ingredient.name}（测试采购规格）",
-                        normalizedName = "${ingredient.normalizedName}-purchase-test-$index",
-                        brand = listOf("Anchor", "Président", "Chef Select", "本地精选")[index % 4],
-                        sku = "TST-SKU-${(index + 1).toString().padStart(3, '0')}",
-                        packageLabel = listOf("1 kg/袋", "500 g/盒", "2 kg/箱", "1 L/瓶")[index % 4],
-                        contentQty = 1.0,
-                        contentUnitId = unitId,
-                        stockUnitId = unitId,
-                        stockToContentFactor = 1.0,
-                        lastUnitPriceMinor = 1800L + index * 275L,
-                        status = EntityStatusDb.ACTIVE,
-                        createdAt = now,
-                        updatedAt = now,
-                    )
-                }
+            val products = (0 until PURCHASE_TEST_PRODUCT_COUNT).map { index ->
+                val ingredient = ingredients[index % ingredients.size]
+                val unitId = ingredient.defaultUnitId ?: fallbackUnit.id
+                ProductEntity(
+                    id = purchaseSeedId("product:$index"),
+                    ingredientId = ingredient.id,
+                    supplierId = purchaseSeedId("supplier:${index % PURCHASE_TEST_SUPPLIER_COUNT}"),
+                    name = "${ingredient.name}（测试采购规格）",
+                    normalizedName = "${ingredient.normalizedName}-purchase-test-$index",
+                    brand = listOf("Anchor", "Président", "Chef Select", "本地精选")[index % 4],
+                    sku = "TST-SKU-${(index + 1).toString().padStart(3, '0')}",
+                    packageLabel = listOf("1 kg/袋", "500 g/盒", "2 kg/箱", "1 L/瓶")[index % 4],
+                    contentQty = 1.0,
+                    contentUnitId = unitId,
+                    stockUnitId = unitId,
+                    stockToContentFactor = 1.0,
+                    lastUnitPriceMinor = 1800L + index * 275L,
+                    status = EntityStatusDb.ACTIVE,
+                    createdAt = now,
+                    updatedAt = now,
+                )
+            }
             products.forEach { productDao.insert(it) }
-            val titles =
-                listOf(
-                    "本周乳制品补货",
-                    "法餐基础蔬菜采购",
-                    "周末肉类与禽类备货",
-                    "酱汁及高汤原料",
-                    "烘焙与甜点原料",
-                    "日常干货补充",
-                    "周末菜单专项采购",
-                    "厨房耗材与包装补充",
-                    "月末综合补货",
-                    "今日临时补货",
-                )
-            val statuses =
-                listOf(
-                    PurchaseOrderStatusDb.DRAFT,
-                    PurchaseOrderStatusDb.ORDERED,
-                    PurchaseOrderStatusDb.PARTIALLY_RECEIVED,
-                    PurchaseOrderStatusDb.RECEIVED,
-                    PurchaseOrderStatusDb.CANCELLED,
-                    PurchaseOrderStatusDb.DRAFT,
-                    PurchaseOrderStatusDb.ORDERED,
-                    PurchaseOrderStatusDb.PARTIALLY_RECEIVED,
-                    PurchaseOrderStatusDb.RECEIVED,
-                    PurchaseOrderStatusDb.DRAFT,
-                )
-            val descriptions =
-                listOf(
-                    "用于首页最近采购记录与详情页展示",
-                    "供应商按商品档案读取",
-                    "包含多商品与不同采购数量",
-                    "已完成采购流程样例",
-                    "取消状态展示样例",
-                    "用于检查较长标题的换行",
-                    "已下单，等待到货",
-                    "部分到货，剩余数量待收",
-                    "完整收货记录",
-                    "新近创建的待采购记录",
-                )
+            val titles = listOf(
+                "本周乳制品补货", "法餐基础蔬菜采购", "周末肉类与禽类备货",
+                "酱汁及高汤原料", "烘焙与甜点原料", "日常干货补充",
+                "周末菜单专项采购", "厨房耗材与包装补充", "月末综合补货", "今日临时补货",
+            )
+            val statuses = listOf(
+                PurchaseOrderStatusDb.DRAFT, PurchaseOrderStatusDb.ORDERED,
+                PurchaseOrderStatusDb.PARTIALLY_RECEIVED, PurchaseOrderStatusDb.RECEIVED,
+                PurchaseOrderStatusDb.CANCELLED, PurchaseOrderStatusDb.DRAFT,
+                PurchaseOrderStatusDb.ORDERED, PurchaseOrderStatusDb.PARTIALLY_RECEIVED,
+                PurchaseOrderStatusDb.RECEIVED, PurchaseOrderStatusDb.DRAFT,
+            )
+            val descriptions = listOf(
+                "用于首页最近采购记录与详情页展示", "供应商按商品档案读取",
+                "包含多商品与不同采购数量", "已完成采购流程样例", "取消状态展示样例",
+                "用于检查较长标题的换行", "已下单，等待到货", "部分到货，剩余数量待收",
+                "完整收货记录", "新近创建的待采购记录",
+            )
             titles.forEachIndexed { index, title ->
                 val orderId = purchaseSeedId("order:$index")
                 val createdAt = now - (9 - index) * 86_400_000L - index * 3_600_000L
                 val status = statuses[index]
-                val order =
-                    PurchaseOrderEntity(
-                        id = orderId,
-                        code = "TST-PO-${(index + 1).toString().padStart(3, '0')}",
-                        supplierId = purchaseSeedId("supplier:${index % PURCHASE_TEST_SUPPLIER_COUNT}"),
-                        status = status,
-                        orderedAt = if (status == PurchaseOrderStatusDb.DRAFT) null else createdAt + 3_600_000L,
-                        expectedDate =
-                            java.time.Instant
-                                .ofEpochMilli(createdAt + 3 * 86_400_000L)
-                                .atZone(ZoneId.of("Asia/Shanghai"))
-                                .toLocalDate()
-                                .toString(),
-                        notes = "$title\n${descriptions[index]}",
+                val order = PurchaseOrderEntity(
+                    id = orderId,
+                    code = "TST-PO-${(index + 1).toString().padStart(3, '0')}",
+                    supplierId = purchaseSeedId("supplier:${index % PURCHASE_TEST_SUPPLIER_COUNT}"),
+                    status = status,
+                    orderedAt = if (status == PurchaseOrderStatusDb.DRAFT) null else createdAt + 3_600_000L,
+                    expectedDate = java.time.Instant.ofEpochMilli(createdAt + 3 * 86_400_000L)
+                        .atZone(ZoneId.of("Asia/Shanghai")).toLocalDate().toString(),
+                    notes = "$title\n${descriptions[index]}",
+                    createdAt = createdAt,
+                    updatedAt = createdAt,
+                )
+                purchaseOrderDao.insert(order)
+                val items = (0 until 2 + index % 3).map { line ->
+                    val product = products[(index + line * 3) % products.size]
+                    val quantity = (line + 1) * (index % 4 + 1).toDouble()
+                    val itemStatus = when (status) {
+                        PurchaseOrderStatusDb.RECEIVED -> PurchaseOrderItemStatusDb.RECEIVED
+                        PurchaseOrderStatusDb.CANCELLED -> PurchaseOrderItemStatusDb.CANCELLED
+                        PurchaseOrderStatusDb.PARTIALLY_RECEIVED ->
+                            if (line == 0) PurchaseOrderItemStatusDb.RECEIVED else PurchaseOrderItemStatusDb.OPEN
+                        else -> PurchaseOrderItemStatusDb.OPEN
+                    }
+                    PurchaseOrderItemEntity(
+                        id = purchaseSeedId("item:$index:$line"),
+                        purchaseOrderId = orderId,
+                        productId = product.id,
+                        orderedQty = quantity,
+                        unitId = product.stockUnitId,
+                        unitPriceMinor = product.lastUnitPriceMinor,
+                        receivedQty = if (itemStatus == PurchaseOrderItemStatusDb.RECEIVED) quantity else 0.0,
+                        status = itemStatus,
+                        note = if (index % 2 == 0) "测试明细" else null,
                         createdAt = createdAt,
                         updatedAt = createdAt,
                     )
-                purchaseOrderDao.insert(order)
-                val items =
-                    (0 until 2 + index % 3).map { line ->
-                        val product = products[(index + line * 3) % products.size]
-                        val quantity = (line + 1) * (index % 4 + 1).toDouble()
-                        val itemStatus =
-                            when (status) {
-                                PurchaseOrderStatusDb.RECEIVED -> PurchaseOrderItemStatusDb.RECEIVED
-                                PurchaseOrderStatusDb.CANCELLED -> PurchaseOrderItemStatusDb.CANCELLED
-                                PurchaseOrderStatusDb.PARTIALLY_RECEIVED ->
-                                    if (line ==
-                                        0
-                                    ) {
-                                        PurchaseOrderItemStatusDb.RECEIVED
-                                    } else {
-                                        PurchaseOrderItemStatusDb.OPEN
-                                    }
-                                else -> PurchaseOrderItemStatusDb.OPEN
-                            }
-                        PurchaseOrderItemEntity(
-                            id = purchaseSeedId("item:$index:$line"),
-                            purchaseOrderId = orderId,
-                            productId = product.id,
-                            orderedQty = quantity,
-                            unitId = product.stockUnitId,
-                            unitPriceMinor = product.lastUnitPriceMinor,
-                            receivedQty = if (itemStatus == PurchaseOrderItemStatusDb.RECEIVED) quantity else 0.0,
-                            status = itemStatus,
-                            note = if (index % 2 == 0) "测试明细" else null,
-                            createdAt = createdAt,
-                            updatedAt = createdAt,
-                        )
-                    }
+                }
                 purchaseOrderItemDao.insertAll(items)
             }
             metadataDao.put(
@@ -717,41 +626,21 @@ class KitchenSeedImporter
                             versionNo = 1,
                             status = VersionStatus.PUBLISHED,
                             yield = Quantity(item.yieldAmount, unit(item.yieldUnitCode)),
-                            components =
-                                item.components.mapIndexed { index, component ->
-                                    SauceComponent(
-                                        lineNo = index + 1,
-                                        target =
-                                            ComponentTarget.Ingredient(
-                                                IngredientId(id(component.ingredientSeedId)),
-                                            ),
-                                        quantity = Quantity(component.quantity, unit(component.unitCode)),
-                                        isOptional = component.isOptional,
-                                    )
-                                },
+                            components = item.components.mapIndexed { index, component ->
+                                SauceComponent(
+                                    lineNo = index + 1,
+                                    target = ComponentTarget.Ingredient(IngredientId(id(component.ingredientSeedId))),
+                                    quantity = Quantity(component.quantity, unit(component.unitCode)),
+                                    isOptional = component.isOptional,
+                                )
+                            },
                             isCurrent = true,
-                            instructions =
-                                KitchenStepCodec.toInstructions(
-                                    item.steps.mapIndexed { index, step ->
-                                        KitchenStep(
-                                            id = "${item.seedId}:STEP:${index + 1}",
-                                            title = step.title,
-                                            body = step.body,
-                                            timeSeconds = step.timeSeconds,
-                                        )
-                                    },
-                                ),
-                            stepsJson =
-                                KitchenStepCodec.encode(
-                                    item.steps.mapIndexed { index, step ->
-                                        KitchenStep(
-                                            id = "${item.seedId}:STEP:${index + 1}",
-                                            title = step.title,
-                                            body = step.body,
-                                            timeSeconds = step.timeSeconds,
-                                        )
-                                    },
-                                ),
+                            instructions = KitchenStepCodec.toInstructions(item.steps.mapIndexed { index, step ->
+                                KitchenStep(id = "${item.seedId}:STEP:${index + 1}", title = step.title, body = step.body, timeSeconds = step.timeSeconds)
+                            }),
+                            stepsJson = KitchenStepCodec.encode(item.steps.mapIndexed { index, step ->
+                                KitchenStep(id = "${item.seedId}:STEP:${index + 1}", title = step.title, body = step.body, timeSeconds = step.timeSeconds)
+                            }),
                         )
                     SauceSeed(sauce = sauce, version = version)
                 }
@@ -780,34 +669,21 @@ class KitchenSeedImporter
                         item.components.mapIndexed { index, component ->
                             RecipeComponent(
                                 lineNo = index + 1,
-                                target =
-                                    when (component.targetKind) {
-                                        "SAUCE" -> {
-                                            val sauceSeedId =
-                                                component.sauceSeedId
-                                                    ?: throw SeedAbort(
-                                                        CulinaryError.Validation(
-                                                            field = "kitchenSeed.recipe.component",
-                                                            rule = "missing sauceSeedId",
-                                                        ),
-                                                    )
-                                            ComponentTarget.Sauce(
-                                                SauceId(id(sauceSeedId)),
-                                                SauceVersionId(id("$sauceSeedId:V1")),
-                                            )
-                                        }
-                                        else -> {
-                                            val ingredientSeedId =
-                                                component.ingredientSeedId
-                                                    ?: throw SeedAbort(
-                                                        CulinaryError.Validation(
-                                                            field = "kitchenSeed.recipe.component",
-                                                            rule = "missing ingredientSeedId",
-                                                        ),
-                                                    )
-                                            ComponentTarget.Ingredient(IngredientId(id(ingredientSeedId)))
-                                        }
-                                    },
+                                target = when (component.targetKind) {
+                                    "SAUCE" -> {
+                                        val sauceSeedId = component.sauceSeedId
+                                            ?: throw SeedAbort(CulinaryError.Validation(field = "kitchenSeed.recipe.component", rule = "missing sauceSeedId"))
+                                        ComponentTarget.Sauce(
+                                            SauceId(id(sauceSeedId)),
+                                            SauceVersionId(id("${sauceSeedId}:V1")),
+                                        )
+                                    }
+                                    else -> {
+                                        val ingredientSeedId = component.ingredientSeedId
+                                            ?: throw SeedAbort(CulinaryError.Validation(field = "kitchenSeed.recipe.component", rule = "missing ingredientSeedId"))
+                                        ComponentTarget.Ingredient(IngredientId(id(ingredientSeedId)))
+                                    }
+                                },
                                 quantity = Quantity(component.quantity, unit(component.unitCode)),
                                 isOptional = component.isOptional,
                             )
@@ -822,29 +698,12 @@ class KitchenSeedImporter
                             components = components,
                             servings = item.servings,
                             isCurrent = true,
-                            instructions =
-                                KitchenStepCodec.toInstructions(
-                                    item.steps.mapIndexed { index, step ->
-                                        KitchenStep(
-                                            id = "${item.seedId}:STEP:${index + 1}",
-                                            title = step.title,
-                                            body = step.body,
-                                            timeSeconds = step.timeSeconds,
-                                        )
-                                    },
-                                ) ?: item.instructions,
-                            stepsJson =
-                                KitchenStepCodec
-                                    .encode(
-                                        item.steps.mapIndexed { index, step ->
-                                            KitchenStep(
-                                                id = "${item.seedId}:STEP:${index + 1}",
-                                                title = step.title,
-                                                body = step.body,
-                                                timeSeconds = step.timeSeconds,
-                                            )
-                                        },
-                                    ).takeIf { item.steps.isNotEmpty() },
+                            instructions = KitchenStepCodec.toInstructions(item.steps.mapIndexed { index, step ->
+                                KitchenStep(id = "${item.seedId}:STEP:${index + 1}", title = step.title, body = step.body, timeSeconds = step.timeSeconds)
+                            }) ?: item.instructions,
+                            stepsJson = KitchenStepCodec.encode(item.steps.mapIndexed { index, step ->
+                                KitchenStep(id = "${item.seedId}:STEP:${index + 1}", title = step.title, body = step.body, timeSeconds = step.timeSeconds)
+                            }).takeIf { item.steps.isNotEmpty() },
                         )
                     RecipeSeed(recipe = recipe, version = version)
                 }
