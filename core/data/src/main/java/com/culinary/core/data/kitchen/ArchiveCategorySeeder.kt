@@ -342,6 +342,33 @@ class ArchiveCategorySeeder
                 }
             }
 
+            fun archiveMergedCategory(oldId: String, initialTargetId: String) {
+                mergeCategoryTree(oldId, initialTargetId)
+                val identity = db.query(
+                    "SELECT library, normalized_name FROM archive_category WHERE id = ?",
+                    arrayOf(oldId),
+                ).useRows { cursor ->
+                    check(cursor.moveToFirst())
+                    cursor.getString(0) to cursor.getString(1)
+                }
+                var archiveParentId = initialTargetId
+                while (true) {
+                    val nestedMatch = findCategoryIdByNormalized(
+                        library = identity.first,
+                        parentId = archiveParentId,
+                        normalizedName = identity.second,
+                        excludeId = oldId,
+                    ) ?: break
+                    mergeCategoryTree(oldId, nestedMatch)
+                    archiveParentId = nestedMatch
+                }
+                db.execSQL(
+                    "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', " +
+                        "updated_at = ?, revision = revision + 1 WHERE id = ?",
+                    arrayOf(archiveParentId, now, oldId),
+                )
+            }
+
             fun removeDuplicateLibraryEntry(library: String, entryName: String) {
                 val duplicateRoots = db.query(
                     "SELECT id FROM archive_category WHERE library = ? AND parent_id IS NULL " +
@@ -401,34 +428,14 @@ class ArchiveCategorySeeder
                                 arrayOf(target, now, childId),
                             )
                         } else if (seasonalTarget != null && seasonalTarget != childId) {
-                            mergeCategoryTree(childId, seasonalTarget)
-                            db.execSQL(
-                                "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
-                                arrayOf(seasonalTarget, now, childId),
-                            )
+                            archiveMergedCategory(childId, seasonalTarget)
                         } else {
                             // 未识别的旧分支优先提升为根分类；若同名根节点已存在，
                             // 则合并到该节点，不能直接 parent_id=NULL，否则触发
                             // ux_archive_category_sibling_name（该索引也包含已归档节点）。
                             val matchingRoot = findCategoryIdByNormalized(library, null, childNormalizedName, childId)
                             if (matchingRoot != null) {
-                                mergeCategoryTree(childId, matchingRoot)
-                                var archiveParentId = matchingRoot
-                                while (true) {
-                                    val nestedMatch = findCategoryIdByNormalized(
-                                        library,
-                                        archiveParentId,
-                                        childNormalizedName,
-                                        childId,
-                                    ) ?: break
-                                    mergeCategoryTree(childId, nestedMatch)
-                                    archiveParentId = nestedMatch
-                                }
-                                db.execSQL(
-                                    "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', " +
-                                        "updated_at = ?, revision = revision + 1 WHERE id = ?",
-                                    arrayOf(archiveParentId, now, childId),
-                                )
+                                archiveMergedCategory(childId, matchingRoot)
                             } else {
                                 db.execSQL(
                                     "UPDATE archive_category SET parent_id = NULL, updated_at = ?, revision = revision + 1 WHERE id = ?",
