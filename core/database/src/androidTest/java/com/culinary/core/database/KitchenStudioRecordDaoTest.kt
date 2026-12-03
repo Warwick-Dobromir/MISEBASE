@@ -92,7 +92,6 @@ class KitchenStudioRecordDaoTest {
             )
             assertEquals(0, dao.deleteMutable(snapshot.id))
             assertEquals(snapshot.name, dao.find("HISTORICAL_MENU", snapshot.id)?.name)
-
         }
 
     @Test
@@ -126,6 +125,5 @@ class KitchenStudioRecordDaoTest {
 
             assertNull(dao.find("HISTORICAL_MENU", duplicate.id))
             assertEquals(false, result.isSuccess)
-
         }
 }
