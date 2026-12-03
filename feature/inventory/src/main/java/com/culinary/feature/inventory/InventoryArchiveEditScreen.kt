@@ -287,7 +287,7 @@ class ArchiveEditViewModel
                     categoryId = archive?.categoryId,
                     unitId = archive?.stockUnit?.id?.value.orEmpty(),
                     issueUnitId = archive?.issueUnitId,
-                    issueUnitsPerStockUnit = archive?.issueUnitsPerStockUnit?.let(::formatAmount).orEmpty(),
+                    issueUnitsPerStockUnit = archive?.issueUnitsPerStockUnit?.toString().orEmpty(),
                     unitIdAutoSelected = archive == null,
                     purchaseUnitIdAutoSelected = archive == null,
                     capacityUnitPerStockUnit = archive?.capacityUnitPerStockUnit?.let(::formatAmount) ?: "1",
