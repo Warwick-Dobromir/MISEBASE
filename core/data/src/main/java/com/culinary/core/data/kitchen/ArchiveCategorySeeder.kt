@@ -271,63 +271,6 @@ class ArchiveCategorySeeder
                 return requireNotNull(parentId)
             }
 
-            fun mergeCategoryTree(oldId: String, targetId: String) {
-                db.execSQL(
-                    "UPDATE archive_category_assignment SET category_id = ?, updated_at = ? WHERE category_id = ?",
-                    arrayOf(targetId, now, oldId),
-                )
-                db.execSQL(
-                    "UPDATE kitchen_studio_record SET category_id = ?, updated_at = ? WHERE category_id = ?",
-                    arrayOf(targetId, now, oldId),
-                )
-                val oldChildren = db.query(
-                    "SELECT id, normalized_name FROM archive_category WHERE parent_id = ? AND status = 'ACTIVE' ORDER BY sort_order, id",
-                    arrayOf(oldId),
-                ).useRows { cursor ->
-                    buildList {
-                        while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1))
-                    }
-                }
-                oldChildren.forEach { (childId, normalizedName) ->
-                    val matchingTarget = findCategoryIdByNormalized(
-                        library = db.query(
-                            "SELECT library FROM archive_category WHERE id = ?",
-                            arrayOf(targetId),
-                        ).useRows { cursor -> check(cursor.moveToFirst()); cursor.getString(0) },
-                        parentId = targetId,
-                        normalizedName = normalizedName,
-                    )
-                    if (matchingTarget == null) {
-                        db.execSQL(
-                            "UPDATE archive_category SET parent_id = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
-                            arrayOf(targetId, now, childId),
-                        )
-                    } else {
-                        mergeCategoryTree(childId, matchingTarget)
-                        var archiveParentId = matchingTarget
-                        // A duplicate node can itself collide with a same-named child under
-                        // its canonical counterpart. Walk down that chain before archiving it.
-                        while (true) {
-                            val nestedMatch = findCategoryIdByNormalized(
-                                library = db.query(
-                                    "SELECT library FROM archive_category WHERE id = ?",
-                                    arrayOf(archiveParentId),
-                                ).useRows { cursor -> check(cursor.moveToFirst()); cursor.getString(0) },
-                                parentId = archiveParentId,
-                                normalizedName = normalizedName,
-                                excludeId = childId,
-                            ) ?: break
-                            mergeCategoryTree(childId, nestedMatch)
-                            archiveParentId = nestedMatch
-                        }
-                        db.execSQL(
-                            "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
-                            arrayOf(archiveParentId, now, childId),
-                        )
-                    }
-                }
-            }
-
             fun findCategoryIdByNormalized(
                 library: String,
                 parentId: String?,
@@ -343,6 +286,61 @@ class ArchiveCategorySeeder
 
             fun findCategoryId(library: String, parentId: String?, name: String): String? =
                 findCategoryIdByNormalized(library, parentId, normalize(name))
+
+            fun mergeCategoryTree(oldId: String, targetId: String) {
+                db.execSQL(
+                    "UPDATE archive_category_assignment SET category_id = ?, updated_at = ? WHERE category_id = ?",
+                    arrayOf(targetId, now, oldId),
+                )
+                db.execSQL(
+                    "UPDATE kitchen_studio_record SET category_id = ?, updated_at = ? WHERE category_id = ?",
+                    arrayOf(targetId, now, oldId),
+                )
+                val targetLibrary = db.query(
+                    "SELECT library FROM archive_category WHERE id = ?",
+                    arrayOf(targetId),
+                ).useRows { cursor -> check(cursor.moveToFirst()); cursor.getString(0) }
+                val oldChildren = db.query(
+                    "SELECT id, normalized_name FROM archive_category WHERE parent_id = ? AND status = 'ACTIVE' ORDER BY sort_order, id",
+                    arrayOf(oldId),
+                ).useRows { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1))
+                    }
+                }
+                oldChildren.forEach { (childId, normalizedName) ->
+                    val matchingTarget = findCategoryIdByNormalized(
+                        library = targetLibrary,
+                        parentId = targetId,
+                        normalizedName = normalizedName,
+                    )
+                    if (matchingTarget == null) {
+                        db.execSQL(
+                            "UPDATE archive_category SET parent_id = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
+                            arrayOf(targetId, now, childId),
+                        )
+                    } else {
+                        mergeCategoryTree(childId, matchingTarget)
+                        var archiveParentId = matchingTarget
+                        // A duplicate node can itself collide with a same-named child under
+                        // its canonical counterpart. Walk down that chain before archiving it.
+                        while (true) {
+                            val nestedMatch = findCategoryIdByNormalized(
+                                library = targetLibrary,
+                                parentId = archiveParentId,
+                                normalizedName = normalizedName,
+                                excludeId = childId,
+                            ) ?: break
+                            mergeCategoryTree(childId, nestedMatch)
+                            archiveParentId = nestedMatch
+                        }
+                        db.execSQL(
+                            "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
+                            arrayOf(archiveParentId, now, childId),
+                        )
+                    }
+                }
+            }
 
             fun removeDuplicateLibraryEntry(library: String, entryName: String) {
                 val duplicateRoots = db.query(
