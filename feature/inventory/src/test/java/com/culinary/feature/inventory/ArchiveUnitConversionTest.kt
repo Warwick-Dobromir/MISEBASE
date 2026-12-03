@@ -60,6 +60,23 @@ class ArchiveUnitConversionTest {
         assertThat(inferArchivePackageUnitId("500g/盒", listOf(box, duplicateBox))).isNull()
     }
 
+
+    @Test
+    fun `third tier issue unit inference remains separate from purchase conversion`() {
+        val box = Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)
+        val pill = Unit(UnitId("pill"), "pill", "粒", "粒", UnitDimension.COUNT, 1.0, true, false, 0)
+        val bottle = Unit(UnitId("bottle"), "bottle", "瓶", "瓶", UnitDimension.COUNT, 1.0, true, false, 0)
+        val milliliter = Unit(UnitId("ml"), "ml", "毫升", "ml", UnitDimension.VOLUME, 1.0, true, false, 0)
+
+        assertThat(inferIssueUnitsPerStockUnit("7粒/盒", "pill", "box", listOf(box, pill))).isEqualTo("7")
+        assertThat(generateDefaultArchiveConversion("7粒/盒", "box", "box", listOf(box, pill))).isNull()
+
+        assertThat(inferIssueUnitsPerStockUnit("250ml/瓶", "ml", "bottle", listOf(bottle, milliliter)))
+            .isEqualTo("250")
+        assertThat(generateDefaultArchiveConversion("250ml/瓶", "bottle", "bottle", listOf(bottle, milliliter)))
+            .isEqualTo("1 瓶 = 250 ml")
+    }
+
     @Test
     fun `archive conversion turns thirty eggs into three boxes`() = runBlocking {
         val box =
