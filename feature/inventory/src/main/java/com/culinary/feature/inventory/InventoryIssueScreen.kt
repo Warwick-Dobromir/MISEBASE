@@ -173,6 +173,13 @@ data class IssueUiState(
     val selectedUnitSymbol: String
         get() = units.firstOrNull { it.code == unitCode }?.symbol ?: unitCode
 
+    val selectableUnits: List<MeasureUnit>
+        get() {
+            val archive = archives.firstOrNull { it.archive.id == selectedArchiveId }?.archive
+            val issueUnitId = archive?.issueUnitId
+            return if (issueUnitId == null) units else units.filter { it.id.value == issueUnitId }
+        }
+
     val selectedBatchLabel: String?
         get() =
             batches.firstOrNull { it.id == manualBatchId }?.let { batch ->
@@ -452,7 +459,7 @@ class IssueViewModel
                         quantity = line.required,
                         manualBatchId = state.manualBatchId.takeIf { plan.type == IssueType.MANUAL },
                         enteredQuantity = line.enteredQuantity,
-                        enteredUnitId = state.units.firstOrNull { it.symbol == line.enteredUnitSymbol }?.id?.value,
+                        enteredUnitId = line.enteredUnitId,
                         enteredUnitSymbol = line.enteredUnitSymbol,
                     )
                 }
@@ -744,7 +751,7 @@ internal fun IssueScreen(
         IssuePicker.UNIT ->
             IssuePickerDialog(
                 title = "单位",
-                options = state.units.map { it.code to "${it.name}（${it.symbol}）" },
+                options = state.selectableUnits.map { it.code to "${it.name}（${it.symbol}）" },
                 emptyText = "没有可用单位。",
                 onSelect = {
                     onUnitSelected(it)
