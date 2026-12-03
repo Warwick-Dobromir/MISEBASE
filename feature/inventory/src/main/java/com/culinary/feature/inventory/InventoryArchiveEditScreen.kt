@@ -394,12 +394,14 @@ class ArchiveEditViewModel
                         units = state.options.units,
                     )
                 }
-            state.copy(
-                issueUnitId = unitId,
-                issueUnitsPerStockUnit = when {
-                    unitId == state.issueUnitId -> state.issueUnitsPerStockUnit
-                    else -> inferredFactor.orEmpty()
-                },
+            refreshAutomaticConversion(
+                state.copy(
+                    issueUnitId = unitId,
+                    issueUnitsPerStockUnit = when {
+                        unitId == state.issueUnitId -> state.issueUnitsPerStockUnit
+                        else -> inferredFactor.orEmpty()
+                    },
+                ),
             )
         }
 
@@ -1693,7 +1695,7 @@ internal fun inferArchivePackageUnitId(
     return matches.singleOrNull()?.id?.value
 }
 
-private fun inferIssueUnitsPerStockUnit(
+internal fun inferIssueUnitsPerStockUnit(
     specification: String,
     issueUnitId: String,
     stockUnitId: String,
@@ -1756,7 +1758,7 @@ private fun hasUnconvertibleArchiveSpecification(
         (purchaseUnitId.isNotBlank() && packageUnit.id.value != purchaseUnitId)
 }
 
-private fun generateDefaultArchiveConversion(
+internal fun generateDefaultArchiveConversion(
     specification: String,
     purchaseUnitId: String,
     stockUnitId: String,
