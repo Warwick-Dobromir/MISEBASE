@@ -365,7 +365,7 @@ class ArchiveEditViewModel
                 val inferredFactor =
                     state.issueUnitId?.let {
                         inferIssueUnitsPerStockUnit(
-                            specification = state.packageLabel,
+                            specification = state.purchaseSpecification.ifBlank { state.packageLabel },
                             issueUnitId = it,
                             stockUnitId = unitId,
                             units = state.options.units,
@@ -388,7 +388,7 @@ class ArchiveEditViewModel
             val inferredFactor =
                 unitId?.let {
                     inferIssueUnitsPerStockUnit(
-                        specification = state.packageLabel,
+                        specification = state.purchaseSpecification.ifBlank { state.packageLabel },
                         issueUnitId = unitId,
                         stockUnitId = state.unitId,
                         units = state.options.units,
@@ -1246,13 +1246,15 @@ private fun ArchiveEditScreen(
                     value = state.unitLabel,
                     placeholder = "请选择库存单位",
                     error = state.fieldErrors["unit"],
+                    compact = true,
                     onClick = { picker = EditPicker.Unit },
                 )
                 EditPickerField(
-                    label = "领用单位（可选）",
+                    label = "领用单位",
                     value = state.issueUnitLabel,
                     placeholder = "不设置则沿用两级计量",
                     error = state.fieldErrors["issueUnit"],
+                    compact = true,
                     onClick = { picker = EditPicker.IssueUnit },
                 )
                 if (state.issueUnitId != null) {
@@ -1961,10 +1963,16 @@ private fun EditPickerField(
     placeholder: String,
     error: String?,
     onClick: () -> Unit,
+    compact: Boolean = false,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(
+            vertical = if (compact) 0.dp else CulinarySpacing.xs,
+        ),
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).defaultMinSize(minHeight = 48.dp),
+            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
+                .defaultMinSize(minHeight = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
