@@ -245,6 +245,7 @@ private fun PendingStockScreen(
 ) {
     var editingItem by remember { mutableStateOf<PendingStockEntry?>(null) }
     var selectedItemIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectionMode by remember { mutableStateOf(false) }
     var showBulkDateSheet by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
 
@@ -279,6 +280,17 @@ private fun PendingStockScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.xs),
                 )
+                if (selectedItemIds.isEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = CulinarySpacing.pageHorizontal),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        CulinaryTextButton(text = if (selectionMode) "退出选择" else "选择商品", onClick = {
+                            selectionMode = !selectionMode
+                            if (!selectionMode) selectedItemIds = emptySet()
+                        })
+                    }
+                }
                 if (selectedItemIds.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(
@@ -291,7 +303,10 @@ private fun PendingStockScreen(
                         Text("已选 ${selectedItemIds.size} 项", style = MaterialTheme.typography.labelMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CulinaryTextButton(text = "批量填写日期", onClick = { showBulkDateSheet = true })
-                            CulinaryTextButton(text = "取消选择", onClick = { selectedItemIds = emptySet() })
+                            CulinaryTextButton(text = "取消选择", onClick = {
+                                selectedItemIds = emptySet()
+                                selectionMode = false
+                            })
                         }
                     }
                 }
@@ -307,16 +322,19 @@ private fun PendingStockScreen(
                     PendingStockRow(
                         item = item,
                         selected = item.id in selectedItemIds,
-                        showSelection = selectedItemIds.isNotEmpty(),
+                        showSelection = selectionMode,
                         onClick = {
-                            if (selectedItemIds.isNotEmpty()) {
+                            if (selectionMode) {
                                 selectedItemIds =
                                     if (item.id in selectedItemIds) selectedItemIds - item.id else selectedItemIds + item.id
                             } else {
                                 editingItem = item
                             }
                         },
-                        onLongClick = { selectedItemIds = selectedItemIds + item.id },
+                        onLongClick = {
+                            selectionMode = true
+                            selectedItemIds = selectedItemIds + item.id
+                        },
                         onDecrease = { onChangeQuantity(item.id, -1.0) },
                         onIncrease = { onChangeQuantity(item.id, 1.0) },
                     )
@@ -394,6 +412,7 @@ private fun PendingStockScreen(
                     showClearConfirmation = false
                     onClear()
                     selectedItemIds = emptySet()
+                    selectionMode = false
                 }) { Text("确认清空", color = CulinaryColorScheme.current.danger) }
             },
             dismissButton = {
@@ -636,7 +655,8 @@ private fun PendingStockRow(
     ) {
         if (showSelection) {
             Checkbox(checked = selected, onCheckedChange = { onClick() })
-        } else if (!item.imageUri.isNullOrBlank()) {
+        }
+        if (!item.imageUri.isNullOrBlank()) {
             AsyncImage(
                 model = item.imageUri,
                 contentDescription = null,
