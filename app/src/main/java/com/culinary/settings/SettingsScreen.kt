@@ -153,6 +153,7 @@ fun SettingsRoute(
             state = state,
             checkingUpdates = checkingUpdates,
             updateCheckMessage = updateCheckMessage,
+            onClearFailureLogs = viewModel::clearFailureLogs,
             onSelectContentPackage = {
                 contentPackageLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
             },
@@ -332,6 +333,7 @@ internal fun SettingsScreen(
     updateCheckMessage: String? = null,
     onCheckUpdates: () -> Unit = {},
     onSelectContentPackage: () -> Unit = {},
+    onClearFailureLogs: () -> Unit = {},
     onOpenUnits: () -> Unit,
     onOpenBatchHistory: () -> Unit,
     onOpenInventoryLedger: () -> Unit,
@@ -426,7 +428,7 @@ internal fun SettingsScreen(
             }
             SettingsFoldSection("诊断与故障记录", "设备、数据库状态与故障信息", showDiagnostics, { showDiagnostics = !showDiagnostics }) {
                 DiagnosticsSection(state = state, onExportDiagnostics = onExportDiagnostics)
-                FailureLogSection(entries = state.failureLogs, onCopy = onCopyFailureLogs)
+                FailureLogSection(entries = state.failureLogs, onCopy = onCopyFailureLogs, onClear = onClearFailureLogs)
             }
             SettingsFoldSection("回收站", "已归档资料", showRecycleBin, { showRecycleBin = !showRecycleBin }) {
                 RecycleBinSection(state = state, onRestore = onRestoreRecycleItem, onDelete = { permanentDeleteTarget = it }, onDismissMessage = onDismissRecycleMessage)
@@ -907,6 +909,7 @@ private fun DiagnosticsSection(
 private fun FailureLogSection(
     entries: List<FailureLogEntry>,
     onCopy: (String) -> Unit,
+    onClear: () -> Unit,
 ) {
     SectionHeader(title = "失败记录")
     Text(
@@ -947,6 +950,13 @@ private fun FailureLogSection(
             CulinaryRule(modifier = Modifier.padding(top = CulinarySpacing.xs))
         }
         Spacer(modifier = Modifier.height(CulinarySpacing.sm))
+        CulinaryButton(
+            text = "清空全部失败记录",
+            onClick = onClear,
+            variant = CulinaryButtonVariant.Danger,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(CulinarySpacing.xs))
         CulinaryButton(
             text = "复制全部失败记录",
             onClick = {
