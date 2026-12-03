@@ -24,6 +24,9 @@ jobs:
       - name: Scan module tests and style (independent diagnostic)
         if: always()
         run: ./gradlew :feature:scan:testDebugUnitTest --no-daemon
+      - name: Core data category regression tests (independent diagnostic)
+        if: always()
+        run: ./gradlew :core:data:testDebugUnitTest --no-daemon
       - name: Inventory package conversion test (independent diagnostic)
         if: always()
         run: ./gradlew :feature:inventory:testDebugUnitTest --no-daemon
