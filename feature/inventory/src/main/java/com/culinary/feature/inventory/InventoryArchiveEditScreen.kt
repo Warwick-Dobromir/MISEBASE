@@ -350,7 +350,10 @@ class ArchiveEditViewModel
         }
 
         fun onIssueUnitChange(unitId: String?) = update("issueUnit") {
-            it.copy(issueUnitId = unitId, issueUnitsPerStockUnit = if (unitId == null) "" else it.issueUnitsPerStockUnit)
+            it.copy(
+                issueUnitId = unitId,
+                issueUnitsPerStockUnit = if (unitId == it.issueUnitId) it.issueUnitsPerStockUnit else "",
+            )
         }
 
         fun onIssueUnitsPerStockUnitChange(value: String) = update("issueUnitsPerStockUnit") {
