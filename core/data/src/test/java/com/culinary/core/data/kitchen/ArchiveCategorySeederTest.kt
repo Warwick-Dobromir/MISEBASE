@@ -63,6 +63,11 @@ class ArchiveCategorySeederTest {
     @Test
     fun `duplicate library entry nodes are removed and legacy branches are merged`() =
         runBlocking {
+            // 规范树中预先存在一条同名后代链，归档旧节点时不能把它重新挂成冲突兄弟。
+            insertLibraryCategory("preset-sauce-root", "SAUCE", null, "基础酱汁")
+            insertLibraryCategory("preset-sauce-middle", "SAUCE", "preset-sauce-root", "基础母酱")
+            insertLibraryCategory("preset-sauce-leaf", "SAUCE", "preset-sauce-middle", "乳化酱汁")
+            insertLibraryCategory("preset-sauce-nested-leaf", "SAUCE", "preset-sauce-leaf", "乳化酱汁")
             insertLibraryCategory("legacy-sauce-root", "SAUCE", null, "酱汁")
             insertLibraryCategory("legacy-sauce-base", "SAUCE", "legacy-sauce-root", "基础母酱")
             insertLibraryCategory("legacy-sauce-leaf", "SAUCE", "legacy-sauce-base", "乳化酱汁")
@@ -104,7 +109,7 @@ class ArchiveCategorySeederTest {
             assertThat(sauceMiddle).isNotNull()
             val sauceLeaf = categoryId("SAUCE", sauceMiddle, "乳化酱汁")
             assertThat(parentOf(sauceLeaf!!)).isEqualTo(sauceMiddle)
-            assertThat(parentOf("legacy-sauce-leaf")).isEqualTo(sauceLeaf)
+            assertThat(parentOf("legacy-sauce-leaf")).isEqualTo("preset-sauce-nested-leaf")
             assertThat(categoryId("SAUCE", sauceRoot, "特殊母酱")).isNotNull()
             assertThat(parentOf("legacy-sauce-duplicate-root")).isEqualTo(sauceRoot)
             assertThat(categoryStatus("SAUCE", "基础酱汁")).isEqualTo("ACTIVE")
