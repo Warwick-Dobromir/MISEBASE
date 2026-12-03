@@ -72,6 +72,19 @@ interface KitchenStudioRecordDao {
         updatedAt: Long,
     ): Int
 
+    @Query(
+        "UPDATE kitchen_studio_record SET image_uri = :imageUri, details_json = :detailsJson, " +
+            "updated_at = :updatedAt, revision = revision + 1 " +
+            "WHERE id = :id AND kind = 'COCKTAIL' AND image_uri = :expectedImageUri",
+    )
+    suspend fun updateSeedImageIfMatches(
+        id: String,
+        expectedImageUri: String,
+        imageUri: String,
+        detailsJson: String,
+        updatedAt: Long,
+    ): Int
+
     @Query("UPDATE kitchen_studio_record SET status = 'ARCHIVED', updated_at = :at, revision = revision + 1 WHERE id = :id AND kind != 'HISTORICAL_MENU'")
     suspend fun archiveMutable(id: String, at: Long): Int
 
