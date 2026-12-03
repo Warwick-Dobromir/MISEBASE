@@ -49,11 +49,12 @@ class CookingPlanTest {
     }
 
     @Test
-    fun `trailing no-time steps after the last timed step are excluded`() {
+    fun `trailing no-time steps after the last timed step are retained`() {
         val steps = listOf(step("a", 60), step("b", 30), step("c", 0))
         val plan = CookingPlan.build(steps, startIndex = 0)
-        assertThat(plan).hasSize(2)
-        assertThat(plan.map { it.originalStepNo }).containsExactly(1, 2)
+        assertThat(plan).hasSize(3)
+        assertThat(plan.map { it.originalStepNo }).containsExactly(1, 2, 3)
+        assertThat(plan.last().hasTime).isFalse()
     }
 
     @Test
