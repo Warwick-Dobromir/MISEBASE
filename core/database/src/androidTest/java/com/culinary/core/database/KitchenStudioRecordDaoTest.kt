@@ -61,15 +61,15 @@ class KitchenStudioRecordDaoTest {
                     createdAt = now,
                     updatedAt = now,
                 )
-    
+
             dao.insert(menu)
             dao.archiveMenuAndSnapshot(menu, snapshot)
-    
+
             assertEquals("ARCHIVED", dao.find("SEASONAL_MENU", menu.id)?.status)
             val historical = dao.find("HISTORICAL_MENU", snapshot.id)
             assertNotNull(historical)
             assertEquals(snapshot.snapshotJson, historical?.snapshotJson)
-    
+
             assertEquals(
                 0,
                 dao.updateMutable(
@@ -92,7 +92,7 @@ class KitchenStudioRecordDaoTest {
             )
             assertEquals(0, dao.deleteMutable(snapshot.id))
             assertEquals(snapshot.name, dao.find("HISTORICAL_MENU", snapshot.id)?.name)
-        
+
         }
 
     @Test
@@ -120,12 +120,12 @@ class KitchenStudioRecordDaoTest {
                 )
             dao.insert(menu)
             dao.archiveMenuAndSnapshot(menu, snapshot)
-    
+
             val duplicate = snapshot.copy(id = "historical-menu-duplicate")
             val result = runCatching { dao.archiveMenuAndSnapshot(menu, duplicate) }
-    
+
             assertNull(dao.find("HISTORICAL_MENU", duplicate.id))
             assertEquals(false, result.isSuccess)
-        
+
         }
 }
