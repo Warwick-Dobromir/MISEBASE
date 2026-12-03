@@ -16,6 +16,10 @@ import com.culinary.core.data.transaction.RoomTransactionRunner
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.CulinaryDatabaseCallback
 import com.culinary.core.database.entity.ProductionPlanItemEntity
+import com.culinary.core.domain.model.RecipeImage
+import com.culinary.core.domain.model.RecipeImageOwner
+import com.culinary.core.domain.model.RecipeImageRole
+import com.culinary.core.domain.repository.RecipeImageRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -44,6 +48,7 @@ class KitchenSeedImporterTest {
     private val importer =
         KitchenSeedImporter(
             seedReader = KitchenSeedReader { File("src/main/assets/kitchen_seed_v1.json").readText() },
+            recipeImageRepository = NoopRecipeImageRepository,
             ingredientRepository = IngredientRepositoryImpl(database.ingredientDao(), database.ingredientVersionDao(), clock),
             sauceRepository =
                 SauceRepositoryImpl(
@@ -211,6 +216,40 @@ class KitchenSeedImporterTest {
             assertThat(database.purchaseOrderDao().count()).isEqualTo(10)
             assertThat(database.purchaseOrderItemDao().count()).isAtLeast(20)
         }
+
+    private object NoopRecipeImageRepository : RecipeImageRepository {
+        override suspend fun listForRecipe(recipeId: String): List<RecipeImage> = emptyList()
+
+        override suspend fun listForVersion(versionId: String): List<RecipeImage> = emptyList()
+
+        override suspend fun add(
+            owner: RecipeImageOwner,
+            ownerId: String,
+            role: RecipeImageRole,
+            stepNo: Int?,
+            bytes: ByteArray,
+            mimeType: String,
+        ): Outcome<RecipeImage> =
+            Outcome.success(
+                RecipeImage(
+                    id = "test-image",
+                    owner = owner,
+                    ownerId = ownerId,
+                    role = role,
+                    stepNo = stepNo,
+                    relativePath = "test-image.jpg",
+                    mimeType = mimeType,
+                    byteSize = bytes.size.toLong(),
+                ),
+            )
+
+        override suspend fun delete(imageId: String): Outcome<Unit> = Outcome.success(Unit)
+
+        override suspend fun read(imageId: String): ByteArray? = null
+
+        override suspend fun updateStepNumbers(images: List<Pair<String, Int>>): Outcome<Unit> =
+            Outcome.success(Unit)
+    }
 
     private object NoopLogger : AppLogger {
         override fun debug(
