@@ -286,6 +286,47 @@ class IssuePlanningTest {
             assertThat((error as CulinaryError.Validation).field).isEqualTo("batchId")
         }
 
+    @Test
+    fun \`third-tier issue quantity converts to stock units without changing the entered snapshot\`() =
+        runBlocking {
+            val archive =
+                ingredientArchive(BUTTER_ARCHIVE, "药品")
+                    .copy(issueUnitId = Gram.id.value, issueUnitsPerStockUnit = 7.0)
+            repository.seedArchive(archive)
+            repository.seedBatch("medicine-batch", archive, onHand = 1.0)
+
+            val plan = buildManualPlan(archive.id, quantity = 2.0, unitId = Gram.id.value).successValue()
+            val line = plan.lines.single()
+
+            assertThat(line.required).isWithin(1e-12).of(2.0 / 7.0)
+            assertThat(line.enteredQuantity).isEqualTo(2.0)
+            assertThat(line.enteredUnitId).isEqualTo(Gram.id.value)
+            assertThat(line.enteredUnitSymbol).isEqualTo(Gram.symbol)
+
+            val result =
+                confirmIssue(
+                    IssueIntent(
+                        type = IssueType.MANUAL,
+                        items = listOf(
+                            IssueIntentItem(
+                                archiveId = archive.id,
+                                role = IssueRole.INGREDIENT,
+                                quantity = line.required,
+                                enteredQuantity = 2.0,
+                                enteredUnitId = Gram.id.value,
+                                enteredUnitSymbol = Gram.symbol,
+                            ),
+                        ),
+                        idempotencyKey = "third-tier-issue",
+                    ),
+                ).successValue()
+
+            assertThat(repository.ledger.single().onHandDelta).isWithin(1e-12).of(-2.0 / 7.0)
+            assertThat(repository.lastSavedSlip?.lines?.single()?.enteredQuantity).isWithin(1e-12).of(2.0)
+            assertThat(repository.lastSavedSlip?.lines?.single()?.enteredUnitSymbol).isEqualTo(Gram.symbol)
+            assertThat(result.slip.lines.single().enteredQuantity).isWithin(1e-12).of(2.0)
+        }
+
     // ---- 7. 确认出库 ----
 
     @Test
