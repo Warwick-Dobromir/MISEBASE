@@ -197,6 +197,13 @@ class SettingsViewModel
             }
         }
 
+        /** Record the selected content package; parsing/import is handled by the dedicated package importer. */
+        fun onContentPackageSelected(uri: Uri?) {
+            if (uri == null) return
+            val name = displayName(uri)
+            _uiState.update { it.copy(selectedContentPackageName = name) }
+        }
+
         /** SAF 选择位置后导出诊断文本（不含业务内容）。 */
         fun exportDiagnostics(uri: Uri?) {
             if (uri == null) return
