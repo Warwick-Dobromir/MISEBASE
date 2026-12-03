@@ -398,7 +398,9 @@ class ArchiveEditViewModel
                 state.copy(
                     issueUnitId = unitId,
                     issueUnitsPerStockUnit = when {
-                        unitId == state.issueUnitId -> state.issueUnitsPerStockUnit
+                        unitId == null -> ""
+                        unitId == state.issueUnitId && state.issueUnitsPerStockUnit.isNotBlank() ->
+                            state.issueUnitsPerStockUnit
                         else -> inferredFactor.orEmpty()
                     },
                 ),
@@ -963,7 +965,12 @@ private fun ArchiveEditUiState.toArchive(unit: StockUnit): InventoryArchive =
         sauceId = sauceId?.takeIf { it.isNotBlank() },
         stockUnit = unit,
         issueUnitId = issueUnitId?.takeIf { it.isNotBlank() },
-        issueUnitsPerStockUnit = issueUnitId?.takeIf { it.isNotBlank() }?.let { issueUnitsPerStockUnit.trim().toDoubleOrNull() },
+        issueUnitSymbol = issueUnitId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { selectedId -> options.units.firstOrNull { it.id.value == selectedId }?.symbol },
+        issueUnitsPerStockUnit = issueUnitId?.takeIf { it.isNotBlank() }?.let {
+            issueUnitsPerStockUnit.trim().toDoubleOrNull()
+        },
         capacityUnitPerStockUnit = capacityUnitPerStockUnit.trim().toDoubleOrNull() ?: 1.0,
         minimumStock = minimumStock.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull(),
         targetStock = targetStock.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull(),
