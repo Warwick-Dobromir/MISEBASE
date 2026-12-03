@@ -116,6 +116,18 @@ class ArchiveCategorySeeder
             data class Path(val root: String, val middle: String, val leaf: String)
 
             fun pathFor(library: String, raw: String): Path? {
+                // 已属于规范分类树的一级节点不能再次按“旧档案分类”迁移，
+                // 否则重复启动时会把规范根节点本身归档。
+                val canonicalRoots = when (library) {
+                    "SAUCE" -> setOf("基础酱汁", "冷制与调味酱汁", "复合酱汁")
+                    "INGREDIENT" -> setOf("植物性食材", "动物性食材", "饮品原料", "基础干货与调味")
+                    "RECIPE" -> setOf("基础制备", "菜品组成", "完整菜品", "其他菜谱")
+                    "COCKTAIL" -> setOf("含酒精饮品", "无酒精饮品")
+                    "SEASONAL_MENU" -> setOf("年度菜单")
+                    "HISTORICAL_MENU" -> setOf("历史归档")
+                    else -> emptySet()
+                }
+                if (raw in canonicalRoots) return null
                 return when (library) {
                     "SAUCE" -> when (raw) {
                         "乳化酱汁", "蛋黄乳化酱", "基础母酱", "棕色基础酱汁" -> Path("基础酱汁", "基础母酱", if (raw == "基础母酱") "其他母酱" else raw)
