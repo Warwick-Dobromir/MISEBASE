@@ -1,13 +1,12 @@
 package com.culinary.cooking
 
-import com.culinary.core.domain.model.KitchenStep
 import com.culinary.core.common.KitchenTime
+import com.culinary.core.domain.model.KitchenStep
 
 /**
  * 制作模式的一步：重新编号后的制作流程步骤。
  *
- * [originalStepNo] 是档案中的原始步骤序号（1 起），用于返回详情页定位；
- * [number] 是制作模式内部编号（1 起），进度、弹窗、结束状态共用这一套编号。
+ * originalStepNo 保留档案原始序号；number 是从用户选定起点重新开始的流程序号。
  */
 data class CookingPlanStep(
     val step: KitchenStep,
@@ -19,13 +18,10 @@ data class CookingPlanStep(
 }
 
 /**
- * 制作流程构建（任务书第八阶段）。
+ * 从用户选择的步骤开始，保留后续全部工序。
  *
- * 规则：
- * 1. 从被点击的步骤开始，忽略它之前的步骤；
- * 2. 一直纳入到"最后一个有有效时间的步骤"，其后的无时间步骤不计入；
- * 3. 中间的无时间步骤必须纳入并参与进度计算；
- * 4. 重新建立 01..N 的连续编号，不使用原始档案编号。
+ * 无预设时间的步骤仍属于制作流程，不能因为它们排在最后一个计时步骤之后
+ * 就被截断；它们由制作模式的无计时步骤确认流程处理。
  */
 object CookingPlan {
     fun build(
@@ -33,11 +29,8 @@ object CookingPlan {
         startIndex: Int,
     ): List<CookingPlanStep> {
         if (steps.isEmpty()) return emptyList()
-        val lastTimed = steps.indexOfLast { it.timeSeconds > 0 }
-        if (lastTimed < 0) return emptyList()
-        val start = startIndex.coerceAtLeast(0)
-        if (start > lastTimed) return emptyList()
-        val included = steps.subList(start, lastTimed + 1)
+        val start = startIndex.coerceIn(0, steps.lastIndex)
+        val included = steps.subList(start, steps.size)
         val total = included.size
         return included.mapIndexed { offset, step ->
             CookingPlanStep(
@@ -49,13 +42,12 @@ object CookingPlan {
         }
     }
 
-    /** 进度：以整个制作流程为基准，中间无时间步骤同样计入。 */
+    /** 进度以所选起点之后的完整工序为基准，无计时步骤同样计入。 */
     fun progress(number: Int, total: Int): Float {
         if (total <= 0) return 0f
         return (number.toFloat() / total.toFloat()).coerceIn(0f, 1f)
     }
 
-    /** 预设时间的可读文案：`预设时间 · 30分钟`。 */
     fun presetLabel(seconds: Int): String =
         if (seconds > 0) "预设时间 · " + KitchenTime.describe(seconds) else "无预设时间"
 }
