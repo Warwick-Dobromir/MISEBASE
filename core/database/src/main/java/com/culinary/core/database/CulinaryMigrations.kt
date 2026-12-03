@@ -1285,5 +1285,8 @@ private val ISSUE_UNIT_MIGRATION_23_24 =
             CulinarySchemaExtras.dropPartialIndexes(db)
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `issue_unit_id` TEXT")
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `issue_units_per_stock_unit` REAL")
+            db.execSQL("ALTER TABLE `inventory_issue_slip_line` ADD COLUMN `entered_quantity` REAL")
+            db.execSQL("ALTER TABLE `inventory_issue_slip_line` ADD COLUMN `entered_unit_id` TEXT")
+            db.execSQL("ALTER TABLE `inventory_issue_slip_line` ADD COLUMN `entered_unit_symbol` TEXT")
         }
     }
