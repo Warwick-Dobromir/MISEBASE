@@ -365,7 +365,7 @@ class ArchiveEditViewModel
                 val inferredFactor =
                     state.issueUnitId?.let {
                         inferIssueUnitsPerStockUnit(
-                            specification = state.purchaseSpecification.ifBlank { state.packageLabel },
+                            specification = state.packageLabel.ifBlank { state.purchaseSpecification },
                             issueUnitId = it,
                             stockUnitId = unitId,
                             units = state.options.units,
@@ -388,7 +388,7 @@ class ArchiveEditViewModel
             val inferredFactor =
                 unitId?.let {
                     inferIssueUnitsPerStockUnit(
-                        specification = state.purchaseSpecification.ifBlank { state.packageLabel },
+                        specification = state.packageLabel.ifBlank { state.purchaseSpecification },
                         issueUnitId = unitId,
                         stockUnitId = state.unitId,
                         units = state.options.units,
@@ -452,11 +452,7 @@ class ArchiveEditViewModel
                     } else {
                         state.purchaseUnitId
                     },
-                    issueUnitsPerStockUnit = if (state.issueUnitsPerStockUnit.isBlank()) {
-                        inferredIssueFactor.orEmpty()
-                    } else {
-                        state.issueUnitsPerStockUnit
-                    },
+                    issueUnitsPerStockUnit = inferredIssueFactor.orEmpty(),
                 )
                 refreshAutomaticConversion(updated)
             }
@@ -491,11 +487,7 @@ class ArchiveEditViewModel
                     } else {
                         state.purchaseUnitId
                     },
-                    issueUnitsPerStockUnit = if (state.issueUnitsPerStockUnit.isBlank()) {
-                        inferredIssueFactor.orEmpty()
-                    } else {
-                        state.issueUnitsPerStockUnit
-                    },
+                    issueUnitsPerStockUnit = inferredIssueFactor.orEmpty(),
                 )
                 refreshAutomaticConversion(updated)
                     .copy(fieldErrors = state.fieldErrors - "purchaseSpecification")
@@ -889,7 +881,7 @@ class ArchiveEditViewModel
             if (state.issueUnitId != null) {
                 val factor = state.issueUnitsPerStockUnit.trim().toDoubleOrNull()
                 if (factor == null || !factor.isFinite() || factor <= 0.0) {
-                    errors["issueUnitsPerStockUnit"] = "请填写大于 0 的领用换算数量。"
+                    errors["issueUnitsPerStockUnit"] = "无法从商品规格识别领用数量，请检查规格、库存单位和领用单位。"
                 }
             }
             if (state.kind == ArchiveKind.SAUCE && state.sauceId.isNullOrBlank()) {
@@ -1258,12 +1250,9 @@ private fun ArchiveEditScreen(
                     onClick = { picker = EditPicker.IssueUnit },
                 )
                 if (state.issueUnitId != null) {
-                    InventoryArchiveEditField(
-                        "每库存单位可领用数量",
-                        state.issueUnitsPerStockUnit,
-                        onIssueUnitsPerStockUnitChange,
-                        "例如：7（7 粒 / 盒）",
-                        state.fieldErrors["issueUnitsPerStockUnit"],
+                    ArchiveEditReadOnlyRow(
+                        "领用数量",
+                        state.issueUnitsPerStockUnit.takeIf { it.isNotBlank() } ?: "无法从规格识别",
                     )
                 }
                 state.options.units.firstOrNull { it.id.value == state.unitId }?.let { unit ->
