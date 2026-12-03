@@ -2,6 +2,7 @@ package com.culinary.diagnostics
 
 import android.content.Context
 import android.os.Build
+import com.culinary.BuildConfig
 import com.culinary.core.data.startup.RecoveryReason
 import java.io.File
 import java.time.Instant
@@ -50,6 +51,7 @@ object FailureReportExporter {
             appendLine("report_id=${UUID.randomUUID()}")
             appendLine("created_at=${Instant.now()}")
             appendLine("app_version=$versionName ($versionCode)")
+            appendLine("build_revision=${BuildConfig.BUILD_REVISION}")
             appendLine("android_sdk=${Build.VERSION.SDK_INT}")
             appendLine("android_release=${Build.VERSION.RELEASE}")
             appendLine("manufacturer=${Build.MANUFACTURER}")
