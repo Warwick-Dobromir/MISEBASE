@@ -185,6 +185,8 @@ class DefaultHomeSummaryReaderTest {
                     override suspend fun save(ingredient: Ingredient): Outcome<IngredientId> =
                         Outcome.success(ingredient.id)
 
+                    override suspend fun listVersions(id: IngredientId) = emptyList<com.culinary.core.domain.model.IngredientVersion>()
+
                     override suspend fun archive(id: IngredientId): Outcome<kotlin.Unit> = Outcome.success(Unit)
                 }
             val reader = reader(ingredients = failingIngredients)
@@ -258,6 +260,8 @@ private class FakeIngredientRepository(
             ?: Outcome.failure(CulinaryError.NotFound("ingredient", id.value))
 
     override suspend fun save(ingredient: Ingredient): Outcome<IngredientId> = Outcome.success(ingredient.id)
+
+    override suspend fun listVersions(id: IngredientId) = emptyList<com.culinary.core.domain.model.IngredientVersion>()
 
     override suspend fun archive(id: IngredientId): Outcome<kotlin.Unit> = Outcome.success(Unit)
 }
