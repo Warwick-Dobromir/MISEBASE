@@ -21,8 +21,6 @@ enum class StockStatus {
     NORMAL,
     LOW,
     OUT,
-    UNCATEGORIZED,
-    NO_BARCODE,
 }
 
 /** 库存档案（v9）：描述"这是什么"，数量由批次与流水决定。 */
