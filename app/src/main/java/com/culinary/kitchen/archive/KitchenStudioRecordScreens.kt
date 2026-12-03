@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -635,36 +636,56 @@ private fun KitchenStudioRecordScreen(
             }
         }
         Spacer(Modifier.height(18.dp))
-        StudioField("名称", draft.name, editable) { value -> onDraftChange { draft -> draft.copy(name = value) } }
-        StudioField("英文名称", draft.englishName, editable) { value -> onDraftChange { draft -> draft.copy(englishName = value) } }
-        StudioField("副标题", draft.subtitle, editable) { value -> onDraftChange { draft -> draft.copy(subtitle = value) } }
-        StudioField("简介", draft.description, editable, minLines = 2) { value -> onDraftChange { draft -> draft.copy(description = value) } }
-        if (draft.imageUri.isNotBlank()) {
-            AsyncImage(
-                model = draft.imageUri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(210.dp),
-            )
-            if (draft.imageCredit.isNotBlank()) {
-                Text(
-                    text = "图片来源：${draft.imageCredit} · ${draft.imageLicense}",
-                    modifier = Modifier.clickable {
-                        draft.imageSourceUrl.takeIf(String::isNotBlank)?.let(uriHandler::openUri)
-                    }.padding(vertical = 6.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                StudioField("名称", draft.name, editable) { value -> onDraftChange { current -> current.copy(name = value) } }
+                StudioField("英文名称", draft.englishName, editable) { value -> onDraftChange { current -> current.copy(englishName = value) } }
+                StudioField("副标题", draft.subtitle, editable) { value -> onDraftChange { current -> current.copy(subtitle = value) } }
+            }
+            Column(modifier = Modifier.width(148.dp)) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (draft.imageUri.isNotBlank()) {
+                        AsyncImage(
+                            model = draft.imageUri,
+                            contentDescription = "${draft.name} 图片",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text("暂无图片", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (draft.imageCredit.isNotBlank()) {
+                    Text(
+                        text = "${draft.imageCredit} · ${draft.imageLicense}",
+                        modifier = Modifier.clickable {
+                            draft.imageSourceUrl.takeIf(String::isNotBlank)?.let(uriHandler::openUri)
+                        }.padding(top = 5.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                if (editable) {
+                    Text(
+                        if (draft.imageUri.isBlank()) "选择图片" else "更换图片",
+                        modifier = Modifier.clickable(onClick = onPickImage).padding(top = 8.dp, bottom = 4.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
-        if (editable) {
-            Text(
-                if (draft.imageUri.isBlank()) "选择图片" else "更换图片",
-                modifier = Modifier.clickable(onClick = onPickImage).padding(vertical = 10.dp),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
+        StudioField("简介", draft.description, editable, minLines = 2) { value -> onDraftChange { current -> current.copy(description = value) } }
         if (editable && kind != KitchenStudioKind.HISTORICAL_MENU) {
             Column {
                 Text("分类", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
