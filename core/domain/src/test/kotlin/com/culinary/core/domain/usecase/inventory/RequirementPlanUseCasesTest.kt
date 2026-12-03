@@ -339,6 +339,8 @@ class RequirementPlanUseCasesTest {
 
         override suspend fun save(recipe: Recipe): Outcome<RecipeId> = Outcome.success(recipe.id)
 
+        override suspend fun archive(id: RecipeId): Outcome<kotlin.Unit> = Outcome.success(kotlin.Unit)
+
         override suspend fun saveDraft(version: RecipeVersion): RecipeVersionId = version.id
 
         override suspend fun savePublished(version: RecipeVersion): Outcome<RecipeVersionId> =
@@ -387,13 +389,24 @@ class RequirementPlanUseCasesTest {
 
         override suspend fun save(ingredient: Ingredient): Outcome<IngredientId> = Outcome.success(ingredient.id)
 
+        override suspend fun listVersions(id: IngredientId): List<com.culinary.core.domain.model.IngredientVersion> =
+            emptyList()
+
         override suspend fun archive(id: IngredientId): Outcome<kotlin.Unit> = Outcome.success(kotlin.Unit)
     }
 
     private class FakeUnitRepository : UnitRepository {
         override suspend fun all(): List<Unit> = listOf(gram, piece)
 
+        override suspend fun allIncludingInactive(): List<Unit> = all()
+
         override suspend fun find(id: UnitId): Unit? = listOf(gram, piece).firstOrNull { it.id == id }
+
+        override suspend fun create(unit: Unit) = kotlin.Unit
+
+        override suspend fun update(unit: Unit) = kotlin.Unit
+
+        override suspend fun setActive(id: UnitId, active: Boolean) = kotlin.Unit
 
         override suspend fun conversionsFor(ingredientId: IngredientId): List<Nothing> = emptyList()
     }
