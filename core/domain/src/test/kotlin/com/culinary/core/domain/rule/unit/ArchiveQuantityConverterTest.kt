@@ -1,7 +1,6 @@
 package com.culinary.core.domain.rule.unit
 
 import com.culinary.core.common.Outcome
-import com.culinary.core.domain.model.ArchiveProductLink
 import com.culinary.core.domain.model.IngredientId
 import com.culinary.core.domain.model.IngredientUnitConversion
 import com.culinary.core.domain.model.InventoryArchive
@@ -96,11 +95,11 @@ class ArchiveQuantityConverterTest {
 
         override suspend fun find(id: UnitId): Unit? = values.firstOrNull { it.id == id }
 
-        override suspend fun create(unit: Unit) = Unit
+        override suspend fun create(unit: Unit) = kotlin.Unit
 
-        override suspend fun update(unit: Unit) = Unit
+        override suspend fun update(unit: Unit) = kotlin.Unit
 
-        override suspend fun setActive(id: UnitId, active: Boolean) = Unit
+        override suspend fun setActive(id: UnitId, active: Boolean) = kotlin.Unit
 
         override suspend fun conversionsFor(ingredientId: IngredientId): List<IngredientUnitConversion> = emptyList()
     }
