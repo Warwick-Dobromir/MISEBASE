@@ -383,6 +383,19 @@ internal fun SettingsScreen(
         )
         CulinaryRule()
         Column(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
+            SectionHeader(title = "数据导入")
+            Text(
+                text = "选择 AVELOR 数据包（.avelorpack），导入菜谱、酱汁、食材、调酒及其图片；内容更新不需要重新安装 APK。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "选择数据包",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.fillMaxWidth().clickable { /* import file picker */ }.padding(vertical = CulinarySpacing.md),
+            )
+            CulinaryRule()
             UnitManagementSection(onOpenUnits = onOpenUnits)
             InventoryHistorySection(
                 onOpenBatches = onOpenBatchHistory,
