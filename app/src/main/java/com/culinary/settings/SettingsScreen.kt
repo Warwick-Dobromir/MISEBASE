@@ -417,12 +417,6 @@ internal fun SettingsScreen(
                 onOpenLedger = onOpenInventoryLedger,
             )
             PlanRecycleBinSection(onOpenPlanRecycleBin)
-            BackupSection(state = state, onBackupClick = onBackupClick)
-            RestoreSection(
-                state = state,
-                onRestoreClick = onRestoreClick,
-                onCancelRestore = onCancelRestore,
-            )
             SettingsFoldSection("备份与恢复", "完整备份、数据库恢复", showBackupTools, { showBackupTools = !showBackupTools }) {
                 BackupSection(state = state, onBackupClick = onBackupClick)
                 RestoreSection(state = state, onRestoreClick = onRestoreClick, onCancelRestore = onCancelRestore)
