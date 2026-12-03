@@ -111,12 +111,11 @@ class RecordArchiveReceiptUseCase(
         val converted =
             when (
                 val result =
-                    ArchiveQuantityConverter(unitRepository, unitConverter).convert(
+                    ArchiveQuantityConverter(unitRepository, unitConverter).convertForArchive(
                         Quantity(input.quantity, unit),
-                        archive.stockUnit,
+                        archive,
                         links,
                         input.sourceProductId,
-                        archive.unitConversion,
                     )
             ) {
                 is Outcome.Failure -> return result
