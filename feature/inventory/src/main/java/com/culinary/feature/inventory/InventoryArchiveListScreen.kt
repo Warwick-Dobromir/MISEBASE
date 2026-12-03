@@ -2,6 +2,7 @@ package com.culinary.feature.inventory
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
@@ -57,7 +59,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** 档案列表：搜索 + 四档状态筛选；行内展示分类、可用量与批次数。 */
+/** 档案列表：搜索 + 横向筛选；行内展示分类、可用量与批次数。 */
 data class ArchiveListUiState(
     val rows: List<InventoryArchiveRow> = emptyList(),
     val total: Int = 0,
@@ -196,18 +198,20 @@ private fun ArchiveListScreen(
             modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal),
         )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(
-                start = CulinarySpacing.pageHorizontal,
-                end = CulinarySpacing.pageHorizontal,
-                top = CulinarySpacing.sm,
-                bottom = CulinarySpacing.xs,
-            ),
+            modifier = Modifier.fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(
+                    start = CulinarySpacing.pageHorizontal,
+                    end = CulinarySpacing.pageHorizontal,
+                    top = CulinarySpacing.sm,
+                    bottom = CulinarySpacing.xs,
+                ),
             horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
         ) {
             ArchiveListFilter.entries.forEach { filter ->
                 val selected = state.filter == filter
                 Column(
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.width(56.dp)
                         .clickable(role = Role.Tab) { onFilterChange(filter) }
                         .height(42.dp),
                     horizontalAlignment = Alignment.Start,
@@ -385,6 +389,8 @@ private fun archiveFilterLabel(filter: ArchiveListFilter): String =
         ArchiveListFilter.NORMAL -> "正常"
         ArchiveListFilter.LOW -> "低库存"
         ArchiveListFilter.OUT -> "不足"
+        ArchiveListFilter.UNCATEGORIZED -> "未分类"
+        ArchiveListFilter.NO_BARCODE -> "无条码"
     }
 
 private fun formatThirdTierStock(amount: Double, stockSymbol: String, issueSymbol: String, factor: Double): String {
