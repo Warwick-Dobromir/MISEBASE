@@ -139,6 +139,9 @@ class TransactionBoundaryTest {
             return Outcome.success(ingredient.id)
         }
 
+        override suspend fun listVersions(id: IngredientId): List<com.culinary.core.domain.model.IngredientVersion> =
+            emptyList()
+
         override suspend fun archive(id: IngredientId): Outcome<Unit> = Outcome.success(Unit)
     }
 
@@ -189,6 +192,8 @@ class TransactionBoundaryTest {
         override suspend fun nextVersionNo(recipeId: RecipeId): Int = 1
 
         override suspend fun save(recipe: Recipe): Outcome<RecipeId> = Outcome.success(recipe.id)
+
+        override suspend fun archive(id: RecipeId): Outcome<Unit> = Outcome.success(Unit)
 
         override suspend fun saveDraft(version: RecipeVersion): RecipeVersionId {
             versions[version.id] = version
