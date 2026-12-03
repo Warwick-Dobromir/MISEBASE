@@ -281,7 +281,9 @@ class IssueViewModel
                         isLoading = false,
                         archiveMode = routeRecipeVersionId != null || routeSauceId != null,
                         selectedArchiveId = archive?.archive?.id,
-                        unitCode = archive?.archive?.stockUnit?.code.orEmpty(),
+                        unitCode = archive?.archive?.let { selected ->
+                            options.units.firstOrNull { it.id.value == selected.issueUnitId }?.code ?: selected.stockUnit.code
+                        }.orEmpty(),
                         servings =
                             recipes
                                 .firstOrNull { it.currentVersion?.id?.value == routeRecipeVersionId }
@@ -325,7 +327,9 @@ class IssueViewModel
             _uiState.update {
                 it.copy(
                     selectedArchiveId = archiveId,
-                    unitCode = archive?.archive?.stockUnit?.code ?: it.unitCode,
+                    unitCode = archive?.archive?.let { selected ->
+                        _uiState.value.units.firstOrNull { unit -> unit.id.value == selected.issueUnitId }?.code ?: selected.stockUnit.code
+                    } ?: it.unitCode,
                     plan = null,
                     error = null,
                 )
@@ -447,6 +451,9 @@ class IssueViewModel
                         role = line.role,
                         quantity = line.required,
                         manualBatchId = state.manualBatchId.takeIf { plan.type == IssueType.MANUAL },
+                        enteredQuantity = line.enteredQuantity,
+                        enteredUnitId = state.units.firstOrNull { it.symbol == line.enteredUnitSymbol }?.id?.value,
+                        enteredUnitSymbol = line.enteredUnitSymbol,
                     )
                 }
             viewModelScope.launch {
@@ -979,7 +986,11 @@ private fun ArchiveIssueScreen(
                                     Row(verticalAlignment = Alignment.Top) {
                                         Text("${index + 1}", style = TextStyle(fontFamily = FontFamily.Monospace), color = Color(0xFF777777), modifier = Modifier.padding(end = CulinarySpacing.xs))
                                         Text(line.archiveName, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF222222), modifier = Modifier.weight(1f))
-                                        Text("${formatAmount(line.required)} ${line.unit.symbol}", style = TextStyle(fontFamily = FontFamily.Monospace), color = Color(0xFF222222))
+                                        Text(
+                                            line.enteredQuantity?.let { "${formatAmount(it)} ${line.enteredUnitSymbol}（扣减 ${formatAmount(line.required)} ${line.unit.symbol}）" }
+                                                ?: "${formatAmount(line.required)} ${line.unit.symbol}",
+                                            style = TextStyle(fontFamily = FontFamily.Monospace), color = Color(0xFF222222),
+                                        )
                                     }
                                     line.allocations.forEach { allocation ->
                                         Text(
