@@ -30,3 +30,6 @@ jobs:
       - name: Inventory package conversion test (independent diagnostic)
         if: always()
         run: ./gradlew :feature:inventory:testDebugUnitTest --no-daemon
+      - name: Inventory archive save persistence regression test (independent diagnostic)
+        if: always()
+        run: ./gradlew :core:domain:test --tests "com.culinary.core.domain.usecase.inventory.SaveInventoryArchiveUseCaseTest" --no-daemon
