@@ -758,8 +758,7 @@ class ArchiveCategorySeeder
                 .forEach { country("巴尔干半岛", it) }
             listOf("爱沙尼亚", "拉脱维亚", "立陶宛")
                 .forEach { country("波罗的海地区", it) }
-            listOf("德国地方菜系", "法国地方菜系", "意大利地方菜系", "西班牙地方菜系")
-                .forEach { recipePath("世界菜谱", "传统菜系", "欧洲菜系", "地方菜系", it) }
+            // 欧洲国家的地方菜系改为归属各自国家，不再集中放在洲级“地方菜系”目录。
 
             // 非洲
             listOf("北非", "西非", "中非", "东非", "南部非洲", "印度洋岛屿").forEach { recipePath("世界菜谱", "传统菜系", "非洲菜系", it) }
@@ -1026,6 +1025,43 @@ class ArchiveCategorySeeder
             }
 
             seedRecipeTree(recipeTree)
+
+            // 迁移旧版集中式“欧洲地方菜系”目录，保留其下已有地方分类与菜谱归属。
+            val europeId = findCategoryId("RECIPE", traditionalRootId, "欧洲菜系")
+            val legacyEuropeLocalId = europeId?.let { findCategoryId("RECIPE", it, "地方菜系") }
+            if (europeId != null && legacyEuropeLocalId != null) {
+                listOf(
+                    Triple("法国", "西欧", "法国料理"),
+                    Triple("德国", "西欧", "德国料理"),
+                    Triple("意大利", "南欧", "意大利料理"),
+                    Triple("西班牙", "南欧", "西班牙料理"),
+                ).forEach { (countryName, regionName, cuisineName) ->
+                    val regionId = findCategoryId("RECIPE", europeId, regionName) ?: return@forEach
+                    val countryId = findCategoryId("RECIPE", regionId, countryName) ?: return@forEach
+                    val cuisineId = findCategoryId("RECIPE", countryId, cuisineName) ?: return@forEach
+                    val legacyId = findCategoryId("RECIPE", legacyEuropeLocalId, "$countryName地方菜系")
+                    if (legacyId != null && legacyId != cuisineId) {
+                        mergeCategoryTree(legacyId, cuisineId)
+                        db.execSQL(
+                            "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, " +
+                                "revision = revision + 1 WHERE id = ?",
+                            arrayOf(now, legacyId),
+                        )
+                    }
+                }
+                val remaining =
+                    db.query(
+                        "SELECT 1 FROM archive_category WHERE parent_id = ? AND status = 'ACTIVE' LIMIT 1",
+                        arrayOf(legacyEuropeLocalId),
+                    ).useRows { it.moveToFirst() }
+                if (!remaining) {
+                    db.execSQL(
+                        "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, " +
+                            "revision = revision + 1 WHERE id = ?",
+                        arrayOf(now, legacyEuropeLocalId),
+                    )
+                }
+            }
 
             val libraries = listOf("SAUCE", "INGREDIENT", "RECIPE", "COCKTAIL", "SEASONAL_MENU", "HISTORICAL_MENU")
             val existing =
