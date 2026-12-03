@@ -34,6 +34,12 @@ object FailureLogStore {
         }
     }
 
+    fun clear(context: Context) {
+        synchronized(this) {
+            preferences(context).edit().remove(KEY_ENTRIES).apply()
+        }
+    }
+
     fun read(context: Context): List<FailureLogEntry> =
         synchronized(this) {
             val entries = readArray(context)
