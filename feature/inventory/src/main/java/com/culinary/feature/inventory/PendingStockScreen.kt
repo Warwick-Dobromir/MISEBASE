@@ -248,11 +248,37 @@ private fun PendingStockScreen(
     var showClearConfirmation by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        PageHeader(
-            eyebrow = "INVENTORY / PENDING STOCK",
-            title = "待入库",
-            supporting = "商品核对与入库管理",
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal)
+                .padding(top = CulinarySpacing.md, bottom = CulinarySpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(CulinarySpacing.xs),
+        ) {
+            Text(
+                "INVENTORY / PENDING STOCK",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("待入库", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                CulinaryTextButton(
+                    text = if (selectionMode) "退出选择" else "选择商品",
+                    onClick = {
+                        selectionMode = !selectionMode
+                        if (!selectionMode) selectedItemIds = emptySet()
+                    },
+                )
+            }
+            Text(
+                "商品核对与入库管理",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         state.error?.let {
             ErrorBanner(message = it, modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal))
         }
@@ -265,12 +291,6 @@ private fun PendingStockScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
             ) {
-                SectionHeader(
-                    title = "待入库概况",
-                    subtitle = "商品种类 ${state.items.size} · 商品总件数 ${formatAmount(state.totalQuantity)}",
-                    modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal),
-                )
-                CulinaryRule()
                 Text(
                     if (!selectionMode) "长按商品或点击「选择商品」进入选择模式；未选择时将检查并入库全部商品"
                     else if (selectedItemIds.isEmpty()) "请选择需要入库的商品；不会自动转为全部入库"
@@ -279,17 +299,6 @@ private fun PendingStockScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.xs),
                 )
-                if (selectedItemIds.isEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = CulinarySpacing.pageHorizontal),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        CulinaryTextButton(text = if (selectionMode) "退出选择" else "选择商品", onClick = {
-                            selectionMode = !selectionMode
-                            if (!selectionMode) selectedItemIds = emptySet()
-                        })
-                    }
-                }
                 if (selectedItemIds.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(
@@ -365,7 +374,6 @@ private fun PendingStockScreen(
                 verticalArrangement = Arrangement.spacedBy(CulinarySpacing.xs),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("清单汇总", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(modifier = Modifier.weight(1f))
                     Text(
                         "商品 ${state.items.size} 项",
