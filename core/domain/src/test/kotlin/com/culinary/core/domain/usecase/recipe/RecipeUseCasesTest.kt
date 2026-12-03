@@ -441,6 +441,8 @@ class RecipeUseCasesTest {
             current[version.recipeId.value] = published.id
             return Outcome.success(published.id)
         }
+
+        override suspend fun archive(id: RecipeId): Outcome<Unit> = Outcome.success(Unit)
     }
 
     private class FakeIngredientRepository : IngredientRepository {
@@ -453,6 +455,9 @@ class RecipeUseCasesTest {
                 ?: Outcome.failure(CulinaryError.NotFound("ingredient", id.value))
 
         override suspend fun save(ingredient: Ingredient): Outcome<IngredientId> = Outcome.success(ingredient.id)
+
+        override suspend fun listVersions(id: IngredientId): List<com.culinary.core.domain.model.IngredientVersion> =
+            emptyList()
 
         override suspend fun archive(id: IngredientId): Outcome<Unit> = Outcome.success(Unit)
     }
