@@ -1161,7 +1161,8 @@ class InventoryArchiveRepositoryImpl
 
         private suspend fun toArchive(entity: InventoryArchiveEntity): InventoryArchive {
             val unit = loadUnit(entity.stockUnitId) ?: unitNotFound(entity.stockUnitId)
-            return InventoryArchiveMapper.toDomain(entity, unit)
+            val issueUnitSymbol = entity.issueUnitId?.let { loadUnit(it)?.symbol }
+            return InventoryArchiveMapper.toDomain(entity, unit, issueUnitSymbol)
         }
 
         private suspend fun toLedger(entity: InventoryLedgerEntity): InventoryLedgerEntry {
