@@ -684,7 +684,7 @@ class ConfirmIssueUseCase(
                     ),
                 )
             }
-            planned += PlannedLine(archive, item.role, item.quantity, allocations)
+            planned += PlannedLine(archive, item.role, item.quantity, allocations, item.enteredQuantity, item.enteredUnitId, item.enteredUnitSymbol)
         }
 
         val now = clock.now()
@@ -705,6 +705,9 @@ class ConfirmIssueUseCase(
                         quantity = allocation.quantity,
                         unitId = line.archive.stockUnit.id.value,
                         unitSymbol = line.archive.stockUnit.symbol,
+                        enteredQuantity = line.enteredQuantity?.let { entered -> entered * allocation.quantity / line.required },
+                        enteredUnitId = line.enteredUnitId,
+                        enteredUnitSymbol = line.enteredUnitSymbol,
                         role = line.role,
                     )
             }
@@ -813,6 +816,9 @@ class ConfirmIssueUseCase(
         val role: IssueRole,
         val required: Double,
         val allocations: List<BatchAllocation>,
+        val enteredQuantity: Double?,
+        val enteredUnitId: String?,
+        val enteredUnitSymbol: String?,
     )
 
     private companion object {
