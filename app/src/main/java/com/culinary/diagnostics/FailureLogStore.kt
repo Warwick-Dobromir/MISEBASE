@@ -16,7 +16,11 @@ object FailureLogStore {
     private const val KEY_ENTRIES = "entries"
     private const val MAX_ENTRIES = 100
 
-    fun record(context: Context, source: String, message: String) {
+    fun record(
+        context: Context,
+        source: String,
+        message: String,
+    ) {
         synchronized(this) {
             val entries = readArray(context)
             entries.put(

@@ -124,7 +124,11 @@ object RecipeMapper {
             yieldQty = version.yield.amount,
             yieldUnitId = version.yield.unit.id.value,
             minRangeQty = version.minRange?.amount,
-            minRangeUnitId = version.minRange?.unit?.id?.value,
+            minRangeUnitId =
+                version.minRange
+                    ?.unit
+                    ?.id
+                    ?.value,
             servings = version.servings,
             instructionsMd = version.instructions,
             stepsJson = version.stepsJson,

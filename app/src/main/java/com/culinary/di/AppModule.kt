@@ -1,11 +1,11 @@
 package com.culinary.di
 
 import android.content.Context
+import com.culinary.cooking.CookingAlert
+import com.culinary.cooking.ToneCookingAlert
 import com.culinary.core.common.Clock
 import com.culinary.core.domain.repository.ArchiveCategoryRepository
 import com.culinary.core.domain.usecase.archive.ClearArchiveCategoryAssignmentUseCase
-import com.culinary.cooking.CookingAlert
-import com.culinary.cooking.ToneCookingAlert
 import com.culinary.crash.CrashLogWriter
 import dagger.Module
 import dagger.Provides

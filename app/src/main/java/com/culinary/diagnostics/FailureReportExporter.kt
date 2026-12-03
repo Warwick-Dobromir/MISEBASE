@@ -23,7 +23,8 @@ object FailureReportExporter {
             }
             val report = File(directory, "failure-${System.currentTimeMillis()}.txt")
             report.writeText(build(context, reason, detail), Charsets.UTF_8)
-            directory.listFiles()
+            directory
+                .listFiles()
                 ?.filter { it.isFile && it.name.startsWith("failure-") }
                 ?.sortedByDescending { it.lastModified() }
                 ?.drop(MAX_INTERNAL_REPORTS)

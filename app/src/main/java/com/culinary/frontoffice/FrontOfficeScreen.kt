@@ -18,11 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.res.stringResource
 import com.culinary.R
 import com.culinary.core.designsystem.component.CulinaryIconButton
 import com.culinary.core.designsystem.icon.CulinaryIcons
@@ -93,20 +93,22 @@ internal fun FrontOfficeHomeRoute(
             ) {
                 Text(
                     text = stringResource(R.string.home_brand),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.16.em,
-                    ),
+                    style =
+                        MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.16.em,
+                        ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = stringResource(R.string.home_brand_subtitle),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Normal,
-                        letterSpacing = 0.015.em,
-                    ),
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Normal,
+                            letterSpacing = 0.015.em,
+                        ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

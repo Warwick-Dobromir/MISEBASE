@@ -47,15 +47,17 @@ class IngredientRepositoryImpl
                 val existing = dao.findById(ingredient.id.value)
                 val savedEntity =
                     if (existing == null) {
-                        IngredientMapper.toEntity(ingredient, createdAt = now, updatedAt = now, revision = 1)
+                        IngredientMapper
+                            .toEntity(ingredient, createdAt = now, updatedAt = now, revision = 1)
                             .also { dao.insert(it) }
                     } else {
-                        IngredientMapper.toEntity(
-                            ingredient = ingredient,
-                            createdAt = existing.createdAt,
-                            updatedAt = now,
-                            revision = existing.revision + 1,
-                        ).also { dao.update(it) }
+                        IngredientMapper
+                            .toEntity(
+                                ingredient = ingredient,
+                                createdAt = existing.createdAt,
+                                updatedAt = now,
+                                revision = existing.revision + 1,
+                            ).also { dao.update(it) }
                     }
                 val versionNo = versionDao.maxVersionNo(ingredient.id.value) + 1
                 versionDao.insert(

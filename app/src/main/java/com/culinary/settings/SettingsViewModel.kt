@@ -12,8 +12,8 @@ import com.culinary.core.common.Outcome
 import com.culinary.core.data.kitchen.KitchenSeedImporter
 import com.culinary.core.data.recycle.RecycleBinItem
 import com.culinary.core.data.recycle.RecycleBinManager
-import com.culinary.diagnostics.FailureLogStore
 import com.culinary.core.data.settings.SettingsMaintenance
+import com.culinary.diagnostics.FailureLogStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -79,10 +79,11 @@ class SettingsViewModel
                 _uiState.update { it.copy(seedAction = SeedActionState.Running) }
                 val result = withContext(Dispatchers.IO) { seedImporter.reimport() }
                 val seed = withContext(Dispatchers.IO) { seedImporter.status() }
-                val action = when (result) {
-                    is Outcome.Success -> SeedActionState.Done(imported = result.value.imported)
-                    is Outcome.Failure -> SeedActionState.Failed(result.error.code.value)
-                }
+                val action =
+                    when (result) {
+                        is Outcome.Success -> SeedActionState.Done(imported = result.value.imported)
+                        is Outcome.Failure -> SeedActionState.Failed(result.error.code.value)
+                    }
                 _uiState.update { it.copy(seedStatus = seed, seedAction = action) }
             }
         }
@@ -93,10 +94,11 @@ class SettingsViewModel
                 _uiState.update { it.copy(seedAction = SeedActionState.Running) }
                 val result = withContext(Dispatchers.IO) { seedImporter.clear() }
                 val seed = withContext(Dispatchers.IO) { seedImporter.status() }
-                val action = when (result) {
-                    is Outcome.Success -> SeedActionState.Done(imported = false)
-                    is Outcome.Failure -> SeedActionState.Failed(result.error.code.value)
-                }
+                val action =
+                    when (result) {
+                        is Outcome.Success -> SeedActionState.Done(imported = false)
+                        is Outcome.Failure -> SeedActionState.Failed(result.error.code.value)
+                    }
                 _uiState.update { it.copy(seedStatus = seed, seedAction = action) }
             }
         }
@@ -263,6 +265,7 @@ class SettingsViewModel
         fun clearRecycleBinMessage() {
             _uiState.update { it.copy(recycleBinMessage = null) }
         }
+
         fun showLicenses() {
             _uiState.update { it.copy(showLicenses = true) }
         }

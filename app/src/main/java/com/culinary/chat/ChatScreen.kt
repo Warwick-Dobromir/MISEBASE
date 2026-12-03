@@ -35,15 +35,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.component.CulinarySearchField
 import com.culinary.core.designsystem.component.CulinaryTextField
-import com.culinary.settings.demoShifts
+import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.domain.model.ChatConversation
 import com.culinary.core.domain.model.ChatMessage
 import com.culinary.core.domain.model.ConversationKind
 import com.culinary.core.domain.model.MessageDeliveryState
+import com.culinary.settings.demoShifts
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -64,7 +64,10 @@ fun ChatRoute(
         NewConversationScreen(
             state = state,
             query = peopleQuery,
-            onQueryChange = { peopleQuery = it; viewModel.searchPeople(it) },
+            onQueryChange = {
+                peopleQuery = it
+                viewModel.searchPeople(it)
+            },
             selectedPeople = selectedPeople,
             onTogglePerson = { id ->
                 selectedPeople = if (id in selectedPeople) selectedPeople - id else selectedPeople + id
@@ -90,9 +93,10 @@ fun ChatRoute(
         )
     } else {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = CulinarySpacing.pageHorizontal),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = CulinarySpacing.pageHorizontal),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -105,45 +109,68 @@ fun ChatRoute(
                 Text(
                     "新建",
                     color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.clickable {
-                        showNewConversation = true
-                        viewModel.searchPeople("")
-                    }.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md),
+                    modifier =
+                        Modifier
+                            .clickable {
+                                showNewConversation = true
+                                viewModel.searchPeople("")
+                            }.padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md),
                 )
             }
             CulinarySearchField(
                 value = messageQuery,
-                onValueChange = { messageQuery = it; viewModel.searchMessages(it) },
+                onValueChange = {
+                    messageQuery = it
+                    viewModel.searchMessages(it)
+                },
                 placeholder = "搜索消息",
             )
             when {
                 state.loading -> CircularProgressIndicator(modifier = Modifier.size(22.dp))
-                messageQuery.trim().length >= 2 -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    items(state.searchResults, key = { it.messageId.value }) { result ->
-                        Column(modifier = Modifier.fillMaxWidth().clickable { onOpenConversation(result.conversationId.value) }
-                            .padding(vertical = CulinarySpacing.md)) {
-                            Text(result.conversationTitle ?: "会话", style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.secondary)
-                            Text(result.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                            Text(formatChatTime(result.createdAt), style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                messageQuery.trim().length >= 2 ->
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        items(state.searchResults, key = { it.messageId.value }) { result ->
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onOpenConversation(result.conversationId.value) }
+                                        .padding(vertical = CulinarySpacing.md),
+                            ) {
+                                Text(
+                                    result.conversationTitle ?: "会话",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                                Text(
+                                    result.body,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    formatChatTime(result.createdAt),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         }
-                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                }
                 !state.signedIn -> EmptyChatState("登录后可使用内部通讯")
-                state.conversations.isEmpty() -> EmptyChatState(
-                    "当前工作空间暂无会话",
-                    "私聊与工作群组建立后，会在这里保留本机可查看的消息记录。",
-                )
-                else -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    items(state.conversations, key = { it.id.value }) { conversation ->
-                        ConversationRow(
-                            conversation = conversation,
-                            onClick = { onOpenConversation(conversation.id.value) },
-                        )
+                state.conversations.isEmpty() ->
+                    EmptyChatState(
+                        "当前工作空间暂无会话",
+                        "私聊与工作群组建立后，会在这里保留本机可查看的消息记录。",
+                    )
+                else ->
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        items(state.conversations, key = { it.id.value }) { conversation ->
+                            ConversationRow(
+                                conversation = conversation,
+                                onClick = { onOpenConversation(conversation.id.value) },
+                            )
+                        }
                     }
-                }
             }
             state.error?.let {
                 Text(
@@ -157,18 +184,19 @@ fun ChatRoute(
     }
 }
 
-private val demoChatEmployees = demoShifts
-    .filter { it.dateIndex == 0 && it.employee != "林在川" && it.shiftName != "休息" }
-    .distinctBy { it.employee }
-    .map { shift ->
-        DemoChatEmployee(
-            id = "demo:${shift.id}",
-            name = shift.employee,
-            position = shift.position,
-            department = shift.department,
-            shift = if (shift.start == "—") shift.shiftName else "${shift.shiftName} · ${shift.start}–${shift.end}",
-        )
-    }
+private val demoChatEmployees =
+    demoShifts
+        .filter { it.dateIndex == 0 && it.employee != "林在川" && it.shiftName != "休息" }
+        .distinctBy { it.employee }
+        .map { shift ->
+            DemoChatEmployee(
+                id = "demo:${shift.id}",
+                name = shift.employee,
+                position = shift.position,
+                department = shift.department,
+                shift = if (shift.start == "—") shift.shiftName else "${shift.shiftName} · ${shift.start}–${shift.end}",
+            )
+        }
 
 private data class DemoChatEmployee(
     val id: String,
@@ -191,26 +219,31 @@ private fun NewConversationScreen(
     onCreate: () -> Unit,
 ) {
     val normalizedQuery = query.trim()
-    val demoPeople = demoChatEmployees.filter {
-        normalizedQuery.isBlank() ||
-            it.name.contains(normalizedQuery, ignoreCase = true) ||
-            it.position.contains(normalizedQuery, ignoreCase = true) ||
-            it.department.contains(normalizedQuery, ignoreCase = true)
-    }
-    val realPeople = state.people.filter { person ->
-        normalizedQuery.isBlank() ||
-            person.displayName.contains(normalizedQuery, ignoreCase = true) ||
-            person.roles.any { it.contains(normalizedQuery, ignoreCase = true) }
-    }
+    val demoPeople =
+        demoChatEmployees.filter {
+            normalizedQuery.isBlank() ||
+                it.name.contains(normalizedQuery, ignoreCase = true) ||
+                it.position.contains(normalizedQuery, ignoreCase = true) ||
+                it.department.contains(normalizedQuery, ignoreCase = true)
+        }
+    val realPeople =
+        state.people.filter { person ->
+            normalizedQuery.isBlank() ||
+                person.displayName.contains(normalizedQuery, ignoreCase = true) ||
+                person.roles.any { it.contains(normalizedQuery, ignoreCase = true) }
+        }
     val hasDemoSelection = selectedPeople.any { it.startsWith("demo:") }
-    val canCreate = selectedPeople.isNotEmpty() && !hasDemoSelection &&
-        (selectedPeople.size == 1 || groupTitle.isNotBlank())
+    val canCreate =
+        selectedPeople.isNotEmpty() &&
+            !hasDemoSelection &&
+            (selectedPeople.size == 1 || groupTitle.isNotBlank())
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = CulinarySpacing.pageHorizontal),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = CulinarySpacing.pageHorizontal),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = CulinarySpacing.lg, bottom = CulinarySpacing.md),
@@ -276,7 +309,9 @@ private fun NewConversationScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = CulinarySpacing.md),
+            contentPadding =
+                androidx.compose.foundation.layout
+                    .PaddingValues(bottom = CulinarySpacing.md),
         ) {
             item {
                 Text(
@@ -352,7 +387,13 @@ private fun NewConversationScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    if (hasDemoSelection) "演示人员仅供界面预览" else if (selectedPeople.size > 1) "创建工作群组" else "开始一对一私聊",
+                    if (hasDemoSelection) {
+                        "演示人员仅供界面预览"
+                    } else if (selectedPeople.size > 1) {
+                        "创建工作群组"
+                    } else {
+                        "开始一对一私聊"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -366,9 +407,10 @@ private fun NewConversationScreen(
                 if (selectedPeople.size > 1) "创建群组" else "开始私聊",
                 style = MaterialTheme.typography.labelLarge,
                 color = if (canCreate) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clickable(enabled = canCreate, onClick = onCreate)
-                    .padding(start = CulinarySpacing.md, top = CulinarySpacing.sm, bottom = CulinarySpacing.sm),
+                modifier =
+                    Modifier
+                        .clickable(enabled = canCreate, onClick = onCreate)
+                        .padding(start = CulinarySpacing.md, top = CulinarySpacing.sm, bottom = CulinarySpacing.sm),
             )
         }
     }
@@ -389,11 +431,22 @@ private fun ChatPersonRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Medium)
-                Text(role, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(meta, style = MaterialTheme.typography.labelSmall,
-                    color = if (demo) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    role,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (demo) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Text(
                 if (selected) "✓" else "＋",
@@ -413,42 +466,47 @@ private fun ConversationRow(
 ) {
     Column {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = CulinarySpacing.md),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClick)
+                    .padding(vertical = CulinarySpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = if (conversation.kind == ConversationKind.WORKSPACE_GROUP) "群" else "私",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(top = 13.dp),
+                modifier =
+                    Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(top = 13.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             Spacer(Modifier.width(CulinarySpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = conversation.title?.takeIf { it.isNotBlank() }
-                        ?: if (conversation.kind == ConversationKind.DIRECT) "私聊" else "工作群组",
+                    text =
+                        conversation.title?.takeIf { it.isNotBlank() }
+                            ?: if (conversation.kind == ConversationKind.DIRECT) "私聊" else "工作群组",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Medium,
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = when (conversation.kind) {
-                        ConversationKind.DIRECT -> "全局账号私聊 · ${conversation.participantAccountIds.size} 位成员"
-                        ConversationKind.WORKSPACE_GROUP -> if (conversation.storeId == null) {
-                            "组织群组"
-                        } else {
-                            "门店群组"
-                        }
-                    },
+                    text =
+                        when (conversation.kind) {
+                            ConversationKind.DIRECT -> "全局账号私聊 · ${conversation.participantAccountIds.size} 位成员"
+                            ConversationKind.WORKSPACE_GROUP ->
+                                if (conversation.storeId == null) {
+                                    "组织群组"
+                                } else {
+                                    "门店群组"
+                                }
+                        },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -469,9 +527,10 @@ private fun EmptyChatState(
     description: String = "会话与消息记录会显示在这里。",
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 56.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -485,16 +544,15 @@ private fun EmptyChatState(
 }
 
 @Composable
-fun ChatDetailRoute(
-    viewModel: ChatDetailViewModel = hiltViewModel(),
-) {
+fun ChatDetailRoute(viewModel: ChatDetailViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var draft by rememberSaveable { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
         ) {
             items(state.messages, key = { it.id.value }) { message ->
                 MessageRow(message, isMine = message.senderAccountId.value == state.currentAccountId)
@@ -509,18 +567,20 @@ fun ChatDetailRoute(
             )
         }
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.sm),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
                 value = draft,
                 onValueChange = { draft = it },
-                modifier = Modifier
-                    .weight(1f)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 decorationBox = { inner ->
                     if (draft.isEmpty()) {
@@ -532,18 +592,19 @@ fun ChatDetailRoute(
             Spacer(Modifier.width(CulinarySpacing.sm))
             Text(
                 text = "发送",
-                color = if (draft.isBlank() || state.currentAccountId == null) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(enabled = draft.isNotBlank() && state.currentAccountId != null) {
-                        viewModel.sendMessage(draft)
-                        draft = ""
-                    }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                color =
+                    if (draft.isBlank() || state.currentAccountId == null) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(enabled = draft.isNotBlank() && state.currentAccountId != null) {
+                            viewModel.sendMessage(draft)
+                            draft = ""
+                        }.padding(horizontal = 12.dp, vertical = 10.dp),
                 fontWeight = FontWeight.Medium,
             )
         }
@@ -556,30 +617,32 @@ private fun MessageRow(
     isMine: Boolean,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = 5.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = 5.dp),
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
     ) {
         Column(
-            modifier = Modifier
-                .widthIn(max = 280.dp)
-                .background(
-                    if (isMine) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    RoundedCornerShape(14.dp),
-                )
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier =
+                Modifier
+                    .widthIn(max = 280.dp)
+                    .background(
+                        if (isMine) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(14.dp),
+                    ).padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
             Text(message.body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             if (isMine) {
                 Text(
-                    text = when (message.state) {
-                        MessageDeliveryState.PENDING -> "待发送"
-                        MessageDeliveryState.FAILED -> "发送失败"
-                        MessageDeliveryState.SENT -> "已发送"
-                        MessageDeliveryState.DELIVERED -> "已送达"
-                        MessageDeliveryState.READ -> "已读"
-                    },
+                    text =
+                        when (message.state) {
+                            MessageDeliveryState.PENDING -> "待发送"
+                            MessageDeliveryState.FAILED -> "发送失败"
+                            MessageDeliveryState.SENT -> "已发送"
+                            MessageDeliveryState.DELIVERED -> "已送达"
+                            MessageDeliveryState.READ -> "已读"
+                        },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.End).padding(top = 3.dp),

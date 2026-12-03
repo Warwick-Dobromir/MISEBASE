@@ -20,11 +20,11 @@ import javax.inject.Provider
 @Config(sdk = [34])
 class ArchiveCategorySeederTest {
     private val database =
-        Room.inMemoryDatabaseBuilder(
-            RuntimeEnvironment.getApplication(),
-            CulinaryDatabase::class.java,
-        )
-            .allowMainThreadQueries()
+        Room
+            .inMemoryDatabaseBuilder(
+                RuntimeEnvironment.getApplication(),
+                CulinaryDatabase::class.java,
+            ).allowMainThreadQueries()
             .addCallback(CulinaryDatabaseCallback())
             .build()
     private val clock = Clock { Instant.ofEpochMilli(NOW) }
@@ -113,10 +113,12 @@ class ArchiveCategorySeederTest {
             assertThat(categoryId("SAUCE", sauceRoot, "特殊母酱")).isNotNull()
             assertThat(parentOf("legacy-sauce-duplicate-root")).isEqualTo(sauceRoot)
             assertThat(categoryStatus("SAUCE", "基础酱汁")).isEqualTo("ACTIVE")
-            val migratedAssignment = database.openHelper.writableDatabase.query(
-                "SELECT category_id FROM archive_category_assignment WHERE record_id = ?",
-                arrayOf("legacy-sauce-record"),
-            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            val migratedAssignment =
+                database.openHelper.writableDatabase
+                    .query(
+                        "SELECT category_id FROM archive_category_assignment WHERE record_id = ?",
+                        arrayOf("legacy-sauce-record"),
+                    ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
             assertThat(migratedAssignment).isEqualTo(sauceLeaf)
 
             assertThat(categoryStatus("COCKTAIL", "调酒")).isEqualTo("ARCHIVED")
@@ -218,7 +220,11 @@ class ArchiveCategorySeederTest {
             assertThat(activePresetRootCount()).isEqualTo(12)
         }
 
-    private fun insertTestBatchCategory(id: String, parentId: String?, name: String) {
+    private fun insertTestBatchCategory(
+        id: String,
+        parentId: String?,
+        name: String,
+    ) {
         database.openHelper.writableDatabase.execSQL(
             "INSERT INTO archive_category " +
                 "(id, library, parent_id, name, normalized_name, english_name, sort_order, status, " +
@@ -229,10 +235,11 @@ class ArchiveCategorySeederTest {
     }
 
     private fun categoryExists(id: String): Boolean =
-        database.openHelper.writableDatabase.query(
-            "SELECT 1 FROM archive_category WHERE id = ?",
-            arrayOf(id),
-        ).use { it.moveToFirst() }
+        database.openHelper.writableDatabase
+            .query(
+                "SELECT 1 FROM archive_category WHERE id = ?",
+                arrayOf(id),
+            ).use { it.moveToFirst() }
 
     private fun insertLibraryCategory(
         id: String,
@@ -249,25 +256,41 @@ class ArchiveCategorySeederTest {
         )
     }
 
-    private fun categoryId(library: String, parentId: String?, name: String): String? =
-        database.openHelper.writableDatabase.query(
-            "SELECT id FROM archive_category WHERE library = ? AND parent_id IS ? " +
-                "AND normalized_name = ? AND status = 'ACTIVE' LIMIT 1",
-            arrayOf(library, parentId, name.trim().lowercase()),
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    private fun categoryId(
+        library: String,
+        parentId: String?,
+        name: String,
+    ): String? =
+        database.openHelper.writableDatabase
+            .query(
+                "SELECT id FROM archive_category WHERE library = ? AND parent_id IS ? " +
+                    "AND normalized_name = ? AND status = 'ACTIVE' LIMIT 1",
+                arrayOf(library, parentId, name.trim().lowercase()),
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
-    private fun categoryStatus(library: String, name: String): String? =
-        database.openHelper.writableDatabase.query(
-            "SELECT status FROM archive_category WHERE library = ? AND parent_id IS NULL " +
-                "AND normalized_name = ? ORDER BY id LIMIT 1",
-            arrayOf(library, name.trim().lowercase()),
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    private fun categoryStatus(
+        library: String,
+        name: String,
+    ): String? =
+        database.openHelper.writableDatabase
+            .query(
+                "SELECT status FROM archive_category WHERE library = ? AND parent_id IS NULL " +
+                    "AND normalized_name = ? ORDER BY id LIMIT 1",
+                arrayOf(library, name.trim().lowercase()),
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
-    private fun insertLegacyRoot(id: String, name: String) {
+    private fun insertLegacyRoot(
+        id: String,
+        name: String,
+    ) {
         insertCategory(id, null, name)
     }
 
-    private fun insertLegacyChild(id: String, parentId: String, name: String) {
+    private fun insertLegacyChild(
+        id: String,
+        parentId: String,
+        name: String,
+    ) {
         insertCategory(id, parentId, name)
     }
 
@@ -287,22 +310,24 @@ class ArchiveCategorySeederTest {
     }
 
     private fun parentOf(id: String): String? =
-        database.openHelper.writableDatabase.query(
-            "SELECT parent_id FROM archive_category WHERE id = ?",
-            arrayOf(id),
-        ).use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
+        database.openHelper.writableDatabase
+            .query(
+                "SELECT parent_id FROM archive_category WHERE id = ?",
+                arrayOf(id),
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
 
     private fun activePresetRootCount(): Int =
-        database.openHelper.writableDatabase.query(
-            "SELECT COUNT(*) FROM archive_category " +
-                "WHERE library = 'INVENTORY' AND parent_id IS NULL " +
-                "AND status = 'ACTIVE' AND id NOT LIKE 'legacy-%'",
-        ).use { cursor ->
-            cursor.moveToFirst()
-            cursor.getInt(0)
-        }
+        database.openHelper.writableDatabase
+            .query(
+                "SELECT COUNT(*) FROM archive_category " +
+                    "WHERE library = 'INVENTORY' AND parent_id IS NULL " +
+                    "AND status = 'ACTIVE' AND id NOT LIKE 'legacy-%'",
+            ).use { cursor ->
+                cursor.moveToFirst()
+                cursor.getInt(0)
+            }
 
     private companion object {
         const val NOW = 1_760_000_000_000L

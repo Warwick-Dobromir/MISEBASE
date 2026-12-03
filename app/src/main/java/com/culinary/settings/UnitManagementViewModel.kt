@@ -7,12 +7,12 @@ import com.culinary.core.domain.model.UnitDimension
 import com.culinary.core.domain.model.UnitId
 import com.culinary.core.domain.repository.UnitRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import javax.inject.Inject
 
 data class UnitManagementUiState(
@@ -24,11 +24,15 @@ data class UnitManagementUiState(
 @HiltViewModel
 class UnitManagementViewModel
     @Inject
-    constructor(private val repository: UnitRepository) : ViewModel() {
+    constructor(
+        private val repository: UnitRepository,
+    ) : ViewModel() {
         private val _uiState = MutableStateFlow(UnitManagementUiState())
         val uiState = _uiState.asStateFlow()
 
-        init { refresh() }
+        init {
+            refresh()
+        }
 
         fun refresh() {
             viewModelScope.launch {
@@ -82,7 +86,10 @@ class UnitManagementViewModel
             }
         }
 
-        fun setActive(unit: Unit, active: Boolean) {
+        fun setActive(
+            unit: Unit,
+            active: Boolean,
+        ) {
             viewModelScope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) { repository.setActive(unit.id, active) }

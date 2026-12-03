@@ -243,7 +243,10 @@ class ArchiveCategoryRepositoryImpl
                 Outcome.success(withPath(all.map { if (it.id == id) updated else it }, id))
             }
 
-        override suspend fun moveCategory(id: String, newParentId: String?): Outcome<ArchiveCategory> =
+        override suspend fun moveCategory(
+            id: String,
+            newParentId: String?,
+        ): Outcome<ArchiveCategory> =
             write {
                 val all = categoryDao.listAll()
                 val entity =
@@ -304,12 +307,13 @@ class ArchiveCategoryRepositoryImpl
                 }
                 // 排序界面隐藏测试分类；完整性校验必须与页面可见集合一致。
                 // 测试分类即使残留为 ACTIVE，也不能阻止正式分类排序。
-                val siblings = all.filter {
-                    it.status == EntityStatusDb.ACTIVE &&
-                        it.testBatch == null &&
-                        it.library == first.library &&
-                        it.parentId == first.parentId
-                }
+                val siblings =
+                    all.filter {
+                        it.status == EntityStatusDb.ACTIVE &&
+                            it.testBatch == null &&
+                            it.library == first.library &&
+                            it.parentId == first.parentId
+                    }
                 if (orderedIds.toSet() != siblings.map { it.id }.toSet()) {
                     return@write invalid("orderedIds", "the complete sibling list is required")
                 }
@@ -353,13 +357,17 @@ class ArchiveCategoryRepositoryImpl
             parentId: String?,
             excludeId: String?,
         ): Int =
-            all.filter { it.id != excludeId && it.library == library && it.parentId == parentId }
+            all
+                .filter { it.id != excludeId && it.library == library && it.parentId == parentId }
                 .maxOfOrNull { it.sortOrder }
                 ?.plus(1)
                 ?: 0
 
         /** `candidateId` 是否为 `rootId` 的后代；用于禁止把分类移动到自己的子树里。 */
-        private fun depthOf(all: List<ArchiveCategoryEntity>, id: String): Int {
+        private fun depthOf(
+            all: List<ArchiveCategoryEntity>,
+            id: String,
+        ): Int {
             val byId = all.associateBy { it.id }
             var cursor = byId[id]
             var depth = 0
@@ -370,10 +378,16 @@ class ArchiveCategoryRepositoryImpl
             return depth
         }
 
-        private fun subtreeDepth(all: List<ArchiveCategoryEntity>, rootId: String): Int {
+        private fun subtreeDepth(
+            all: List<ArchiveCategoryEntity>,
+            rootId: String,
+        ): Int {
             val children = all.filter { it.status == EntityStatusDb.ACTIVE }.groupBy { it.parentId }
-            fun visit(id: String, depth: Int): Int =
-                maxOf(depth, children[id].orEmpty().maxOfOrNull { visit(it.id, depth + 1) } ?: depth)
+
+            fun visit(
+                id: String,
+                depth: Int,
+            ): Int = maxOf(depth, children[id].orEmpty().maxOfOrNull { visit(it.id, depth + 1) } ?: depth)
             return visit(rootId, 1)
         }
 
@@ -402,8 +416,10 @@ class ArchiveCategoryRepositoryImpl
         private fun missing(id: String): Outcome<Nothing> =
             Outcome.failure(CulinaryError.NotFound(entity = "archive_category", id = id))
 
-        private fun invalid(field: String, rule: String): Outcome<Nothing> =
-            Outcome.failure(CulinaryError.Validation(field = field, rule = rule))
+        private fun invalid(
+            field: String,
+            rule: String,
+        ): Outcome<Nothing> = Outcome.failure(CulinaryError.Validation(field = field, rule = rule))
 
         private suspend fun <T> read(block: suspend () -> T): Outcome<T> =
             try {

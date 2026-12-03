@@ -1,10 +1,10 @@
 package com.culinary.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -25,8 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,9 +83,26 @@ fun HomeRoute(
     val planViewModel: PlanManagementViewModel = hiltViewModel()
     val persistentPlans by planViewModel.plans.collectAsStateWithLifecycle()
     val today = LocalDate.now(ZoneId.of("Asia/Hong_Kong")).toString()
-    val todayPlans = persistentPlans
-        .filter { it.plannedDate == null || it.plannedDate == today }
-        .map { plan -> HomePlan(id = plan.id, titleRes = null, completed = plan.completed, title = plan.title, kind = plan.kind.name, subtitle = listOf(plan.metadata.quantity, plan.metadata.unit).filter { it.isNotBlank() }.joinToString(" ").ifBlank { plan.metadata.category }, hasScheduledTime = plan.metadata.time.isNotBlank() && plan.metadata.time != "不指定") }
+    val todayPlans =
+        persistentPlans
+            .filter { it.plannedDate == null || it.plannedDate == today }
+            .map { plan ->
+                HomePlan(
+                    id = plan.id,
+                    titleRes = null,
+                    completed = plan.completed,
+                    title = plan.title,
+                    kind = plan.kind.name,
+                    subtitle =
+                        listOf(plan.metadata.quantity, plan.metadata.unit)
+                            .filter {
+                                it.isNotBlank()
+                            }.joinToString(" ")
+                            .ifBlank { plan.metadata.category },
+                    hasScheduledTime =
+                        plan.metadata.time.isNotBlank() && plan.metadata.time != "不指定",
+                )
+            }
     val expiryAlert by ExpiryAlertStore.alert.collectAsStateWithLifecycle()
 
     HomeScreen(
@@ -174,12 +191,19 @@ internal fun HomeScreen(
 
 /** 首页动态过期警戒：仅在扫描到仍有余额的过期批次时显示。 */
 @Composable
-private fun ExpiryAlertSection(alert: InventoryExpiryAlert, onClick: () -> Unit) {
+private fun ExpiryAlertSection(
+    alert: InventoryExpiryAlert,
+    onClick: () -> Unit,
+) {
     Column(
-        modifier = Modifier.fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.md),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.md),
+        verticalArrangement =
+            androidx.compose.foundation.layout.Arrangement
+                .spacedBy(4.dp),
     ) {
         Text(
             "库存效期警戒",
@@ -284,7 +308,11 @@ private fun TodayPreparationSection(
         if (state.totalPlanCount == 0 || state.completedPlanCount < state.totalPlanCount) {
             PlanProgressBar(
                 progress = state.planProgress,
-                modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal).padding(top = CulinarySpacing.sm),
+                modifier =
+                    Modifier
+                        .padding(
+                            horizontal = CulinarySpacing.pageHorizontal,
+                        ).padding(top = CulinarySpacing.sm),
             )
             Spacer(modifier = Modifier.height(CulinarySpacing.xs))
         }
@@ -298,12 +326,13 @@ private fun TodayPreparationSection(
                         text = heading,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(
-                            start = CulinarySpacing.pageHorizontal,
-                            end = CulinarySpacing.pageHorizontal,
-                            top = CulinarySpacing.md,
-                            bottom = CulinarySpacing.xxs,
-                        ),
+                        modifier =
+                            Modifier.padding(
+                                start = CulinarySpacing.pageHorizontal,
+                                end = CulinarySpacing.pageHorizontal,
+                                top = CulinarySpacing.md,
+                                bottom = CulinarySpacing.xxs,
+                            ),
                     )
                     grouped.forEach { plan ->
                         AnimatedVisibility(
@@ -316,7 +345,11 @@ private fun TodayPreparationSection(
                     if (sectionCompleted) {
                         Text(
                             "此区域所有任务已完成",
-                            modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.sm),
+                            modifier =
+                                Modifier.padding(
+                                    horizontal = CulinarySpacing.pageHorizontal,
+                                    vertical = CulinarySpacing.sm,
+                                ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
                         )
@@ -463,11 +496,19 @@ private fun PlanRow(
                     textDecoration = if (plan.completed) TextDecoration.LineThrough else TextDecoration.None,
                 )
                 if (plan.hasScheduledTime && !plan.completed) {
-                    Text("!", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        "!",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
                 }
             }
             plan.subtitle?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

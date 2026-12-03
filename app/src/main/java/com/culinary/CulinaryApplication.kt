@@ -47,11 +47,12 @@ class CulinaryApplication : Application() {
     }
 
     private fun registerCalendarObserver() {
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                StartupCalendarScheduler.enqueueRefresh(this@CulinaryApplication, force = true)
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    StartupCalendarScheduler.enqueueRefresh(this@CulinaryApplication, force = true)
+                }
             }
-        }
         calendarObserver = observer
         contentResolver.registerContentObserver(CalendarContract.Events.CONTENT_URI, true, observer)
         contentResolver.registerContentObserver(CalendarContract.Calendars.CONTENT_URI, true, observer)

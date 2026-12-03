@@ -21,7 +21,8 @@ object ExpiryAlertStore {
 
     fun initialize(context: Context) {
         if (!::preferences.isInitialized) {
-            preferences = context.applicationContext.getSharedPreferences("inventory_expiry_alert", Context.MODE_PRIVATE)
+            preferences =
+                context.applicationContext.getSharedPreferences("inventory_expiry_alert", Context.MODE_PRIVATE)
             _alert.value = read()
         }
     }
@@ -31,7 +32,8 @@ object ExpiryAlertStore {
         if (alert == null) {
             preferences.edit().clear().apply()
         } else {
-            preferences.edit()
+            preferences
+                .edit()
                 .putInt(KEY_PRODUCTS, alert.expiredProductCount)
                 .putInt(KEY_BATCHES, alert.expiredBatchCount)
                 .putInt(KEY_NEAR, alert.nearExpiryBatchCount)
@@ -54,7 +56,12 @@ object ExpiryAlertStore {
             expiredBatchCount = batches,
             nearExpiryBatchCount = near,
             attentionBatchCount = attention,
-            archiveNames = preferences.getStringSet(KEY_NAMES, emptySet()).orEmpty().toList().sorted(),
+            archiveNames =
+                preferences
+                    .getStringSet(KEY_NAMES, emptySet())
+                    .orEmpty()
+                    .toList()
+                    .sorted(),
             scannedAtMillis = preferences.getLong(KEY_SCANNED_AT, 0L),
         )
     }

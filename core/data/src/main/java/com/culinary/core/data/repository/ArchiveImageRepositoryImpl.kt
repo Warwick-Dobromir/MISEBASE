@@ -58,25 +58,28 @@ class ArchiveImageRepositoryImpl
                 if (bytes.isEmpty() || mimeType !in setOf("image/jpeg", "image/png", "image/webp")) {
                     return Outcome.failure(CulinaryError.Validation(field = "ingredient.image", rule = "invalid image"))
                 }
-                val stored = when (val result = imageFileStorage.store(bytes, mimeType)) {
-                    is Outcome.Failure -> return result
-                    is Outcome.Success -> result.value
-                }
-                imageAssetDao.listByOwner(ImageOwnerTypeDb.INGREDIENT.name, ingredientId)
+                val stored =
+                    when (val result = imageFileStorage.store(bytes, mimeType)) {
+                        is Outcome.Failure -> return result
+                        is Outcome.Success -> result.value
+                    }
+                imageAssetDao
+                    .listByOwner(ImageOwnerTypeDb.INGREDIENT.name, ingredientId)
                     .filter { it.role == ImageRoleDb.PRIMARY }
                     .forEach { imageAssetDao.softDelete(it.id, clock.now().toEpochMilli()) }
-                val entity = ImageAssetEntity(
-                    id = idGenerator.newId(),
-                    ownerType = ImageOwnerTypeDb.INGREDIENT,
-                    ownerId = ingredientId,
-                    role = ImageRoleDb.PRIMARY,
-                    relativePath = stored.relativePath,
-                    mimeType = mimeType,
-                    byteSize = stored.sizeBytes,
-                    sha256 = stored.sha256,
-                    sortOrder = 0,
-                    createdAt = clock.now().toEpochMilli(),
-                )
+                val entity =
+                    ImageAssetEntity(
+                        id = idGenerator.newId(),
+                        ownerType = ImageOwnerTypeDb.INGREDIENT,
+                        ownerId = ingredientId,
+                        role = ImageRoleDb.PRIMARY,
+                        relativePath = stored.relativePath,
+                        mimeType = mimeType,
+                        byteSize = stored.sizeBytes,
+                        sha256 = stored.sha256,
+                        sortOrder = 0,
+                        createdAt = clock.now().toEpochMilli(),
+                    )
                 imageAssetDao.insert(entity)
                 Outcome.success(
                     ArchiveImage(
@@ -90,30 +93,35 @@ class ArchiveImageRepositoryImpl
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                Outcome.failure(CulinaryError.Data(
-                    message = "ingredient image write failed",
-                    code = ErrorCode.FILE_001,
-                    retryable = true,
-                    cause = e,
-                ))
+                Outcome.failure(
+                    CulinaryError.Data(
+                        message = "ingredient image write failed",
+                        code = ErrorCode.FILE_001,
+                        retryable = true,
+                        cause = e,
+                    ),
+                )
             }
         }
 
         override suspend fun delete(imageId: String): Outcome<Unit> {
             return try {
-                val entity = imageAssetDao.findById(imageId)
-                    ?: return Outcome.failure(CulinaryError.NotFound(entity = "image_asset", id = imageId))
+                val entity =
+                    imageAssetDao.findById(imageId)
+                        ?: return Outcome.failure(CulinaryError.NotFound(entity = "image_asset", id = imageId))
                 imageAssetDao.softDelete(imageId, clock.now().toEpochMilli())
                 imageFileStorage.delete(entity.relativePath)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                Outcome.failure(CulinaryError.Data(
-                    message = "ingredient image delete failed",
-                    code = ErrorCode.FILE_001,
-                    retryable = true,
-                    cause = e,
-                ))
+                Outcome.failure(
+                    CulinaryError.Data(
+                        message = "ingredient image delete failed",
+                        code = ErrorCode.FILE_001,
+                        retryable = true,
+                        cause = e,
+                    ),
+                )
             }
         }
 

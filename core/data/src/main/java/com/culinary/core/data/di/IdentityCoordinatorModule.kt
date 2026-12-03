@@ -21,6 +21,5 @@ object IdentityCoordinatorModule {
         repository: IdentityRepository,
         credentialVault: CredentialVault,
         clock: Clock,
-    ): IdentitySessionCoordinator =
-        IdentitySessionCoordinator(gateway, repository, credentialVault, clock)
+    ): IdentitySessionCoordinator = IdentitySessionCoordinator(gateway, repository, credentialVault, clock)
 }

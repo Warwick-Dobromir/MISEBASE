@@ -49,7 +49,12 @@ class KitchenSeedImporterTest {
         KitchenSeedImporter(
             seedReader = KitchenSeedReader { File("src/main/assets/kitchen_seed_v1.json").readText() },
             recipeImageRepository = NoopRecipeImageRepository,
-            ingredientRepository = IngredientRepositoryImpl(database.ingredientDao(), database.ingredientVersionDao(), clock),
+            ingredientRepository =
+                IngredientRepositoryImpl(
+                    database.ingredientDao(),
+                    database.ingredientVersionDao(),
+                    clock,
+                ),
             sauceRepository =
                 SauceRepositoryImpl(
                     database.sauceDao(),
@@ -90,20 +95,22 @@ class KitchenSeedImporterTest {
             purchaseOrderItemDao = database.purchaseOrderItemDao(),
             supplierDao = database.supplierDao(),
             unitDao = database.unitDao(),
-            studioSeedSeeder = KitchenStudioSeedSeeder(
-                recordDao = database.kitchenStudioRecordDao(),
-                categoryDao = database.archiveCategoryDao(),
-                assignmentDao = database.archiveCategoryAssignmentDao(),
-                ingredientRepository = IngredientRepositoryImpl(
-                    database.ingredientDao(),
-                    database.ingredientVersionDao(),
-                    clock,
+            studioSeedSeeder =
+                KitchenStudioSeedSeeder(
+                    recordDao = database.kitchenStudioRecordDao(),
+                    categoryDao = database.archiveCategoryDao(),
+                    assignmentDao = database.archiveCategoryAssignmentDao(),
+                    ingredientRepository =
+                        IngredientRepositoryImpl(
+                            database.ingredientDao(),
+                            database.ingredientVersionDao(),
+                            clock,
+                        ),
+                    unitRepository = UnitRepositoryImpl(database.unitDao(), database.ingredientUnitConversionDao()),
+                    metadataDao = database.appMetadataDao(),
+                    transactionRunner = transactionRunner,
+                    clock = clock,
                 ),
-                unitRepository = UnitRepositoryImpl(database.unitDao(), database.ingredientUnitConversionDao()),
-                metadataDao = database.appMetadataDao(),
-                transactionRunner = transactionRunner,
-                clock = clock,
-            ),
             clock = clock,
             logger = NoopLogger,
         )
@@ -247,8 +254,7 @@ class KitchenSeedImporterTest {
 
         override suspend fun read(imageId: String): ByteArray? = null
 
-        override suspend fun updateStepNumbers(images: List<Pair<String, Int>>): Outcome<Unit> =
-            Outcome.success(Unit)
+        override suspend fun updateStepNumbers(images: List<Pair<String, Int>>): Outcome<Unit> = Outcome.success(Unit)
     }
 
     private object NoopLogger : AppLogger {

@@ -9,17 +9,14 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -30,11 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NamedNavArgument
@@ -44,20 +39,13 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.dialog
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.culinary.R
 import com.culinary.chat.ChatDetailRoute
 import com.culinary.chat.ChatRoute
-import com.culinary.identity.IdentityContactsRoute
-import com.culinary.identity.IdentityOrganizationRoute
-import com.culinary.identity.IdentityEmployeesRoute
-import com.culinary.identity.IdentityRolesRoute
-import com.culinary.identity.IdentityProfileRoute
-import com.culinary.identity.IdentityRoutes
-import com.culinary.identity.IdentityWorkspaceRoute
 import com.culinary.cooking.CookingModeRoute
 import com.culinary.cooking.CookingRoute
 import com.culinary.cooking.CookingSource
@@ -75,11 +63,12 @@ import com.culinary.feature.inventory.ArchiveDetailRoute
 import com.culinary.feature.inventory.ArchiveDetailViewModel
 import com.culinary.feature.inventory.ArchiveEditRoute
 import com.culinary.feature.inventory.ArchiveListRoute
+import com.culinary.feature.inventory.BarcodePoolRoute
 import com.culinary.feature.inventory.BatchDetailRoute
 import com.culinary.feature.inventory.BatchHistoryRoute
 import com.culinary.feature.inventory.BatchListRoute
-import com.culinary.feature.inventory.BarcodePoolRoute
 import com.culinary.feature.inventory.CategoryManageRoute
+import com.culinary.feature.inventory.ExpiryActionRoute
 import com.culinary.feature.inventory.FreezeRoute
 import com.culinary.feature.inventory.InventoryCategoryRoute
 import com.culinary.feature.inventory.InventoryDetailRoute
@@ -87,12 +76,11 @@ import com.culinary.feature.inventory.InventoryHomeRoute
 import com.culinary.feature.inventory.InventoryLedgerRoute
 import com.culinary.feature.inventory.InventoryManagementRoute
 import com.culinary.feature.inventory.InventoryRoutes
-import com.culinary.feature.inventory.ExpiryActionRoute
 import com.culinary.feature.inventory.IssueRoute
 import com.culinary.feature.inventory.LedgerV9Route
 import com.culinary.feature.inventory.LocationRoute
-import com.culinary.feature.inventory.PrintPreviewRoute
 import com.culinary.feature.inventory.PendingStockRoute
+import com.culinary.feature.inventory.PrintPreviewRoute
 import com.culinary.feature.inventory.ReceiptRoute
 import com.culinary.feature.inventory.RecycleRoute
 import com.culinary.feature.inventory.RequirementPlanRoute
@@ -104,6 +92,12 @@ import com.culinary.feature.recipes.RecipeDetailRoute
 import com.culinary.feature.recipes.RecipeEditorRoute
 import com.culinary.feature.recipes.RecipesRoute
 import com.culinary.feature.recipes.RecipesRoutes
+import com.culinary.feature.sauces.SauceDetailRoute
+import com.culinary.feature.sauces.SauceEditorRoute
+import com.culinary.feature.sauces.SaucesRoute
+import com.culinary.feature.sauces.SaucesRoutes
+import com.culinary.feature.scan.ArchiveBarcodeScanRoute
+import com.culinary.feature.scan.ScanRoute
 import com.culinary.frontoffice.FRONT_OFFICE_HOME_ROUTE
 import com.culinary.frontoffice.FRONT_OFFICE_ORDERS_ROUTE
 import com.culinary.frontoffice.FRONT_OFFICE_SERVICE_ROUTE
@@ -111,35 +105,27 @@ import com.culinary.frontoffice.FRONT_OFFICE_TABLES_ROUTE
 import com.culinary.frontoffice.FrontOfficeHomeRoute
 import com.culinary.frontoffice.FrontOfficeModuleRoute
 import com.culinary.frontoffice.FrontOfficeRoutes
-import com.culinary.feature.sauces.SauceDetailRoute
-import com.culinary.feature.sauces.SauceEditorRoute
-import com.culinary.feature.sauces.SaucesRoute
-import com.culinary.feature.sauces.SaucesRoutes
-import com.culinary.feature.scan.ArchiveBarcodeScanRoute
-import com.culinary.feature.scan.ScanMode
-import com.culinary.feature.scan.ScanRoute
 import com.culinary.home.HOME_PLACEHOLDER_ROUTE
 import com.culinary.home.HOME_PLACEHOLDER_SECTION_ARG
 import com.culinary.home.HOME_PURCHASE_DETAIL_ROUTE
 import com.culinary.home.HOME_PURCHASE_ID_ARG
+import com.culinary.home.HOME_TIMER_ROUTE
 import com.culinary.home.HomePlaceholderRoute
 import com.culinary.home.HomePlaceholderSection
-import com.culinary.home.HomePurchasePlaceholderRoute
-import com.culinary.home.HOME_TIMER_ROUTE
-import com.culinary.home.TimerOverlayService
 import com.culinary.home.HomeRoute
 import com.culinary.home.HomeTimerRoute
 import com.culinary.home.PurchaseCreateRoute
-import com.culinary.home.PurchaseListRoute
 import com.culinary.home.PurchaseDetailRoute
-import com.culinary.plans.AddPlanRoute
-import com.culinary.plans.AllPlansRoute
-import com.culinary.plans.PlanDetailRoute
-import com.culinary.plans.PlanRecycleBinRoute
-import com.culinary.plans.planDetailRoute
-import com.culinary.plans.planEditRoute
-import com.culinary.home.homePlaceholderRoute
+import com.culinary.home.PurchaseListRoute
+import com.culinary.home.TimerOverlayService
 import com.culinary.home.homePurchaseDetailRoute
+import com.culinary.identity.IdentityContactsRoute
+import com.culinary.identity.IdentityEmployeesRoute
+import com.culinary.identity.IdentityOrganizationRoute
+import com.culinary.identity.IdentityProfileRoute
+import com.culinary.identity.IdentityRolesRoute
+import com.culinary.identity.IdentityRoutes
+import com.culinary.identity.IdentityWorkspaceRoute
 import com.culinary.kitchen.KitchenRoute
 import com.culinary.kitchen.archive.ArchiveLibraryRoute
 import com.culinary.kitchen.archive.KITCHEN_REFERENCE_DETAIL_ROUTE
@@ -147,30 +133,36 @@ import com.culinary.kitchen.archive.KITCHEN_REFERENCE_EDIT_ROUTE
 import com.culinary.kitchen.archive.KITCHEN_REFERENCE_ID_ARG
 import com.culinary.kitchen.archive.KITCHEN_REFERENCE_KIND_ARG
 import com.culinary.kitchen.archive.KITCHEN_REFERENCE_NEW_ROUTE
-import com.culinary.kitchen.archive.KitchenArchiveSection
-import com.culinary.kitchen.archive.KitchenReferenceDetailRoute
-import com.culinary.kitchen.archive.KitchenStudioRecordRoute
-import com.culinary.kitchen.archive.KITCHEN_STUDIO_KIND_ARG
-import com.culinary.kitchen.archive.KITCHEN_STUDIO_ID_ARG
-import com.culinary.kitchen.archive.KITCHEN_STUDIO_NEW_ROUTE
 import com.culinary.kitchen.archive.KITCHEN_STUDIO_DETAIL_ROUTE
 import com.culinary.kitchen.archive.KITCHEN_STUDIO_EDIT_ROUTE
-import com.culinary.kitchen.archive.kitchenStudioNewRoute
-import com.culinary.kitchen.archive.kitchenStudioDetailRoute
-import com.culinary.kitchen.archive.kitchenStudioEditRoute
+import com.culinary.kitchen.archive.KITCHEN_STUDIO_ID_ARG
+import com.culinary.kitchen.archive.KITCHEN_STUDIO_KIND_ARG
+import com.culinary.kitchen.archive.KITCHEN_STUDIO_NEW_ROUTE
+import com.culinary.kitchen.archive.KitchenArchiveSection
+import com.culinary.kitchen.archive.KitchenReferenceDetailRoute
 import com.culinary.kitchen.archive.KitchenReferenceEditorRoute
+import com.culinary.kitchen.archive.KitchenStudioRecordRoute
 import com.culinary.kitchen.archive.kitchenReferenceDetailRoute
 import com.culinary.kitchen.archive.kitchenReferenceEditRoute
 import com.culinary.kitchen.archive.kitchenReferenceNewRoute
 import com.culinary.kitchen.archive.kitchenReferenceTypeFromRoute
+import com.culinary.kitchen.archive.kitchenStudioDetailRoute
+import com.culinary.kitchen.archive.kitchenStudioEditRoute
+import com.culinary.kitchen.archive.kitchenStudioNewRoute
 import com.culinary.kitchen.archive.toArchiveSection
 import com.culinary.kitchen.archive.toReferenceType
-import com.culinary.settings.SettingsRoute
-import com.culinary.settings.WorkNotificationsRoute
-import com.culinary.settings.PendingTasksRoute
+import com.culinary.plans.AddPlanRoute
+import com.culinary.plans.AllPlansRoute
+import com.culinary.plans.PlanDetailRoute
+import com.culinary.plans.PlanRecycleBinRoute
+import com.culinary.plans.planDetailRoute
+import com.culinary.plans.planEditRoute
 import com.culinary.settings.LeaveShiftApprovalRoute
+import com.culinary.settings.PendingTasksRoute
 import com.culinary.settings.ScheduleManagementRoute
+import com.culinary.settings.SettingsRoute
 import com.culinary.settings.UnitManagementRoute
+import com.culinary.settings.WorkNotificationsRoute
 
 /**
  * 应用导航外壳。
@@ -376,9 +368,10 @@ internal fun AppTopBar(
         CenterAlignedTopAppBar(
             title = titleContent,
             navigationIcon = navigationContent,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-            ),
+            colors =
+                TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
         )
     } else {
         TopAppBar(
@@ -392,9 +385,10 @@ internal fun AppTopBar(
                 }
             },
             navigationIcon = navigationContent,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-            ),
+            colors =
+                TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
         )
     }
 }
@@ -541,10 +535,11 @@ private fun NavGraphBuilder.planGraph(navController: NavHostController) {
     }
     composable(
         route = PLAN_EDIT_ROUTE,
-        arguments = listOf(
-            navArgument("planId") { type = NavType.StringType },
-            navArgument("kind") { type = NavType.StringType },
-        ),
+        arguments =
+            listOf(
+                navArgument("planId") { type = NavType.StringType },
+                navArgument("kind") { type = NavType.StringType },
+            ),
     ) { entry ->
         AddPlanRoute(
             planId = entry.arguments?.getString("planId"),
@@ -754,7 +749,11 @@ private fun NavGraphBuilder.sauceGraph(navController: NavHostController) {
             .collectAsStateWithLifecycle()
         SauceDetailRoute(
             onEdit = { sauceId -> navController.navigate(SaucesRoutes.edit(sauceId)) },
-            onIssue = { _ -> navController.navigate(InventoryRoutes.archiveIssue(sauceId = entry.arguments?.getString(SaucesRoutes.ARG_SAUCE_ID))) },
+            onIssue = { _ ->
+                navController.navigate(
+                    InventoryRoutes.archiveIssue(sauceId = entry.arguments?.getString(SaucesRoutes.ARG_SAUCE_ID)),
+                )
+            },
             onOpenRelation = navController::openKitchenRelated,
             onBack = { navController.popBackStack() },
             onStartTimer = { stepNo ->
@@ -810,7 +809,9 @@ private fun NavGraphBuilder.recipeGraph(navController: NavHostController) {
             .collectAsStateWithLifecycle()
         RecipeDetailRoute(
             onEdit = { id -> navController.navigate(RecipesRoutes.edit(id)) },
-            onIssue = { versionId -> navController.navigate(InventoryRoutes.archiveIssue(recipeVersionId = versionId)) },
+            onIssue = { versionId ->
+                navController.navigate(InventoryRoutes.archiveIssue(recipeVersionId = versionId))
+            },
             onOpenRelation = navController::openKitchenRelated,
             onBack = { navController.popBackStack() },
             onStartTimer = { stepNo ->
@@ -913,7 +914,9 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
             onBack = { navController.popBackStack() },
             onReceipt = { archiveId -> navController.navigate(InventoryRoutes.receipt(archiveId)) },
             onIssue = { archiveId -> navController.navigate(InventoryRoutes.issue(archiveId)) },
-            onStocktake = { archiveId -> navController.navigate(InventoryRoutes.stocktake(scope = "ARCHIVE", scopeRef = archiveId)) },
+            onStocktake = { archiveId ->
+                navController.navigate(InventoryRoutes.stocktake(scope = "ARCHIVE", scopeRef = archiveId))
+            },
             onScanBarcode = { currentBarcode ->
                 navController.currentBackStackEntry?.savedStateHandle?.set("archive_barcode_current", currentBarcode)
                 navController.navigate(ARCHIVE_BARCODE_SCAN_ROUTE)
@@ -1032,15 +1035,17 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
     }
     dialog(
         route = InventoryRoutes.ARCHIVE_ISSUE,
-        arguments = listOf(
-            nullableString(InventoryRoutes.ARG_ARCHIVE_ID),
-            nullableString(InventoryRoutes.ARG_RECIPE_VERSION_ID),
-            nullableString(InventoryRoutes.ARG_SAUCE_ID),
-        ),
-        dialogProperties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+        arguments =
+            listOf(
+                nullableString(InventoryRoutes.ARG_ARCHIVE_ID),
+                nullableString(InventoryRoutes.ARG_RECIPE_VERSION_ID),
+                nullableString(InventoryRoutes.ARG_SAUCE_ID),
+            ),
+        dialogProperties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
     ) {
         IssueRoute(
             onBack = { navController.popBackStack() },
@@ -1302,6 +1307,7 @@ private fun NavHostController.resetToHomeIfRestored() {
 }
 
 /** 进程级一次性标记；进程被杀后自然重置。 */
+
 /** 制作模式返回详情页时携带的原始步骤序号（1 起）。 */
 private const val DETAIL_RETURN_STEP_KEY: String = "detailReturnStep"
 
@@ -1314,7 +1320,6 @@ private object NavigationProcessState {
         return true
     }
 }
-
 
 private fun NavGraphBuilder.kitchenStudioGraph(navController: NavHostController) {
     composable(
@@ -1332,10 +1337,11 @@ private fun NavGraphBuilder.kitchenStudioGraph(navController: NavHostController)
     }
     composable(
         route = KITCHEN_STUDIO_DETAIL_ROUTE,
-        arguments = listOf(
-            navArgument(KITCHEN_STUDIO_KIND_ARG) { type = NavType.StringType },
-            navArgument(KITCHEN_STUDIO_ID_ARG) { type = NavType.StringType },
-        ),
+        arguments =
+            listOf(
+                navArgument(KITCHEN_STUDIO_KIND_ARG) { type = NavType.StringType },
+                navArgument(KITCHEN_STUDIO_ID_ARG) { type = NavType.StringType },
+            ),
     ) { entry ->
         val kind = entry.arguments?.getString(KITCHEN_STUDIO_KIND_ARG).orEmpty()
         val id = entry.arguments?.getString(KITCHEN_STUDIO_ID_ARG).orEmpty()
@@ -1350,10 +1356,11 @@ private fun NavGraphBuilder.kitchenStudioGraph(navController: NavHostController)
     }
     composable(
         route = KITCHEN_STUDIO_EDIT_ROUTE,
-        arguments = listOf(
-            navArgument(KITCHEN_STUDIO_KIND_ARG) { type = NavType.StringType },
-            navArgument(KITCHEN_STUDIO_ID_ARG) { type = NavType.StringType },
-        ),
+        arguments =
+            listOf(
+                navArgument(KITCHEN_STUDIO_KIND_ARG) { type = NavType.StringType },
+                navArgument(KITCHEN_STUDIO_ID_ARG) { type = NavType.StringType },
+            ),
     ) { entry ->
         KitchenStudioRecordRoute(
             kind = entry.arguments?.getString(KITCHEN_STUDIO_KIND_ARG).orEmpty(),

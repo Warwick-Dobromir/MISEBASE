@@ -22,10 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -80,20 +80,23 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun InitialPermissionGate(content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val preferences = remember(context) {
-        context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-    }
-    val requiredPermissions = remember {
-        buildList {
-            add(Manifest.permission.READ_CALENDAR)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
+    val preferences =
+        remember(context) {
+            context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        }
+    val requiredPermissions =
+        remember {
+            buildList {
+                add(Manifest.permission.READ_CALENDAR)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    add(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
         }
-    }
-    val missingPermissions = requiredPermissions.filter { permission ->
-        ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
-    }
+    val missingPermissions =
+        requiredPermissions.filter { permission ->
+            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+        }
     var gateComplete by remember {
         mutableStateOf(
             preferences.getBoolean(KEY_PERMISSION_PROMPTED, false) || missingPermissions.isEmpty(),
@@ -110,9 +113,10 @@ private fun InitialPermissionGate(content: @Composable () -> Unit) {
     } else {
         PermissionIntroduction(
             onContinue = {
-                val pending = requiredPermissions.filter { permission ->
-                    ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
-                }
+                val pending =
+                    requiredPermissions.filter { permission ->
+                        ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+                    }
                 preferences.edit().putBoolean(KEY_PERMISSION_PROMPTED, true).apply()
                 if (pending.isEmpty()) {
                     gateComplete = true

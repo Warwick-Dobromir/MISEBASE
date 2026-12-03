@@ -48,8 +48,8 @@ import com.culinary.startup.StartupLoadingScreen
 import com.culinary.startup.StartupViewModel
 import com.culinary.update.AppUpdateManager
 import com.culinary.update.AvailableAppUpdate
-import java.io.File
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * 应用外壳：品牌动画、账户会话恢复与数据检查并行；全部就绪后通过中心扩散揭幕进入主界面。
@@ -68,8 +68,9 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
             if (uri != null) {
                 runCatching {
-                    val output = appContext.contentResolver.openOutputStream(uri)
-                        ?: error("Unable to open report destination")
+                    val output =
+                        appContext.contentResolver.openOutputStream(uri)
+                            ?: error("Unable to open report destination")
                     output.bufferedWriter(Charsets.UTF_8).use { it.write(pendingFailureReport) }
                 }.onSuccess {
                     Toast.makeText(context, "故障报告已导出", Toast.LENGTH_SHORT).show()
@@ -78,10 +79,11 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                 }
             }
         }
-    val greeting = remember(appContext) {
-        runCatching { StartupGreetingProvider.choose(appContext) }
-            .getOrDefault(DEFAULT_STARTUP_GREETING)
-    }
+    val greeting =
+        remember(appContext) {
+            runCatching { StartupGreetingProvider.choose(appContext) }
+                .getOrDefault(DEFAULT_STARTUP_GREETING)
+        }
     var brandSequenceFinished by remember { mutableStateOf(false) }
     val revealProgress = remember { Animatable(0f) }
     var homePrepared by remember { mutableStateOf(false) }
@@ -155,9 +157,10 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                 // 品牌动画结束后才初始化主页；首帧稳定后再开始中心揭幕。
                 if (brandSequenceFinished && !identityState.restoring) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CenterRevealShape(revealProgress.value)),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .clip(CenterRevealShape(revealProgress.value)),
                     ) {
                         IdentityGate(viewModel = identityViewModel) { CulinaryNavHost() }
                     }
@@ -178,11 +181,12 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                         detail = current.detail,
                         onRetry = viewModel::retry,
                         onExportReport = {
-                            pendingFailureReport = FailureReportExporter.build(
-                                context = appContext,
-                                reason = current.reason,
-                                detail = current.detail,
-                            )
+                            pendingFailureReport =
+                                FailureReportExporter.build(
+                                    context = appContext,
+                                    reason = current.reason,
+                                    detail = current.detail,
+                                )
                             reportLauncher.launch(
                                 "AVELOR-failure-report-${System.currentTimeMillis()}.txt",
                             )
@@ -218,9 +222,10 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                         }
                         if (downloadingUpdate) {
                             CircularProgressIndicator(
-                                modifier = Modifier
-                                    .padding(top = 12.dp)
-                                    .size(22.dp),
+                                modifier =
+                                    Modifier
+                                        .padding(top = 12.dp)
+                                        .size(22.dp),
                             )
                             Text("正在下载并校验安装包", modifier = Modifier.padding(top = 6.dp))
                         }
@@ -244,14 +249,15 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                                     )
                                     updateError = "请允许 MISEBASE 安装应用，返回后再次点击“安装更新”。"
                                 } else {
-                                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                        setDataAndType(
-                                            AppUpdateManager.installUri(context, apk),
-                                            "application/vnd.android.package-archive",
-                                        )
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
+                                    val installIntent =
+                                        Intent(Intent.ACTION_VIEW).apply {
+                                            setDataAndType(
+                                                AppUpdateManager.installUri(context, apk),
+                                                "application/vnd.android.package-archive",
+                                            )
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
                                     context.startActivity(installIntent)
                                 }
                             } else {
@@ -270,18 +276,18 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                                                 )
                                                 updateError = "安装包已下载。请允许 MISEBASE 安装应用，返回后点击“安装更新”。"
                                             } else {
-                                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                                    setDataAndType(
-                                                        AppUpdateManager.installUri(context, file),
-                                                        "application/vnd.android.package-archive",
-                                                    )
-                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
+                                                val installIntent =
+                                                    Intent(Intent.ACTION_VIEW).apply {
+                                                        setDataAndType(
+                                                            AppUpdateManager.installUri(context, file),
+                                                            "application/vnd.android.package-archive",
+                                                        )
+                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    }
                                                 context.startActivity(installIntent)
                                             }
-                                        }
-                                        .onFailure { error ->
+                                        }.onFailure { error ->
                                             updateError = error.message ?: "更新下载失败，请稍后重试。"
                                         }
                                     downloadingUpdate = false

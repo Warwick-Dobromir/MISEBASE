@@ -5,15 +5,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.common.Outcome
-import com.culinary.diagnostics.FailureLogStore
 import com.culinary.core.data.kitchen.KitchenArchiveCategory
 import com.culinary.core.data.kitchen.KitchenArchiveEntry
 import com.culinary.core.data.kitchen.KitchenArchiveKind
 import com.culinary.core.data.kitchen.KitchenArchiveReader
 import com.culinary.core.domain.model.ArchiveLibrary
 import com.culinary.core.domain.repository.ArchiveCategoryRepository
+import com.culinary.diagnostics.FailureLogStore
 import com.culinary.navigation.LIBRARY_TAB_ARG
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +22,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 data class ArchiveCategoryFeedback(
@@ -78,10 +78,13 @@ class ArchiveLibraryViewModel
             savedStateHandle["${key}_offset"] = offset.coerceAtLeast(0)
         }
 
-        private fun scrollPositionKey(categoryId: String?, searchQuery: String?): String {
+        private fun scrollPositionKey(
+            categoryId: String?,
+            searchQuery: String?,
+        ): String {
             val categoryKey = categoryId ?: "root"
             val modeKey = searchQuery?.let { "search_${it.hashCode()}" } ?: "list"
-            return "archive_scroll_${section.name}_${categoryKey}_${modeKey}"
+            return "archive_scroll_${section.name}_${categoryKey}_$modeKey"
         }
 
         /** 在当前资料库根目录或指定分类下新建子库；厨房首页不提供分类编辑入口。 */

@@ -1,5 +1,8 @@
 package com.culinary.startup
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,15 +19,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -33,9 +35,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import com.culinary.R
 import com.culinary.core.data.startup.RecoveryReason
 import com.culinary.core.designsystem.component.CulinaryButton
@@ -91,9 +90,10 @@ fun StartupLoadingScreen(
     ) {
         Text(
             text = stringResource(R.string.app_name),
-            modifier = Modifier
-                .centerOutReveal(wordmarkReveal.value)
-                .graphicsLayer { alpha = wordmarkReveal.value },
+            modifier =
+                Modifier
+                    .centerOutReveal(wordmarkReveal.value)
+                    .graphicsLayer { alpha = wordmarkReveal.value },
             color = MaterialTheme.colorScheme.secondary,
             fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.Normal,
@@ -118,9 +118,10 @@ fun StartupLoadingScreen(
         ) {
             Text(
                 text = greeting,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .topDownReveal(firstMessageReveal.value),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .topDownReveal(firstMessageReveal.value),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 16.sp,
                 letterSpacing = 0.3.sp,
@@ -169,22 +170,24 @@ internal class CenterRevealShape(
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        val radius = sqrt(
-            (size.width / 2f) * (size.width / 2f) +
-                (size.height / 2f) * (size.height / 2f),
-        ) * progress.coerceIn(0f, 1f)
+        val radius =
+            sqrt(
+                (size.width / 2f) * (size.width / 2f) +
+                    (size.height / 2f) * (size.height / 2f),
+            ) * progress.coerceIn(0f, 1f)
         val centerX = size.width / 2f
         val centerY = size.height / 2f
-        val path = Path().apply {
-            addOval(
-                Rect(
-                    left = centerX - radius,
-                    top = centerY - radius,
-                    right = centerX + radius,
-                    bottom = centerY + radius,
-                ),
-            )
-        }
+        val path =
+            Path().apply {
+                addOval(
+                    Rect(
+                        left = centerX - radius,
+                        top = centerY - radius,
+                        right = centerX + radius,
+                        bottom = centerY + radius,
+                    ),
+                )
+            }
         return Outline.Generic(path)
     }
 }

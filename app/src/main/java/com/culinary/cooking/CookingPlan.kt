@@ -43,11 +43,13 @@ object CookingPlan {
     }
 
     /** 进度以所选起点之后的完整工序为基准，无计时步骤同样计入。 */
-    fun progress(number: Int, total: Int): Float {
+    fun progress(
+        number: Int,
+        total: Int,
+    ): Float {
         if (total <= 0) return 0f
         return (number.toFloat() / total.toFloat()).coerceIn(0f, 1f)
     }
 
-    fun presetLabel(seconds: Int): String =
-        if (seconds > 0) "预设时间 · " + KitchenTime.describe(seconds) else "无预设时间"
+    fun presetLabel(seconds: Int): String = if (seconds > 0) "预设时间 · " + KitchenTime.describe(seconds) else "无预设时间"
 }

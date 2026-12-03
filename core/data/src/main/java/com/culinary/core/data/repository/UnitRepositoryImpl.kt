@@ -46,28 +46,33 @@ class UnitRepositoryImpl
             )
         }
 
-        override suspend fun setActive(id: UnitId, active: Boolean) {
+        override suspend fun setActive(
+            id: UnitId,
+            active: Boolean,
+        ) {
             unitDao.setActive(id.value, active)
         }
 
         override suspend fun conversionsFor(ingredientId: IngredientId): List<IngredientUnitConversion> =
             conversionDao.listByIngredient(ingredientId.value).map(UnitMapper::toDomain)
 
-        private fun Unit.toEntity(isActive: Boolean, sortOrder: Int) =
-            UnitEntity(
-                id = id.value,
-                code = code,
-                name = name,
-                symbol = symbol,
-                dimension = dimension.toDb(),
-                baseFactor = baseFactor,
-                isBase = isBase,
-                isApproximate = isApproximate,
-                displayPrecision = displayPrecision,
-                isActive = isActive,
-                sortOrder = sortOrder,
-                createdAt = System.currentTimeMillis(),
-            )
+        private fun Unit.toEntity(
+            isActive: Boolean,
+            sortOrder: Int,
+        ) = UnitEntity(
+            id = id.value,
+            code = code,
+            name = name,
+            symbol = symbol,
+            dimension = dimension.toDb(),
+            baseFactor = baseFactor,
+            isBase = isBase,
+            isApproximate = isApproximate,
+            displayPrecision = displayPrecision,
+            isActive = isActive,
+            sortOrder = sortOrder,
+            createdAt = System.currentTimeMillis(),
+        )
 
         private fun UnitDimension.toDb(): UnitDimensionDb =
             when (this) {

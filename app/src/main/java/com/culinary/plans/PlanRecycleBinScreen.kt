@@ -41,8 +41,11 @@ private object PlanRecyclePassword {
     fun verify(candidate: String): Boolean {
         val spec = PBEKeySpec(candidate.toCharArray(), Base64.decode(SALT, Base64.DEFAULT), ITERATIONS, 256)
         return try {
-            val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(spec).encoded
+            val actual =
+                SecretKeyFactory
+                    .getInstance("PBKDF2WithHmacSHA256")
+                    .generateSecret(spec)
+                    .encoded
             MessageDigest.isEqual(actual, Base64.decode(HASH, Base64.DEFAULT))
         } finally {
             spec.clearPassword()
@@ -62,7 +65,11 @@ fun PlanRecycleBinRoute(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
         Text("计划回收站", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(6.dp))
-        Text("制作计划与工作计划独立归档", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "制作计划与工作计划独立归档",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(20.dp))
         Text("制作计划", style = MaterialTheme.typography.titleMedium)
         RecyclePlanGroup(completed.filter { it.kind == PlanKind.PRODUCTION }, onRestore = viewModel::restore) { plan ->
@@ -70,7 +77,9 @@ fun PlanRecycleBinRoute(
                 viewModel.permanentlyDeleteAfterPassword(plan)
                 password = ""
                 error = null
-            } else error = "密码不正确"
+            } else {
+                error = "密码不正确"
+            }
         }
         Spacer(Modifier.height(22.dp))
         Text("工作计划", style = MaterialTheme.typography.titleMedium)
@@ -79,13 +88,18 @@ fun PlanRecycleBinRoute(
                 viewModel.permanentlyDeleteAfterPassword(plan)
                 password = ""
                 error = null
-            } else error = "密码不正确"
+            } else {
+                error = "密码不正确"
+            }
         }
         Spacer(Modifier.height(24.dp))
         Text("永久删除验证", style = MaterialTheme.typography.labelMedium)
         OutlinedTextField(
             value = password,
-            onValueChange = { password = it; error = null },
+            onValueChange = {
+                password = it
+                error = null
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("输入回收站密码") },
             singleLine = true,
@@ -94,7 +108,11 @@ fun PlanRecycleBinRoute(
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
         Spacer(Modifier.height(16.dp))
-        Text("密码只能通过修改源码中的验证摘要并重新构建软件来更换。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "密码只能通过修改源码中的验证摘要并重新构建软件来更换。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         TextButton(onClick = onBack) { Text("返回") }
     }
 }
@@ -108,15 +126,26 @@ private fun RecyclePlanGroup(
     if (items.isEmpty()) {
         Spacer(Modifier.height(8.dp))
         Text("暂无已完成计划", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    } else items.forEach { plan ->
-        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(plan.title, style = MaterialTheme.typography.bodyLarge)
-            plan.plannedDate?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Row {
-                TextButton(onClick = { onRestore(plan) }) { Text("恢复") }
-                TextButton(onClick = { onDelete(plan) }) { Text("永久删除") }
+    } else {
+        items.forEach { plan ->
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(plan.title, style = MaterialTheme.typography.bodyLarge)
+                plan.plannedDate?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row {
+                    TextButton(onClick = { onRestore(plan) }) { Text("恢复") }
+                    TextButton(onClick = { onDelete(plan) }) { Text("永久删除") }
+                }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
