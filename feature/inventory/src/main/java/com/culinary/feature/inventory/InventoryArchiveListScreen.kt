@@ -351,10 +351,11 @@ private fun ArchiveListRowItem(
             }
             Spacer(modifier = Modifier.width(CulinarySpacing.md))
             Column(horizontalAlignment = Alignment.End) {
+                val issueFactor = row.archive.issueUnitsPerStockUnit
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = if (row.archive.issueUnitId != null && row.archive.issueUnitsPerStockUnit != null && row.archive.issueUnitsPerStockUnit > 0.0) {
-                            formatThirdTierStock(row.available, row.archive.stockUnit.symbol, row.archive.issueUnitSymbol.orEmpty(), row.archive.issueUnitsPerStockUnit)
+                        text = if (row.archive.issueUnitId != null && issueFactor != null && issueFactor > 0.0) {
+                            formatThirdTierStock(row.available, row.archive.stockUnit.symbol, row.archive.issueUnitSymbol.orEmpty(), issueFactor)
                         } else formatAmount(row.available),
                         style = CulinaryTextStyles.numeralM,
                         color = MaterialTheme.colorScheme.onSurface,
