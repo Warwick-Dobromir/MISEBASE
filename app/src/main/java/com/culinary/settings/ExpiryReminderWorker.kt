@@ -24,215 +24,152 @@ import com.culinary.core.database.entity.InventoryCapacityCellEntity
 import com.culinary.core.domain.model.CapacityCellSnapshot
 import com.culinary.core.domain.model.CapacityUnitAllocator
 import com.culinary.core.domain.model.ExpiryCapacityZone
-import kotlinx.coroutines.CancellationException
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CancellationException
 
-class ExpiryReminderWorker(
-    context: Context,
-    parameters: WorkerParameters,
-) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result =
-        try {
-            ExpiryReminderDiagnostics.record(applicationContext, "SCAN_STARTED", "expiry reminder worker started")
-            applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE, "后台扫描任务已启动")
-                .putLong(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE_AT, System.currentTimeMillis())
-                .apply()
-            val writeExecutor = Executors.newSingleThreadExecutor()
-            val readExecutor = Executors.newFixedThreadPool(2)
-            val db = DatabaseFactory.create(applicationContext, writeExecutor, readExecutor)
-            val result =
-                try {
-                    val archives = db.inventoryArchiveDao().listActive().associateBy { it.id }
-                    val batches = db.inventoryBatchDao().listLive().filter { it.quantityOnHand > 0.0 }
-                    val today = LocalDate.now()
-                    batches.forEach { batch ->
-                        val archive = batch.archiveId?.let(archives::get) ?: return@forEach
-                        val expiry =
-                            expiryDate(
-                                batch.productionDate,
-                                batch.expiryDate,
-                                if (archive.shelfLifeEnabled) {
-                                    archive.defaultShelfLifeValue
-                                        ?: archive.shelfLifeDays
-                                } else {
-                                    null
-                                },
-                                if (archive.shelfLifeEnabled) {
-                                    archive.defaultShelfLifeUnit
-                                        ?: "DAY"
-                                } else {
-                                    null
-                                },
-                            )
-                        val zone = expiryZone(batch.productionDate, expiry, today)
-                        db.withTransaction {
-                            reclassifyCapacity(db, batch, archive.capacityUnitPerStockUnit, zone)
-                        }
-                    }
-                    val counts = mutableMapOf("过期" to 0, "临期" to 0, "关注" to 0)
-                    val productIds =
-                        mutableMapOf(
-                            "过期" to mutableSetOf<String>(),
-                            "临期" to mutableSetOf<String>(),
-                            "关注" to mutableSetOf<String>(),
-                        )
-                    batches.forEach { batch ->
-                        val archive = batch.archiveId?.let(archives::get) ?: return@forEach
-                        val expiry =
-                            expiryDate(
-                                batch.productionDate,
-                                batch.expiryDate,
-                                if (archive.shelfLifeEnabled) {
-                                    archive.defaultShelfLifeValue
-                                        ?: archive.shelfLifeDays
-                                } else {
-                                    null
-                                },
-                                if (archive.shelfLifeEnabled) {
-                                    archive.defaultShelfLifeUnit
-                                        ?: "DAY"
-                                } else {
-                                    null
-                                },
-                            )
-                                ?: return@forEach
-                        val zone = expiryZone(batch.productionDate, expiry, today)
-                        val label =
-                            when (zone) {
-                                ExpiryCapacityZone.EXPIRED -> "过期"
-                                ExpiryCapacityZone.NEAR_EXPIRY -> "临期"
-                                ExpiryCapacityZone.ATTENTION -> "关注"
-                                else -> null
-                            } ?: return@forEach
-                        counts[label] = counts.getValue(label) + 1
-                        productIds.getValue(label).add(archive.id)
-                    }
-                    counts to productIds
-                } finally {
-                    db.close()
-                    writeExecutor.shutdown()
-                    readExecutor.shutdown()
+class ExpiryReminderWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result = try {
+        ExpiryReminderDiagnostics.record(applicationContext, "SCAN_STARTED", "expiry reminder worker started")
+        applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE, "后台扫描任务已启动")
+            .putLong(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE_AT, System.currentTimeMillis())
+            .apply()
+        val writeExecutor = Executors.newSingleThreadExecutor()
+        val readExecutor = Executors.newFixedThreadPool(2)
+        val db = DatabaseFactory.create(applicationContext, writeExecutor, readExecutor)
+        val result = try {
+            val archives = db.inventoryArchiveDao().listActive().associateBy { it.id }
+            val batches = db.inventoryBatchDao().listLive().filter { it.quantityOnHand > 0.0 }
+            val today = LocalDate.now()
+            batches.forEach { batch ->
+                val archive = batch.archiveId?.let(archives::get) ?: return@forEach
+                val expiry = expiryDate(batch.productionDate, batch.expiryDate, if (archive.shelfLifeEnabled) archive.defaultShelfLifeValue ?: archive.shelfLifeDays else null, if (archive.shelfLifeEnabled) archive.defaultShelfLifeUnit ?: "DAY" else null)
+                val zone = expiryZone(batch.productionDate, expiry, today)
+                db.withTransaction {
+                    reclassifyCapacity(db, batch, archive.capacityUnitPerStockUnit, zone)
                 }
-            val expired = result.first.getValue("过期")
-            val near = result.first.getValue("临期")
-            val attention = result.first.getValue("关注")
-            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "库存效期提醒", NotificationManager.IMPORTANCE_HIGH),
-                )
             }
-            val actionableCount = expired + near + attention
-            ExpiryReminderDiagnostics.record(
-                applicationContext,
-                "SCAN_COUNTS",
-                "expired=$expired; near=$near; attention=$attention",
-            )
-            val permissionGranted =
-                Build.VERSION.SDK_INT < 33 ||
-                    ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED
-            val channelEnabled =
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                    manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
-            val notificationStatus =
-                when {
-                    actionableCount == 0 -> "扫描完成：当前没有需要提醒的批次"
-                    !permissionGranted -> "通知权限未授予"
-                    !manager.areNotificationsEnabled() -> "系统通知已关闭"
-                    !channelEnabled -> "库存效期提醒通知渠道已关闭"
-                    else -> {
-                        val body = "过期 " + expired + " 批 · 临期 " + near + " 批 · 关注 " + attention + " 批"
-                        val launchIntent =
-                            applicationContext.packageManager
-                                .getLaunchIntentForPackage(applicationContext.packageName)
-                                ?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                ?.putExtra("open_inventory_expiry_action", true)
-                        val pending =
-                            launchIntent?.let {
-                                PendingIntent.getActivity(
-                                    applicationContext,
-                                    NOTIFICATION_ID,
-                                    it,
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                                )
-                            }
-                        val notification =
-                            NotificationCompat
-                                .Builder(applicationContext, CHANNEL_ID)
-                                .setSmallIcon(com.culinary.R.drawable.ic_stat_notification)
-                                .setContentTitle("MISEBASE 库存效期提醒")
-                                .setContentText(body)
-                                .setStyle(
-                                    NotificationCompat.BigTextStyle().bigText(
-                                        "当前库存有批次需要处理：" + body + "。打开库存批次查看详情。",
-                                    ),
-                                ).setPriority(NotificationCompat.PRIORITY_HIGH)
-                                .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                                .setDefaults(NotificationCompat.DEFAULT_ALL)
-                                .setAutoCancel(true)
-                                .apply { if (pending != null) setContentIntent(pending) }
-                                .build()
-                        manager.notify(NOTIFICATION_ID, notification)
-                        "通知已发送"
-                    }
-                }
-            val expiredProducts = result.second.getValue("过期").size
-            ExpiryAlertStore.save(
-                if (actionableCount > 0) {
-                    InventoryExpiryAlert(
-                        expiredProductCount = expiredProducts,
-                        expiredBatchCount = expired,
-                        nearExpiryBatchCount = near,
-                        attentionBatchCount = attention,
-                        archiveNames = emptyList(),
-                        scannedAtMillis = System.currentTimeMillis(),
-                    )
-                } else {
-                    null
-                },
-            )
-            val completedAt = System.currentTimeMillis()
-            applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(KEY_LAST_SUCCESSFUL_SCAN, completedAt)
-                .putLong(KEY_LAST_SCAN_AT, completedAt)
-                .putString(KEY_LAST_SCAN_STATUS, notificationStatus)
-                .putString(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE, "后台扫描完成：$notificationStatus")
-                .putLong(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE_AT, completedAt)
-                .remove(KEY_LAST_SCAN_ERROR)
-                .apply()
-            ExpiryReminderDiagnostics.record(applicationContext, "SCAN_FINISHED", notificationStatus)
-            Result.success()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
-            applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(KEY_LAST_SCAN_AT, System.currentTimeMillis())
-                .putString(KEY_LAST_SCAN_STATUS, "扫描执行失败")
-                .putString(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE, "后台扫描失败")
-                .putLong(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE_AT, System.currentTimeMillis())
-                .putString(KEY_LAST_SCAN_ERROR, error.message ?: error.javaClass.simpleName)
-                .apply()
-            ExpiryReminderDiagnostics.record(
-                applicationContext,
-                "SCAN_FAILED",
-                "${error.javaClass.simpleName}: ${error.message ?: "no message"}",
-            )
-            Log.e("ExpiryReminderWorker", "Inventory expiry scan failed", error)
-            Result.retry()
+            val counts = mutableMapOf("过期" to 0, "临期" to 0, "关注" to 0)
+            val productIds = mutableMapOf("过期" to mutableSetOf<String>(), "临期" to mutableSetOf<String>(), "关注" to mutableSetOf<String>())
+            batches.forEach { batch ->
+                val archive = batch.archiveId?.let(archives::get) ?: return@forEach
+                val expiry = expiryDate(batch.productionDate, batch.expiryDate, if (archive.shelfLifeEnabled) archive.defaultShelfLifeValue ?: archive.shelfLifeDays else null, if (archive.shelfLifeEnabled) archive.defaultShelfLifeUnit ?: "DAY" else null) ?: return@forEach
+                val zone = expiryZone(batch.productionDate, expiry, today)
+                val label = when (zone) {
+                    ExpiryCapacityZone.EXPIRED -> "过期"
+                    ExpiryCapacityZone.NEAR_EXPIRY -> "临期"
+                    ExpiryCapacityZone.ATTENTION -> "关注"
+                    else -> null
+                } ?: return@forEach
+                counts[label] = counts.getValue(label) + 1
+                productIds.getValue(label).add(archive.id)
+            }
+            counts to productIds
+        } finally {
+            db.close()
+            writeExecutor.shutdown()
+            readExecutor.shutdown()
         }
+        val expired = result.first.getValue("过期")
+        val near = result.first.getValue("临期")
+        val attention = result.first.getValue("关注")
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "库存效期提醒", NotificationManager.IMPORTANCE_HIGH))
+        }
+        val actionableCount = expired + near + attention
+        ExpiryReminderDiagnostics.record(
+            applicationContext,
+            "SCAN_COUNTS",
+            "expired=$expired; near=$near; attention=$attention",
+        )
+        val permissionGranted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        val channelEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+        val notificationStatus = when {
+            actionableCount == 0 -> "扫描完成：当前没有需要提醒的批次"
+            !permissionGranted -> "通知权限未授予"
+            !manager.areNotificationsEnabled() -> "系统通知已关闭"
+            !channelEnabled -> "库存效期提醒通知渠道已关闭"
+            else -> {
+                val body = "过期 " + expired + " 批 · 临期 " + near + " 批 · 关注 " + attention + " 批"
+                val launchIntent = applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)
+                    ?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    ?.putExtra("open_inventory_expiry_action", true)
+                val pending = launchIntent?.let {
+                    PendingIntent.getActivity(
+                        applicationContext,
+                        NOTIFICATION_ID,
+                        it,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                }
+                val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+                    .setSmallIcon(com.culinary.R.drawable.ic_stat_notification)
+                    .setContentTitle("MISEBASE 库存效期提醒")
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText("当前库存有批次需要处理：" + body + "。打开库存批次查看详情。"))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setAutoCancel(true)
+                    .apply { if (pending != null) setContentIntent(pending) }
+                    .build()
+                manager.notify(NOTIFICATION_ID, notification)
+                "通知已发送"
+            }
+        }
+        val expiredProducts = result.second.getValue("过期").size
+        ExpiryAlertStore.save(
+            if (actionableCount > 0) {
+                InventoryExpiryAlert(
+                    expiredProductCount = expiredProducts,
+                    expiredBatchCount = expired,
+                    nearExpiryBatchCount = near,
+                    attentionBatchCount = attention,
+                    archiveNames = emptyList(),
+                    scannedAtMillis = System.currentTimeMillis(),
+                )
+            } else {
+                null
+            },
+        )
+        val completedAt = System.currentTimeMillis()
+        applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_LAST_SUCCESSFUL_SCAN, completedAt)
+            .putLong(KEY_LAST_SCAN_AT, completedAt)
+            .putString(KEY_LAST_SCAN_STATUS, notificationStatus)
+            .putString(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE, "后台扫描完成：$notificationStatus")
+            .putLong(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE_AT, completedAt)
+            .remove(KEY_LAST_SCAN_ERROR)
+            .apply()
+        ExpiryReminderDiagnostics.record(applicationContext, "SCAN_FINISHED", notificationStatus)
+        Result.success()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Throwable) {
+        applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_LAST_SCAN_AT, System.currentTimeMillis())
+            .putString(KEY_LAST_SCAN_STATUS, "扫描执行失败")
+            .putString(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE, "后台扫描失败")
+            .putLong(ExpiryReminderAlarmReceiver.KEY_ALARM_STAGE_AT, System.currentTimeMillis())
+            .putString(KEY_LAST_SCAN_ERROR, error.message ?: error.javaClass.simpleName)
+            .apply()
+        ExpiryReminderDiagnostics.record(
+            applicationContext,
+            "SCAN_FAILED",
+            "${error.javaClass.simpleName}: ${error.message ?: "no message"}",
+        )
+        Log.e("ExpiryReminderWorker", "Inventory expiry scan failed", error)
+        Result.retry()
+    }
 
     private suspend fun reclassifyCapacity(
         db: com.culinary.core.database.CulinaryDatabase,
@@ -249,64 +186,31 @@ class ExpiryReminderWorker(
             check(dao.changeOccupied(allocation.cellId, -allocation.occupiedCu, now) == 1)
             dao.deleteAllocation(allocation.id)
         }
-        val metadata =
-            db
-                .appMetadataDao()
-                .find("inventory.capacity.location.${batch.locationId}.limit_cu")
-                ?.value
-                ?.toDoubleOrNull()
-                ?.takeIf { it.isFinite() && it > 0.0 } ?: 100.0
+        val metadata = db.appMetadataDao().find("inventory.capacity.location.${batch.locationId}.limit_cu")
+            ?.value?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 100.0
         val cells = dao.cellsForScope(batch.locationId, zone.name)
         cells.filter { it.occupiedCu <= metadata }.forEach { dao.updateCapacityIfFits(it.id, metadata, now) }
         val refreshed = dao.cellsForScope(batch.locationId, zone.name)
-        val snapshots =
-            refreshed.map {
-                CapacityCellSnapshot(
-                    it.sequence,
-                    BigDecimal(minOf(it.capacityCu, metadata).toString()),
-                    BigDecimal(it.occupiedCu.toString()),
-                )
-            }
+        val snapshots = refreshed.map { CapacityCellSnapshot(it.sequence, BigDecimal(minOf(it.capacityCu, metadata).toString()), BigDecimal(it.occupiedCu.toString())) }
         val required = CapacityUnitAllocator.calculateRequiredCu(batch.quantityOnHand, coefficient)
         val plan = CapacityUnitAllocator.plan(required, BigDecimal(metadata.toString()), snapshots)
         val bySequence = refreshed.associateBy { it.sequence }
         var quantityRemaining = batch.quantityOnHand
         plan.allocations.forEachIndexed { index, item ->
-            val cell =
-                bySequence[item.sequence] ?: InventoryCapacityCellEntity(
-                    id = UUID.randomUUID().toString(),
-                    baseLocationId = batch.locationId,
-                    expiryZone = zone.name,
-                    sequence = item.sequence,
-                    capacityCu = metadata,
-                    occupiedCu = 0.0,
-                    createdAt = now,
-                    updatedAt = now,
-                ).also { dao.insertCell(it) }
+            val cell = bySequence[item.sequence] ?: InventoryCapacityCellEntity(
+                id = UUID.randomUUID().toString(),
+                baseLocationId = batch.locationId,
+                expiryZone = zone.name,
+                sequence = item.sequence,
+                capacityCu = metadata,
+                occupiedCu = 0.0,
+                createdAt = now,
+                updatedAt = now,
+            ).also { dao.insertCell(it) }
             val cu = item.allocatedCu.toDouble()
             check(dao.changeOccupied(cell.id, cu, now) == 1)
-            val quantity =
-                if (index ==
-                    plan.allocations.lastIndex
-                ) {
-                    quantityRemaining
-                } else {
-                    (batch.quantityOnHand * cu / required.toDouble()).also {
-                        quantityRemaining -=
-                            it
-                    }
-                }
-            dao.insertAllocation(
-                InventoryBatchCapacityAllocationEntity(
-                    UUID.randomUUID().toString(),
-                    batch.id,
-                    cell.id,
-                    quantity,
-                    cu,
-                    now,
-                    now,
-                ),
-            )
+            val quantity = if (index == plan.allocations.lastIndex) quantityRemaining else (batch.quantityOnHand * cu / required.toDouble()).also { quantityRemaining -= it }
+            dao.insertAllocation(InventoryBatchCapacityAllocationEntity(UUID.randomUUID().toString(), batch.id, cell.id, quantity, cu, now, now))
         }
     }
 
@@ -323,12 +227,7 @@ class ExpiryReminderWorker(
         private const val CHANNEL_ID = "inventory_expiry_reminder"
         private const val NOTIFICATION_ID = 4208
 
-        private fun expiryDate(
-            productionText: String?,
-            explicitText: String?,
-            value: Int?,
-            unit: String?,
-        ): LocalDate? {
+        private fun expiryDate(productionText: String?, explicitText: String?, value: Int?, unit: String?): LocalDate? {
             explicitText?.let { runCatching { LocalDate.parse(it) }.getOrNull()?.let { date -> return date } }
             val production = productionText?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
             if (value == null || value <= 0) return null
@@ -340,25 +239,17 @@ class ExpiryReminderWorker(
             }
         }
 
-        private fun expiryZone(
-            productionText: String?,
-            expiry: LocalDate?,
-            today: LocalDate,
-        ): ExpiryCapacityZone {
+        private fun expiryZone(productionText: String?, expiry: LocalDate?, today: LocalDate): ExpiryCapacityZone {
             val production = productionText?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             if (production == null || expiry == null) return ExpiryCapacityZone.UNCLASSIFIED
-            val total =
-                java.time.temporal.ChronoUnit.DAYS
-                    .between(production, expiry)
+            val total = java.time.temporal.ChronoUnit.DAYS.between(production, expiry)
             if (total <= 0) return ExpiryCapacityZone.EXPIRED
-            val remaining =
-                java.time.temporal.ChronoUnit.DAYS
-                    .between(today, expiry)
-            return ExpiryCapacityZone.fromRemainingRatio(
-                BigDecimal(remaining).divide(BigDecimal(total), 8, java.math.RoundingMode.HALF_UP),
-            )
+            val remaining = java.time.temporal.ChronoUnit.DAYS.between(today, expiry)
+            return ExpiryCapacityZone.fromRemainingRatio(BigDecimal(remaining).divide(BigDecimal(total), 8, java.math.RoundingMode.HALF_UP))
                 ?: ExpiryCapacityZone.UNCLASSIFIED
         }
+
+
     }
 }
 
@@ -371,19 +262,15 @@ object ExpiryReminderScheduler {
         val now = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMillis), ZoneId.systemDefault())
         val todayMorning = now.toLocalDate().atTime(8, 0)
         val todayEvening = now.toLocalDate().atTime(20, 0)
-        val target =
-            when {
-                !now.isBefore(todayEvening) -> todayEvening
-                !now.isBefore(todayMorning) -> todayMorning
-                else -> now.toLocalDate().minusDays(1).atTime(20, 0)
-            }
+        val target = when {
+            !now.isBefore(todayEvening) -> todayEvening
+            !now.isBefore(todayMorning) -> todayMorning
+            else -> now.toLocalDate().minusDays(1).atTime(20, 0)
+        }
         return target.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
 
-    fun ensureScheduled(
-        context: Context,
-        trigger: String = "application_startup",
-    ) {
+    fun ensureScheduled(context: Context, trigger: String = "application_startup") {
         val appContext = context.applicationContext
         val now = System.currentTimeMillis()
         val preferences = appContext.getSharedPreferences(ExpiryReminderWorker.PREFS_NAME, Context.MODE_PRIVATE)
@@ -426,10 +313,9 @@ object ExpiryReminderScheduler {
                 "MISSED_REMINDER_CATCH_UP_ENQUEUED",
                 "trigger=$trigger; missedTarget=$missedReminderTarget; storedNextTarget=$previouslyScheduledTarget; lastSuccessfulScan=$lastSuccessfulScan",
             )
-            val missedRequest =
-                OneTimeWorkRequestBuilder<ExpiryReminderWorker>()
-                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                    .build()
+            val missedRequest = OneTimeWorkRequestBuilder<ExpiryReminderWorker>()
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
             workManager.enqueueUniqueWork(
                 ExpiryReminderWorker.WORK_NAME,
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
@@ -455,10 +341,9 @@ object ExpiryReminderScheduler {
                 "STARTUP_CATCH_UP_ENQUEUED",
                 "trigger=$trigger; lastSuccessfulScan=$lastSuccessfulScan; now=$now",
             )
-            val request =
-                OneTimeWorkRequestBuilder<ExpiryReminderWorker>()
-                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                    .build()
+            val request = OneTimeWorkRequestBuilder<ExpiryReminderWorker>()
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
             workManager.enqueueUniqueWork(
                 ExpiryReminderWorker.WORK_NAME,
                 ExistingWorkPolicy.APPEND_OR_REPLACE,

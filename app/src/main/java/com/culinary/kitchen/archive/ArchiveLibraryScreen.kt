@@ -2,8 +2,15 @@ package com.culinary.kitchen.archive
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -15,27 +22,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,24 +50,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.pow
+import kotlin.math.sign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
 import com.culinary.R
 import com.culinary.core.data.kitchen.KitchenArchiveCategory
 import com.culinary.core.data.kitchen.KitchenArchiveEntry
+import com.culinary.core.designsystem.component.CulinaryIconButton
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.component.CulinaryTextButton
 import com.culinary.core.designsystem.component.CulinaryTextField
@@ -73,8 +76,6 @@ import com.culinary.core.designsystem.component.LoadingRows
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.designsystem.theme.CulinaryTextStyles
-import kotlin.math.pow
-import kotlin.math.sign
 
 /** 六库统一目录路由：分类钻取、分类/档案分区、分页和单库搜索。 */
 @Composable
@@ -140,10 +141,9 @@ internal fun ArchiveLibraryScreen(
     var deleteTargetId by rememberSaveable(section) { mutableStateOf<String?>(null) }
     var deleteModeCategoryId by rememberSaveable(section) { mutableStateOf<String?>(null) }
     var sorting by rememberSaveable(section) { mutableStateOf(false) }
-    val initialCategoryScroll =
-        remember(section, currentCategoryId) {
-            getScrollPosition(currentCategoryId, null)
-        }
+    val initialCategoryScroll = remember(section, currentCategoryId) {
+        getScrollPosition(currentCategoryId, null)
+    }
     val categoryListState =
         rememberSaveable(section, currentCategoryId, saver = LazyListState.Saver) {
             LazyListState(initialCategoryScroll.first, initialCategoryScroll.second)
@@ -163,20 +163,16 @@ internal fun ArchiveLibraryScreen(
         when {
             currentCategory == null -> "厨房"
             currentCategory.parentId == null -> stringResource(section.titleRes)
-            else ->
-                categories.firstOrNull { it.id == currentCategory.parentId }?.name
-                    ?: stringResource(section.titleRes)
+            else -> categories.firstOrNull { it.id == currentCategory.parentId }?.name
+                ?: stringResource(section.titleRes)
         }
     LaunchedEffect(archiveBackLabel) { onBackLabelChanged(archiveBackLabel) }
     // 测试分类在数据库启动清理后不应再出现；页面同时不展示任何遗留测试节点。
     val children = categories.filter { it.parentId == currentCategoryId && !it.isTest }
     val formalChildren = children
-    val displayedChildren =
-        if (sorting && workingOrder.isNotEmpty()) {
-            workingOrder.mapNotNull { id -> children.firstOrNull { it.id == id } }
-        } else {
-            children
-        }
+    val displayedChildren = if (sorting && workingOrder.isNotEmpty()) {
+        workingOrder.mapNotNull { id -> children.firstOrNull { it.id == id } }
+    } else children
     val sortDirty = sorting && workingOrder != savedOrder
     val directEntries = entries.filter { entry -> entry.categoryId == currentCategoryId }
     val searchResults =
@@ -192,10 +188,9 @@ internal fun ArchiveLibraryScreen(
         }
     val showingSearch = searchOpen && query.isNotBlank()
     val activeSearchQuery = query.takeIf { showingSearch }
-    val initialSearchScroll =
-        remember(section, currentCategoryId, activeSearchQuery) {
-            getScrollPosition(currentCategoryId, activeSearchQuery)
-        }
+    val initialSearchScroll = remember(section, currentCategoryId, activeSearchQuery) {
+        getScrollPosition(currentCategoryId, activeSearchQuery)
+    }
     val searchListState =
         rememberSaveable(section, currentCategoryId, activeSearchQuery, saver = LazyListState.Saver) {
             LazyListState(initialSearchScroll.first, initialSearchScroll.second)
@@ -234,7 +229,6 @@ internal fun ArchiveLibraryScreen(
             submittedOrder = submittedOrder.filter { it in validIds }
         }
     }
-
     fun beginSorting() {
         if (!sorting) {
             val ids = children.map { it.id }
@@ -244,7 +238,6 @@ internal fun ArchiveLibraryScreen(
             onSortingChanged(true)
         }
     }
-
     fun finishSorting() {
         workingOrder = savedOrder
         sorting = false
@@ -252,7 +245,6 @@ internal fun ArchiveLibraryScreen(
         pendingSave = false
         showSortExitDialog = false
     }
-
     fun requestSortReturn() {
         // 仅当当前顺序与最近一次保存顺序不同时，才要求确认退出。
         if (sortDirty) showSortExitDialog = true else finishSorting()
@@ -273,248 +265,217 @@ internal fun ArchiveLibraryScreen(
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (!sorting) {
-                state.categoryMessage?.let { message ->
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier =
-                            Modifier.padding(
-                                horizontal = CulinarySpacing.pageHorizontal,
-                                vertical = CulinarySpacing.xxs,
-                            ),
+        if (!sorting) state.categoryMessage?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier =
+                    Modifier.padding(
+                        horizontal = CulinarySpacing.pageHorizontal,
+                        vertical = CulinarySpacing.xxs,
+                    ),
+            )
+        }
+        if (state.isLoading) {
+            LoadingRows()
+            return@Column
+        }
+        if (state.loadFailed) {
+            ErrorBanner(
+                message = stringResource(R.string.kitchen_library_load_failed),
+                modifier = Modifier.padding(CulinarySpacing.pageHorizontal),
+            )
+            return@Column
+        }
+        if (showingSearch) {
+            SearchResultList(
+                entries = searchResults,
+                limit = visibleLimit,
+                onLoadMore = { visibleLimit += 20 },
+                listState = searchListState,
+                onOpenEntry = { entry ->
+                    onSaveScrollPosition(
+                        currentCategoryId,
+                        query,
+                        searchListState.firstVisibleItemIndex,
+                        searchListState.firstVisibleItemScrollOffset,
                     )
-                }
-            }
-            if (state.isLoading) {
-                LoadingRows()
-                return@Column
-            }
-            if (state.loadFailed) {
-                ErrorBanner(
-                    message = stringResource(R.string.kitchen_library_load_failed),
-                    modifier = Modifier.padding(CulinarySpacing.pageHorizontal),
-                )
-                return@Column
-            }
-            if (showingSearch) {
-                SearchResultList(
-                    entries = searchResults,
-                    limit = visibleLimit,
-                    onLoadMore = { visibleLimit += 20 },
-                    listState = searchListState,
-                    onOpenEntry = { entry ->
-                        onSaveScrollPosition(
-                            currentCategoryId,
-                            query,
-                            searchListState.firstVisibleItemIndex,
-                            searchListState.firstVisibleItemScrollOffset,
-                        )
-                        onOpenEntry(entry)
+                    onOpenEntry(entry)
+                },
+            )
+            return@Column
+        }
+        LazyColumn(state = categoryListState, modifier = Modifier.weight(1f)) {
+            item {
+                ArchiveContextHeader(
+                    section = section,
+                    currentCategory = currentCategory,
+                    parentName = archiveBackLabel,
+                    categoryPath =
+                        currentCategory?.let { category -> categoryPath(category, categories) }.orEmpty(),
+                    childCount = children.size,
+                    directCount = directEntries.size,
+                    sorting = sorting,
+                    onAdd = if (!showingSearch && section.kind != com.culinary.core.data.kitchen.KitchenArchiveKind.HISTORICAL_MENU) onAdd else null,
+                    onCreateSubcategory = {
+                        newSubcategoryParentId = currentCategory?.id
+                        newSubcategoryName = ""
+                        showNewSubcategoryDialog = true
+                    },
+                    onBack = {
+                        if (sorting) requestSortReturn()
+                        else if (currentCategory == null) onBack()
+                        else currentCategoryId = currentCategory.parentId
                     },
                 )
-                return@Column
             }
-            LazyColumn(state = categoryListState, modifier = Modifier.weight(1f)) {
-                item {
-                    ArchiveContextHeader(
-                        section = section,
-                        currentCategory = currentCategory,
-                        parentName = archiveBackLabel,
-                        categoryPath =
-                            currentCategory?.let { category -> categoryPath(category, categories) }.orEmpty(),
-                        childCount = children.size,
-                        directCount = directEntries.size,
+            if (displayedChildren.isNotEmpty()) {
+                if (!sorting) item {
+                    SectionLabel(
+                        text = stringResource(R.string.kitchen_directory_subcategories),
+                        showSortButton = true,
+                        onSort = { beginSorting() },
+                    )
+                }
+                items(displayedChildren, key = { it.id }) { category ->
+                    CategoryRow(
+                        category = category,
                         sorting = sorting,
-                        onAdd =
-                            if (!showingSearch &&
-                                section.kind != com.culinary.core.data.kitchen.KitchenArchiveKind.HISTORICAL_MENU
-                            ) {
-                                onAdd
-                            } else {
-                                null
-                            },
-                        onCreateSubcategory = {
-                            newSubcategoryParentId = currentCategory?.id
-                            newSubcategoryName = ""
-                            showNewSubcategoryDialog = true
+                        deleteMode = sorting,
+                        onClick = { currentCategoryId = category.id },
+                        listState = categoryListState,
+                        onRename = {
+                            renameTargetId = category.id
+                            renameName = category.name
                         },
-                        onBack = {
-                            if (sorting) {
-                                requestSortReturn()
-                            } else if (currentCategory == null) {
-                                onBack()
+                        canMove = { delta ->
+                            val from = workingOrder.indexOf(category.id)
+                            from >= 0 && (from + delta) in workingOrder.indices
+                        },
+                        onMove = { delta ->
+                            val from = workingOrder.indexOf(category.id)
+                            val to = from + delta
+                            if (from >= 0 && to in workingOrder.indices) {
+                                workingOrder = workingOrder.toMutableList().apply {
+                                    add(to, removeAt(from))
+                                }
+                                true
                             } else {
-                                currentCategoryId = currentCategory.parentId
+                                false
                             }
                         },
+                        onDelete = { deleteTargetId = category.id },
                     )
                 }
-                if (displayedChildren.isNotEmpty()) {
-                    if (!sorting) {
-                        item {
-                            SectionLabel(
-                                text = stringResource(R.string.kitchen_directory_subcategories),
-                                showSortButton = true,
-                                onSort = { beginSorting() },
-                            )
-                        }
-                    }
-                    items(displayedChildren, key = { it.id }) { category ->
-                        CategoryRow(
-                            category = category,
-                            sorting = sorting,
-                            deleteMode = sorting,
-                            onClick = { currentCategoryId = category.id },
-                            listState = categoryListState,
-                            onRename = {
-                                renameTargetId = category.id
-                                renameName = category.name
-                            },
-                            canMove = { delta ->
-                                val from = workingOrder.indexOf(category.id)
-                                from >= 0 && (from + delta) in workingOrder.indices
-                            },
-                            onMove = { delta ->
-                                val from = workingOrder.indexOf(category.id)
-                                val to = from + delta
-                                if (from >= 0 && to in workingOrder.indices) {
-                                    workingOrder =
-                                        workingOrder.toMutableList().apply {
-                                            add(to, removeAt(from))
-                                        }
-                                    true
-                                } else {
-                                    false
-                                }
-                            },
-                            onDelete = { deleteTargetId = category.id },
-                        )
-                    }
-                }
-                if (!sorting && directEntries.isNotEmpty()) {
-                    item {
-                        SectionLabel(
-                            if (children.isEmpty()) {
-                                stringResource(R.string.kitchen_directory_records)
-                            } else {
-                                stringResource(R.string.kitchen_directory_current_records)
-                            },
-                        )
-                    }
-                    items(directEntries.take(visibleLimit), key = { it.kind.name + it.id }) { entry ->
-                        EntryRow(
-                            entry = entry,
-                            onClick = {
-                                onSaveScrollPosition(
-                                    currentCategoryId,
-                                    null,
-                                    categoryListState.firstVisibleItemIndex,
-                                    categoryListState.firstVisibleItemScrollOffset,
-                                )
-                                onOpenEntry(entry)
-                            },
-                        )
-                    }
-                    if (visibleLimit < directEntries.size) {
-                        item {
-                            LoadMore(
-                                shown = visibleLimit.coerceAtMost(directEntries.size),
-                                total = directEntries.size,
-                                onLoadMore = { visibleLimit += 20 },
-                            )
-                        }
-                    }
-                }
-                if (children.isEmpty() && directEntries.isEmpty()) {
-                    item {
-                        if (section.kind == com.culinary.core.data.kitchen.KitchenArchiveKind.HISTORICAL_MENU) {
-                            EmptyState(
-                                icon = CulinaryIcons.Library,
-                                title = "暂无历史菜单",
-                                description = "当季菜单归档后，会在这里保留只读版本。",
-                            )
+            }
+            if (!sorting && directEntries.isNotEmpty()) {
+                item {
+                    SectionLabel(
+                        if (children.isEmpty()) {
+                            stringResource(R.string.kitchen_directory_records)
                         } else {
-                            EmptyState(
-                                icon = CulinaryIcons.Library,
-                                title = stringResource(R.string.kitchen_directory_empty_title),
-                                description = stringResource(R.string.kitchen_directory_empty_body),
-                                actionLabel = stringResource(section.newLabelRes),
-                                onAction = onAdd,
-                            )
-                        }
-                    }
-                }
-            }
-            if (sorting) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .background(MaterialTheme.colorScheme.surface),
-                ) {
-                    androidx.compose.material3.HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant,
+                            stringResource(R.string.kitchen_directory_current_records)
+                        },
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(68.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .height(68.dp)
-                                    .clickable(enabled = sortDirty && !pendingSave) {
-                                        submittedOrder = workingOrder
-                                        pendingSave = true
-                                        onReorderSubcategories(workingOrder)
-                                    },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "保存",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.secondary,
+                }
+                items(directEntries.take(visibleLimit), key = { it.kind.name + it.id }) { entry ->
+                    EntryRow(
+                        entry = entry,
+                        onClick = {
+                            onSaveScrollPosition(
+                                currentCategoryId,
+                                null,
+                                categoryListState.firstVisibleItemIndex,
+                                categoryListState.firstVisibleItemScrollOffset,
                             )
-                        }
-                        Box(
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .height(68.dp)
-                                    .clickable { requestSortReturn() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "取消",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        }
+                            onOpenEntry(entry)
+                        },
+                    )
+                }
+                if (visibleLimit < directEntries.size) {
+                    item {
+                        LoadMore(
+                            shown = visibleLimit.coerceAtMost(directEntries.size),
+                            total = directEntries.size,
+                            onLoadMore = { visibleLimit += 20 },
+                        )
                     }
                 }
             }
+            if (children.isEmpty() && directEntries.isEmpty()) {
+                item {
+                    if (section.kind == com.culinary.core.data.kitchen.KitchenArchiveKind.HISTORICAL_MENU) {
+                        EmptyState(
+                            icon = CulinaryIcons.Library,
+                            title = "暂无历史菜单",
+                            description = "当季菜单归档后，会在这里保留只读版本。",
+                        )
+                    } else {
+                        EmptyState(
+                            icon = CulinaryIcons.Library,
+                            title = stringResource(R.string.kitchen_directory_empty_title),
+                            description = stringResource(R.string.kitchen_directory_empty_body),
+                            actionLabel = stringResource(section.newLabelRes),
+                            onAction = onAdd,
+                        )
+                    }
+                }
+            }
+        }
+        if (sorting) {
+            Column(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                    .background(MaterialTheme.colorScheme.surface),
+            ) {
+                androidx.compose.material3.HorizontalDivider(
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(68.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.weight(1f).height(68.dp)
+                            .clickable(enabled = sortDirty && !pendingSave) {
+                                submittedOrder = workingOrder
+                                pendingSave = true
+                                onReorderSubcategories(workingOrder)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "保存",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.weight(1f).height(68.dp)
+                            .clickable { requestSortReturn() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "取消",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                }
+            }
+        }
         }
 
         ArchiveBackFloatButton(
             label = archiveBackLabel,
             onClick = {
-                if (sorting) {
-                    requestSortReturn()
-                } else if (currentCategory == null) {
-                    onBack()
-                } else {
-                    currentCategoryId = currentCategory.parentId
-                }
+                if (sorting) requestSortReturn()
+                else if (currentCategory == null) onBack()
+                else currentCategoryId = currentCategory.parentId
             },
-            modifier =
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = CulinarySpacing.xs, start = CulinarySpacing.pageHorizontal),
+            modifier = Modifier.align(Alignment.TopStart)
+                .padding(top = CulinarySpacing.xs, start = CulinarySpacing.pageHorizontal),
         )
 
         ArchiveSearchIsland(
@@ -523,22 +484,19 @@ internal fun ArchiveLibraryScreen(
             onQueryChange = { query = it },
             onExpand = { searchOpen = true },
             onCollapse = { searchOpen = false },
-            modifier =
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = CulinarySpacing.xs, end = CulinarySpacing.pageHorizontal)
-                    .widthIn(max = 220.dp),
+            modifier = Modifier.align(Alignment.TopEnd)
+                .padding(top = CulinarySpacing.xs, end = CulinarySpacing.pageHorizontal)
+                .widthIn(max = 220.dp),
         )
 
         SnackbarHost(
             hostState = sortSnackbarHostState,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = CulinarySpacing.pageHorizontal)
-                    .padding(bottom = if (sorting) 76.dp else 12.dp)
-                    .navigationBarsPadding(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = CulinarySpacing.pageHorizontal)
+                .padding(bottom = if (sorting) 76.dp else 12.dp)
+                .navigationBarsPadding(),
         )
     }
 
@@ -672,11 +630,8 @@ internal fun ArchiveBackFloatButton(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier =
-            modifier
-                .height(40.dp)
-                .clickable(onClick = onClick)
-                .padding(horizontal = CulinarySpacing.xxs),
+        modifier = modifier.height(40.dp).clickable(onClick = onClick)
+            .padding(horizontal = CulinarySpacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -704,36 +659,24 @@ private fun ArchiveSearchIsland(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier =
-            modifier
-                .width(if (expanded) 292.dp else 48.dp)
-                .height(48.dp)
-                .animateContentSize(),
+        modifier = modifier.width(if (expanded) 292.dp else 48.dp)
+            .height(48.dp).animateContentSize(),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 1.dp,
     ) {
         Row(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = if (expanded) CulinarySpacing.sm else 0.dp),
+            modifier = Modifier.fillMaxSize()
+                .padding(horizontal = if (expanded) CulinarySpacing.sm else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = CulinaryIcons.Search,
                 contentDescription = if (expanded) null else stringResource(R.string.kitchen_search_global_hint),
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier =
-                    if (expanded) {
-                        Modifier.size(20.dp)
-                    } else {
-                        Modifier
-                            .fillMaxSize()
-                            .clickable(onClick = onExpand)
-                            .padding(14.dp)
-                    },
+                modifier = if (expanded) Modifier.size(20.dp) else Modifier.fillMaxSize()
+                    .clickable(onClick = onExpand).padding(14.dp),
             )
             if (expanded) {
                 BasicTextField(
@@ -745,13 +688,11 @@ private fun ArchiveSearchIsland(
                     modifier = Modifier.weight(1f),
                     decorationBox = { innerTextField ->
                         Box(modifier = Modifier.padding(start = CulinarySpacing.xs)) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.kitchen_search_global_hint),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            if (query.isEmpty()) Text(
+                                text = stringResource(R.string.kitchen_search_global_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             innerTextField()
                         }
                     },
@@ -842,18 +783,16 @@ private fun SectionLabel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f).padding(vertical = CulinarySpacing.sm),
             )
-            if (showSortButton) {
-                Box(
-                    modifier = Modifier.size(32.dp).clickable(onClick = onSort),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = CulinaryIcons.Sort,
-                        contentDescription = "分类排序",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+            if (showSortButton) Box(
+                modifier = Modifier.size(32.dp).clickable(onClick = onSort),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CulinaryIcons.Sort,
+                    contentDescription = "分类排序",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
     }
@@ -909,9 +848,8 @@ internal fun archiveDragOffsetAfterDelta(
 
     if (currentEdgeOverdragPx != 0f) {
         val updatedRaw = currentEdgeOverdragPx + deltaPx
-        val stillAtSameEdge =
-            updatedRaw != 0f &&
-                updatedRaw.sign == currentEdgeOverdragPx.sign
+        val stillAtSameEdge = updatedRaw != 0f &&
+            updatedRaw.sign == currentEdgeOverdragPx.sign
         if (stillAtSameEdge) {
             return ArchiveDragOffsetState(
                 offsetPx = archiveEdgeResistanceOffset(updatedRaw, maxEdgeOffsetPx),
@@ -977,30 +915,24 @@ private fun CategoryRow(
         while (dragging && sorting) {
             val frameNanos = withFrameNanos { it }
             val frameSeconds =
-                if (previousFrameNanos == 0L) {
-                    0f
-                } else {
-                    ((frameNanos - previousFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                }
+                if (previousFrameNanos == 0L) 0f
+                else ((frameNanos - previousFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
             previousFrameNanos = frameNanos
 
             if (frameSeconds > 0f) {
                 val viewport = listState.layoutInfo
-                val draggedCenter =
-                    viewport.visibleItemsInfo
-                        .firstOrNull { it.key == category.id }
-                        ?.let { it.offset + rowHeightPx / 2f + dragOffsetY }
+                val draggedCenter = viewport.visibleItemsInfo
+                    .firstOrNull { it.key == category.id }
+                    ?.let { it.offset + rowHeightPx / 2f + dragOffsetY }
 
                 if (draggedCenter != null) {
-                    val topProgress =
-                        (
-                            (autoScrollEdgePx - (draggedCenter - viewport.viewportStartOffset)) /
-                                autoScrollEdgePx
+                    val topProgress = (
+                        (autoScrollEdgePx - (draggedCenter - viewport.viewportStartOffset)) /
+                            autoScrollEdgePx
                         ).coerceIn(0f, 1f)
-                    val bottomProgress =
-                        (
-                            (autoScrollEdgePx - (viewport.viewportEndOffset - draggedCenter)) /
-                                autoScrollEdgePx
+                    val bottomProgress = (
+                        (autoScrollEdgePx - (viewport.viewportEndOffset - draggedCenter)) /
+                            autoScrollEdgePx
                         ).coerceIn(0f, 1f)
 
                     val direction: Float
@@ -1037,72 +969,71 @@ private fun CategoryRow(
     }
 
     Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .onSizeChanged { rowHeightPx = it.height }
-                .graphicsLayer {
-                    val selectedScale = sorting && dragging
-                    val scale =
-                        when {
-                            selectedScale -> 1.045f
-                            sorting -> 1f
-                            else -> 1f
-                        }
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = 0f
-                    translationY = if (selectedScale) dragOffsetY else 0f
-                }.shadow(
-                    elevation =
-                        when {
-                            sorting && dragging -> 7.dp
-                            else -> 0.dp
-                        },
-                    shape = RectangleShape,
-                ).then(
-                    if (sorting) {
-                        Modifier.pointerInput(category.id, sorting) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    dragging = true
-                                    dragOffsetY = 0f
-                                    edgeOverdragY = 0f
-                                },
-                                onDragEnd = {
-                                    dragging = false
-                                    dragOffsetY = 0f
-                                    edgeOverdragY = 0f
-                                },
-                                onDragCancel = {
-                                    dragging = false
-                                    dragOffsetY = 0f
-                                    edgeOverdragY = 0f
-                                },
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    // 边界不允许换位，但保留有限弹性位移；反向拖动时从当前状态连续释放。
-                                    val nextDrag =
-                                        archiveDragOffsetAfterDelta(
-                                            currentOffsetPx = dragOffsetY,
-                                            currentEdgeOverdragPx = edgeOverdragY,
-                                            deltaPx = amount.y,
-                                            rowHeightPx = rowHeightPx.toFloat(),
-                                            maxEdgeOffsetPx = maxEdgeOffsetPx,
-                                            canMove = currentCanMove,
-                                            move = currentOnMove,
-                                        )
-                                    dragOffsetY = nextDrag.offsetPx
-                                    edgeOverdragY = nextDrag.edgeOverdragPx
-                                },
-                            )
-                        }
-                    } else {
-                        Modifier.pointerInput(category.id, sorting) {
-                            detectTapGestures(onTap = { onClick() })
-                        }
-                    },
-                ).padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.md),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onSizeChanged { rowHeightPx = it.height }
+            .graphicsLayer {
+                val selectedScale = sorting && dragging
+                val scale = when {
+                    selectedScale -> 1.045f
+                    sorting -> 1f
+                    else -> 1f
+                }
+                scaleX = scale
+                scaleY = scale
+                translationX = 0f
+                translationY = if (selectedScale) dragOffsetY else 0f
+            }
+            .shadow(
+                elevation = when {
+                    sorting && dragging -> 7.dp
+                    else -> 0.dp
+                },
+                shape = RectangleShape,
+            )
+            .then(
+                if (sorting) {
+                    Modifier.pointerInput(category.id, sorting) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                dragging = true
+                                dragOffsetY = 0f
+                                edgeOverdragY = 0f
+                            },
+                            onDragEnd = {
+                                dragging = false
+                                dragOffsetY = 0f
+                                edgeOverdragY = 0f
+                            },
+                            onDragCancel = {
+                                dragging = false
+                                dragOffsetY = 0f
+                                edgeOverdragY = 0f
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                // 边界不允许换位，但保留有限弹性位移；反向拖动时从当前状态连续释放。
+                                val nextDrag = archiveDragOffsetAfterDelta(
+                                    currentOffsetPx = dragOffsetY,
+                                    currentEdgeOverdragPx = edgeOverdragY,
+                                    deltaPx = amount.y,
+                                    rowHeightPx = rowHeightPx.toFloat(),
+                                    maxEdgeOffsetPx = maxEdgeOffsetPx,
+                                    canMove = currentCanMove,
+                                    move = currentOnMove,
+                                )
+                                dragOffsetY = nextDrag.offsetPx
+                                edgeOverdragY = nextDrag.edgeOverdragPx
+                            },
+                        )
+                    }
+                } else {
+                    Modifier.pointerInput(category.id, sorting) {
+                        detectTapGestures(onTap = { onClick() })
+                    }
+                },
+            )
+            .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -1135,33 +1066,18 @@ private fun CategoryRow(
         }
         if (deleteMode) {
             Box(
-                modifier =
-                    Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .clickable(onClick = onDelete)
-                        .padding(horizontal = CulinarySpacing.xs, vertical = CulinarySpacing.sm),
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .clickable(onClick = onDelete)
+                    .padding(horizontal = CulinarySpacing.xs, vertical = CulinarySpacing.sm),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    CulinaryIcons.Trash,
-                    contentDescription = "删除子库",
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(20.dp),
-                )
+                Icon(CulinaryIcons.Trash, contentDescription = "删除子库",
+                    tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
             }
         }
         if (!sorting) {
-            Text(
-                category.descendantCount.toString(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Icon(
-                CulinaryIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp).padding(start = 4.dp),
-            )
+            Text(category.descendantCount.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(CulinaryIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp).padding(start = 4.dp))
         }
     }
     CulinaryRule(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal))

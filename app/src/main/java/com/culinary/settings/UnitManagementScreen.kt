@@ -29,18 +29,18 @@ import com.culinary.core.designsystem.component.BrandPageHeader
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.component.SectionHeader
 import com.culinary.core.designsystem.theme.CulinarySpacing
-import com.culinary.core.domain.model.UnitDimension
 import com.culinary.core.domain.model.Unit as MeasureUnit
+import com.culinary.core.domain.model.UnitDimension
 
 @Composable
-fun UnitManagementRoute(viewModel: UnitManagementViewModel = hiltViewModel()) {
+fun UnitManagementRoute(
+        viewModel: UnitManagementViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<MeasureUnit?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.md),
     ) {
         BrandPageHeader(title = "计量单位", supporting = "UNITS")
@@ -51,12 +51,7 @@ fun UnitManagementRoute(viewModel: UnitManagementViewModel = hiltViewModel()) {
                 "＋ 添加单位",
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier =
-                    Modifier
-                        .clickable {
-                            editing = null
-                            showEditor = true
-                        }.padding(vertical = 8.dp),
+                modifier = Modifier.clickable { editing = null; showEditor = true }.padding(vertical = 8.dp),
             )
         }
         Text(
@@ -90,20 +85,13 @@ fun UnitManagementRoute(viewModel: UnitManagementViewModel = hiltViewModel()) {
                         Text(
                             "编辑",
                             color = MaterialTheme.colorScheme.primary,
-                            modifier =
-                                Modifier
-                                    .clickable {
-                                        editing = unit
-                                        showEditor = true
-                                    }.padding(horizontal = 8.dp),
+                            modifier = Modifier.clickable { editing = unit; showEditor = true }.padding(horizontal = 8.dp),
                         )
                         Text(
                             if (unit.isActive) "停用" else "启用",
                             color = MaterialTheme.colorScheme.secondary,
-                            modifier =
-                                Modifier
-                                    .clickable { viewModel.setActive(unit, !unit.isActive) }
-                                    .padding(start = 8.dp),
+                            modifier = Modifier.clickable { viewModel.setActive(unit, !unit.isActive) }
+                                .padding(start = 8.dp),
                         )
                     }
                     CulinaryRule()
@@ -152,19 +140,9 @@ private fun UnitEditorDialog(
                 UnitDimension.entries.forEach { item ->
                     Text(
                         (if (dimension == item) "● " else "○ ") + item.label(),
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = initial == null) { dimension = item }
-                                .padding(vertical = 6.dp),
-                        color =
-                            if (initial ==
-                                null
-                            ) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = initial == null) { dimension = item }
+                            .padding(vertical = 6.dp),
+                        color = if (initial == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (initial == null && dimension != UnitDimension.COUNT) {
@@ -179,10 +157,8 @@ private fun UnitEditorDialog(
         },
         confirmButton = {
             TextButton(
-                enabled =
-                    name.isNotBlank() &&
-                        symbol.isNotBlank() &&
-                        (dimension == UnitDimension.COUNT || initial != null || (factor.toDoubleOrNull() ?: 0.0) > 0.0),
+                enabled = name.isNotBlank() && symbol.isNotBlank() &&
+                    (dimension == UnitDimension.COUNT || initial != null || (factor.toDoubleOrNull() ?: 0.0) > 0.0),
                 onClick = { onSave(name, symbol, dimension, factor.toDoubleOrNull() ?: 1.0) },
             ) { Text("保存") }
         },
@@ -196,3 +172,4 @@ private fun UnitDimension.label(): String =
         UnitDimension.VOLUME -> "体积"
         UnitDimension.COUNT -> "数量"
     }
+

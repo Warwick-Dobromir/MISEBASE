@@ -25,21 +25,15 @@ object ExpiryReminderDiagnostics {
     private val lock = Any()
     private val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
 
-    fun record(
-        context: Context,
-        event: String,
-        detail: String = "",
-    ) {
+    fun record(context: Context, event: String, detail: String = "") {
         synchronized(lock) {
             val preferences = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val events =
-                runCatching { JSONArray(preferences.getString(KEY_EVENTS, "[]") ?: "[]") }
-                    .getOrDefault(JSONArray())
-            val entry =
-                JSONObject()
-                    .put("at", System.currentTimeMillis())
-                    .put("event", event)
-                    .put("detail", detail.take(1200))
+            val events = runCatching { JSONArray(preferences.getString(KEY_EVENTS, "[]") ?: "[]") }
+                .getOrDefault(JSONArray())
+            val entry = JSONObject()
+                .put("at", System.currentTimeMillis())
+                .put("event", event)
+                .put("detail", detail.take(1200))
             events.put(entry)
             val trimmed = JSONArray()
             val start = (events.length() - MAX_EVENTS).coerceAtLeast(0)
@@ -61,19 +55,16 @@ object ExpiryReminderDiagnostics {
                 null
             }
         val testPrefs = app.getSharedPreferences(ExpiryTestNotificationWorker.TEST_STATE_PREFS, Context.MODE_PRIVATE)
-        val exactAllowed =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-                runCatching {
-                    alarmManager.canScheduleExactAlarms()
-                }.getOrDefault(false)
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || runCatching {
+            alarmManager.canScheduleExactAlarms()
+        }.getOrDefault(false)
         val notificationPermission =
             Build.VERSION.SDK_INT < 33 ||
                 ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
         val nextAlarm = prefs.getLong(ExpiryReminderAlarmReceiver.KEY_NEXT_ALARM_AT, 0L)
-        val events =
-            runCatching { JSONArray(prefs.getString(KEY_EVENTS, "[]") ?: "[]") }
-                .getOrDefault(JSONArray())
+        val events = runCatching { JSONArray(prefs.getString(KEY_EVENTS, "[]") ?: "[]") }
+            .getOrDefault(JSONArray())
         val zone = ZoneId.systemDefault()
         return buildString {
             appendLine("MISEBASE 后台提醒诊断")
@@ -110,8 +101,6 @@ object ExpiryReminderDiagnostics {
         }
     }
 
-    private fun formatMillis(
-        value: Long,
-        zone: ZoneId,
-    ): String = if (value <= 0L) "无记录" else formatter.format(Instant.ofEpochMilli(value).atZone(zone))
+    private fun formatMillis(value: Long, zone: ZoneId): String =
+        if (value <= 0L) "无记录" else formatter.format(Instant.ofEpochMilli(value).atZone(zone))
 }

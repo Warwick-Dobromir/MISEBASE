@@ -65,25 +65,19 @@ fun LeaveShiftApprovalRoute(
     var otherEnd by rememberSaveable { mutableStateOf("22:00") }
     val burgundy = MaterialTheme.colorScheme.secondary
     val selected = state.requests.firstOrNull { it.id == selectedId }
-    val visible =
-        state.requests.filter { request ->
-            val statusMatch =
-                when (status) {
-                    "待处理" -> request.status in setOf("PENDING", "WAITING_COUNTERPARTY", "PENDING_APPROVAL")
-                    "已处理" -> request.status in setOf("APPROVED", "REJECTED", "COUNTERPARTY_DECLINED", "CANCELLED")
-                    else -> true
-                }
-            val kindMatch =
-                kind == "全部" ||
-                    (kind == "请假" && request.kind == "LEAVE") ||
-                    (kind == "调班" && request.kind == "SHIFT_CHANGE")
-            statusMatch && kindMatch
+    val visible = state.requests.filter { request ->
+        val statusMatch = when (status) {
+            "待处理" -> request.status in setOf("PENDING", "WAITING_COUNTERPARTY", "PENDING_APPROVAL")
+            "已处理" -> request.status in setOf("APPROVED", "REJECTED", "COUNTERPARTY_DECLINED", "CANCELLED")
+            else -> true
         }
+        val kindMatch = kind == "全部" || (kind == "请假" && request.kind == "LEAVE") ||
+            (kind == "调班" && request.kind == "SHIFT_CHANGE")
+        statusMatch && kindMatch
+    }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = CulinarySpacing.pageHorizontal),
     ) {
         Row(
@@ -91,41 +85,23 @@ fun LeaveShiftApprovalRoute(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             androidx.compose.material3.Icon(
-                imageVector = CulinaryIcons.Back,
-                contentDescription = "返回",
+                imageVector = CulinaryIcons.Back, contentDescription = "返回",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier =
-                    Modifier
-                        .clickable(
-                            onClick =
-                                if (selected != null) {
-                                    {
-                                        selectedId = null
-                                        reviewNote = ""
-                                    }
-                                } else {
-                                    onBack
-                                },
-                        ).padding(end = CulinarySpacing.md),
+                modifier = Modifier.clickable(onClick = if (selected != null) {
+                    { selectedId = null; reviewNote = "" }
+                } else onBack).padding(end = CulinarySpacing.md),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     if (selected != null) {
                         if (selected.kind == "LEAVE") "请假申请详情" else "调班申请详情"
-                    } else if (state.canReviewLeave || state.canReviewShift) {
-                        "请假与调班审批"
-                    } else {
-                        "请假与调班申请"
-                    },
+                    } else if (state.canReviewLeave || state.canReviewShift) "请假与调班审批" else "请假与调班申请",
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     if (selected == null) "LEAVE & SHIFT APPROVALS" else "APPLICATION DETAILS",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = burgundy,
-                    letterSpacing = 1.2.sp,
+                    style = MaterialTheme.typography.labelSmall, color = burgundy, letterSpacing = 1.2.sp,
                 )
             }
             if (selected == null) {
@@ -142,42 +118,23 @@ fun LeaveShiftApprovalRoute(
                 busy = state.busy,
                 reviewNote = reviewNote,
                 onReviewNote = { reviewNote = it },
-                onApprove = {
-                    viewModel.review(selected, true, reviewNote)
-                    selectedId = null
-                },
+                onApprove = { viewModel.review(selected, true, reviewNote); selectedId = null },
                 onReject = { rejectDialog = true },
-                onAccept = {
-                    viewModel.respond(selected.id, true)
-                    selectedId = null
-                },
-                onDecline = {
-                    viewModel.respond(selected.id, false)
-                    selectedId = null
-                },
-                onCancel = {
-                    viewModel.cancel(selected)
-                    selectedId = null
-                },
+                onAccept = { viewModel.respond(selected.id, true); selectedId = null },
+                onDecline = { viewModel.respond(selected.id, false); selectedId = null },
+                onCancel = { viewModel.cancel(selected); selectedId = null },
                 currentAccountId = state.currentAccountId,
                 canReview = if (selected.kind == "LEAVE") state.canReviewLeave else state.canReviewShift,
             )
         } else if (showSubmit) {
             Spacer(Modifier.height(CulinarySpacing.lg))
-            Text(
-                "提交新申请　/　NEW APPLICATION",
-                style = MaterialTheme.typography.labelSmall,
-                color = burgundy,
-                letterSpacing = 0.8.sp,
-            )
+            Text("提交新申请　/　NEW APPLICATION", style = MaterialTheme.typography.labelSmall,
+                color = burgundy, letterSpacing = 0.8.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg)) {
                 listOf("请假", "调班").forEach {
-                    Text(
-                        it,
-                        modifier = Modifier.clickable { submitKind = it }.padding(vertical = 10.dp),
+                    Text(it, modifier = Modifier.clickable { submitKind = it }.padding(vertical = 10.dp),
                         color = if (submitKind == it) burgundy else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (submitKind == it) FontWeight.SemiBold else FontWeight.Normal,
-                    )
+                        fontWeight = if (submitKind == it) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
             if (state.selectedStoreId == null) {
@@ -185,147 +142,64 @@ fun LeaveShiftApprovalRoute(
             } else if (submitKind == "请假") {
                 Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md)) {
                     listOf("PERSONAL" to "事假", "SICK" to "病假", "ANNUAL" to "年假", "UNPAID" to "无薪假").forEach { (value, label) ->
-                        Text(
-                            label,
-                            modifier = Modifier.clickable { leaveType = value }.padding(vertical = 8.dp),
-                            color = if (leaveType == value) burgundy else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Text(label, modifier = Modifier.clickable { leaveType = value }.padding(vertical = 8.dp),
+                            color = if (leaveType == value) burgundy else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                OutlinedTextField(startDate, {
-                    startDate = it
-                }, Modifier.fillMaxWidth(), label = { Text("开始日期（YYYY-MM-DD）") }, singleLine = true)
-                OutlinedTextField(endDate, {
-                    endDate = it
-                }, Modifier.fillMaxWidth(), label = { Text("结束日期（YYYY-MM-DD）") }, singleLine = true)
-                OutlinedTextField(
-                    reason,
-                    { reason = it },
-                    Modifier.fillMaxWidth(),
-                    label = { Text("请假原因") },
-                    minLines = 2,
-                )
+                OutlinedTextField(startDate, { startDate = it }, Modifier.fillMaxWidth(), label = { Text("开始日期（YYYY-MM-DD）") }, singleLine = true)
+                OutlinedTextField(endDate, { endDate = it }, Modifier.fillMaxWidth(), label = { Text("结束日期（YYYY-MM-DD）") }, singleLine = true)
+                OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth(), label = { Text("请假原因") }, minLines = 2)
                 TextButton(
-                    enabled =
-                        !state.busy &&
-                            startDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
-                            endDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
-                            reason.isNotBlank(),
+                    enabled = !state.busy && startDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
+                        endDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && reason.isNotBlank(),
                     onClick = {
                         viewModel.submitLeave(leaveType, startDate, endDate, reason)
-                        showSubmit = false
-                        reason = ""
+                        showSubmit = false; reason = ""
                     },
                 ) { Text("提交请假申请", color = burgundy) }
             } else {
-                Text(
-                    "交换对象",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text("交换对象", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 state.employees.filter { it.account.id.value != state.currentAccountId }.forEach { employee ->
                     Text(
                         (if (counterpart == employee.account.id.value) "· " else "") +
                             employee.account.displayName + "　" + employee.roles.joinToString("、") { it.name },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { counterpart = employee.account.id.value }
-                                .padding(vertical = 7.dp),
-                        color =
-                            if (counterpart ==
-                                employee.account.id.value
-                            ) {
-                                burgundy
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
+                        modifier = Modifier.fillMaxWidth().clickable { counterpart = employee.account.id.value }
+                            .padding(vertical = 7.dp),
+                        color = if (counterpart == employee.account.id.value) burgundy else MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                OutlinedTextField(shiftDate, {
-                    shiftDate = it
-                }, Modifier.fillMaxWidth(), label = { Text("调班日期（YYYY-MM-DD）") }, singleLine = true)
+                OutlinedTextField(shiftDate, { shiftDate = it }, Modifier.fillMaxWidth(), label = { Text("调班日期（YYYY-MM-DD）") }, singleLine = true)
                 Text("申请人调整后的班次", style = MaterialTheme.typography.labelSmall, color = burgundy)
-                OutlinedTextField(ownShiftName, {
-                    ownShiftName = it
-                }, Modifier.fillMaxWidth(), label = { Text("班次名称") }, singleLine = true)
+                OutlinedTextField(ownShiftName, { ownShiftName = it }, Modifier.fillMaxWidth(), label = { Text("班次名称") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        ownStart,
-                        { ownStart = it },
-                        Modifier.weight(1f),
-                        label = { Text("开始") },
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        ownEnd,
-                        { ownEnd = it },
-                        Modifier.weight(1f),
-                        label = { Text("结束") },
-                        singleLine = true,
-                    )
+                    OutlinedTextField(ownStart, { ownStart = it }, Modifier.weight(1f), label = { Text("开始") }, singleLine = true)
+                    OutlinedTextField(ownEnd, { ownEnd = it }, Modifier.weight(1f), label = { Text("结束") }, singleLine = true)
                 }
                 Text("交换对象调整后的班次", style = MaterialTheme.typography.labelSmall, color = burgundy)
-                OutlinedTextField(otherShiftName, {
-                    otherShiftName = it
-                }, Modifier.fillMaxWidth(), label = { Text("班次名称") }, singleLine = true)
+                OutlinedTextField(otherShiftName, { otherShiftName = it }, Modifier.fillMaxWidth(), label = { Text("班次名称") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        otherStart,
-                        { otherStart = it },
-                        Modifier.weight(1f),
-                        label = { Text("开始") },
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        otherEnd,
-                        { otherEnd = it },
-                        Modifier.weight(1f),
-                        label = { Text("结束") },
-                        singleLine = true,
-                    )
+                    OutlinedTextField(otherStart, { otherStart = it }, Modifier.weight(1f), label = { Text("开始") }, singleLine = true)
+                    OutlinedTextField(otherEnd, { otherEnd = it }, Modifier.weight(1f), label = { Text("结束") }, singleLine = true)
                 }
-                OutlinedTextField(
-                    reason,
-                    { reason = it },
-                    Modifier.fillMaxWidth(),
-                    label = { Text("调班原因") },
-                    minLines = 2,
-                )
+                OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth(), label = { Text("调班原因") }, minLines = 2)
                 TextButton(
-                    enabled =
-                        !state.busy &&
-                            counterpart.isNotBlank() &&
-                            shiftDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
-                            reason.isNotBlank(),
+                    enabled = !state.busy && counterpart.isNotBlank() &&
+                        shiftDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && reason.isNotBlank(),
                     onClick = {
-                        val own =
-                            JSONObject()
-                                .put("shiftName", ownShiftName)
-                                .put("start", ownStart)
-                                .put("end", ownEnd)
-                                .toString()
-                        val other =
-                            JSONObject()
-                                .put("shiftName", otherShiftName)
-                                .put("start", otherStart)
-                                .put("end", otherEnd)
-                                .toString()
+                        val own = JSONObject().put("shiftName", ownShiftName)
+                            .put("start", ownStart).put("end", ownEnd).toString()
+                        val other = JSONObject().put("shiftName", otherShiftName)
+                            .put("start", otherStart).put("end", otherEnd).toString()
                         viewModel.submitShift(counterpart, shiftDate, own, other, reason)
-                        showSubmit = false
-                        reason = ""
+                        showSubmit = false; reason = ""
                     },
                 ) { Text("发起调班并请求对方确认", color = burgundy) }
             }
         } else {
             Spacer(Modifier.height(CulinarySpacing.lg))
             if (state.canReviewLeave || state.canReviewShift) {
-                Text(
-                    "申请概况　/　APPLICATION OVERVIEW",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = burgundy,
-                    letterSpacing = 0.8.sp,
-                )
+                Text("申请概况　/　APPLICATION OVERVIEW", style = MaterialTheme.typography.labelSmall,
+                    color = burgundy, letterSpacing = 0.8.sp)
                 Spacer(Modifier.height(CulinarySpacing.md))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     ApprovalMetric("待处理", state.summary.pending.toString())
@@ -334,121 +208,73 @@ fun LeaveShiftApprovalRoute(
                     ApprovalMetric("已处理", state.summary.processed.toString())
                 }
             } else {
-                Text(
-                    "我的申请　/　MY APPLICATIONS",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = burgundy,
-                    letterSpacing = 0.8.sp,
-                )
+                Text("我的申请　/　MY APPLICATIONS", style = MaterialTheme.typography.labelSmall,
+                    color = burgundy, letterSpacing = 0.8.sp)
             }
             Spacer(Modifier.height(CulinarySpacing.lg))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.md),
-                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg),
-            ) {
+            Row(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.md),
+                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg)) {
                 listOf("待处理", "已处理", "全部").forEach {
-                    Text(
-                        if (status == it) "· $it" else it,
+                    Text(if (status == it) "· $it" else it,
                         modifier = Modifier.clickable { status = it },
-                        color = if (status == it) burgundy else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                        color = if (status == it) burgundy else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { viewModel.reload() }) { Text("刷新", color = burgundy) }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = CulinarySpacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg),
-            ) {
+            Row(Modifier.fillMaxWidth().padding(bottom = CulinarySpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg)) {
                 listOf("全部", "请假", "调班").forEach {
-                    Text(
-                        if (kind == it) "· $it" else it,
+                    Text(if (kind == it) "· $it" else it,
                         modifier = Modifier.clickable { kind = it },
-                        color = if (kind == it) burgundy else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                        color = if (kind == it) burgundy else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (state.busy && state.requests.isEmpty()) {
-                Text(
-                    "正在读取申请记录…",
-                    modifier = Modifier.padding(vertical = 28.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text("正在读取申请记录…", modifier = Modifier.padding(vertical = 28.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (visible.isEmpty()) {
-                Column(
-                    Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        if (status == "待处理") "暂无待审批申请" else "暂无申请记录",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        state.message ?: "当前门店没有符合筛选条件的记录。",
+                Column(Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (status == "待处理") "暂无待审批申请" else "暂无申请记录",
+                        style = MaterialTheme.typography.titleMedium)
+                    Text(state.message ?: "当前门店没有符合筛选条件的记录。",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 visible.forEach { request ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedId = request.id }
-                            .padding(vertical = CulinarySpacing.md),
-                    ) {
+                    Column(Modifier.fillMaxWidth().clickable { selectedId = request.id }
+                        .padding(vertical = CulinarySpacing.md)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(request.applicantName, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                request.status.toStaffStatus(),
-                                color =
-                                    if (request.status in
-                                        setOf("PENDING", "PENDING_APPROVAL", "WAITING_COUNTERPARTY")
-                                    ) {
-                                        burgundy
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                style = MaterialTheme.typography.labelSmall,
-                            )
+                            Text(request.status.toStaffStatus(), color = if (request.status in setOf("PENDING", "PENDING_APPROVAL", "WAITING_COUNTERPARTY"))
+                                burgundy else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (request.kind == "LEAVE") {
-                                "请假申请 · ${request.leaveType.toLeaveLabel()}"
-                            } else {
-                                "调班申请 · ${request.counterpartyName ?: "交换对象"}"
-                            },
+                            if (request.kind == "LEAVE") "请假申请 · ${request.leaveType.toLeaveLabel()}"
+                            else "调班申请 · ${request.counterpartyName ?: "交换对象"}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            if (request.kind == "LEAVE") {
-                                "${request.startDate} — ${request.endDate}"
-                            } else {
-                                "${request.shiftDate} · ${request.applicantShift ?: ""}"
-                            },
+                            if (request.kind == "LEAVE") "${request.startDate} — ${request.endDate}"
+                            else "${request.shiftDate} · ${request.applicantShift ?: ""}",
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        Text(
-                            request.reason,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                        )
+                        Text(request.reason, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
             if (!state.message.isNullOrBlank()) {
-                Text(
-                    state.message!!,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
+                Text(state.message!!, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
             }
         }
         Spacer(Modifier.height(CulinarySpacing.xl))
@@ -464,9 +290,7 @@ fun LeaveShiftApprovalRoute(
             confirmButton = {
                 TextButton(enabled = reviewNote.isNotBlank() && !state.busy, onClick = {
                     viewModel.review(selected, false, reviewNote)
-                    rejectDialog = false
-                    selectedId = null
-                    reviewNote = ""
+                    rejectDialog = false; selectedId = null; reviewNote = ""
                 }) { Text("确认驳回", color = burgundy) }
             },
             dismissButton = { TextButton(onClick = { rejectDialog = false }) { Text("取消") } },
@@ -500,14 +324,11 @@ private fun StaffRequestDetail(
             DetailLine("调班日期", request.shiftDate ?: "—")
             DetailLine("申请人班次", request.applicantShift ?: "—")
             DetailLine("交换对象班次", request.counterpartyShift ?: "—")
-            DetailLine(
-                "对方确认",
-                when (request.counterpartyResponse) {
-                    "ACCEPTED" -> "已同意"
-                    "DECLINED" -> "已拒绝"
-                    else -> "等待确认"
-                },
-            )
+            DetailLine("对方确认", when (request.counterpartyResponse) {
+                "ACCEPTED" -> "已同意"
+                "DECLINED" -> "已拒绝"
+                else -> "等待确认"
+            })
         }
         DetailLine("申请原因", request.reason)
         DetailLine("申请时间", request.createdAt.toDateTime())
@@ -519,32 +340,18 @@ private fun StaffRequestDetail(
         when {
             request.kind == "SHIFT_CHANGE" && isCounterparty && request.status == "WAITING_COUNTERPARTY" -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg)) {
-                    TextButton(
-                        enabled = !busy,
-                        onClick = onDecline,
-                    ) { Text("拒绝交换", color = MaterialTheme.colorScheme.error) }
+                    TextButton(enabled = !busy, onClick = onDecline) { Text("拒绝交换", color = MaterialTheme.colorScheme.error) }
                     TextButton(enabled = !busy, onClick = onAccept) { Text("同意交换", color = burgundy) }
                 }
             }
             isApplicant && request.status in setOf("PENDING", "WAITING_COUNTERPARTY", "PENDING_APPROVAL") -> {
-                TextButton(
-                    enabled = !busy,
-                    onClick = onCancel,
-                ) { Text("撤回申请", color = MaterialTheme.colorScheme.error) }
+                TextButton(enabled = !busy, onClick = onCancel) { Text("撤回申请", color = MaterialTheme.colorScheme.error) }
             }
             canReview && (request.status == "PENDING" || request.status == "PENDING_APPROVAL") -> {
-                OutlinedTextField(
-                    reviewNote,
-                    onReviewNote,
-                    Modifier.fillMaxWidth(),
-                    label = { Text("审批意见（驳回时必填）") },
-                    minLines = 2,
-                )
+                OutlinedTextField(reviewNote, onReviewNote, Modifier.fillMaxWidth(),
+                    label = { Text("审批意见（驳回时必填）") }, minLines = 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.lg)) {
-                    TextButton(
-                        enabled = !busy,
-                        onClick = onReject,
-                    ) { Text("驳回", color = MaterialTheme.colorScheme.error) }
+                    TextButton(enabled = !busy, onClick = onReject) { Text("驳回", color = MaterialTheme.colorScheme.error) }
                     TextButton(enabled = !busy, onClick = onApprove) { Text("批准", color = burgundy) }
                 }
             }
@@ -553,10 +360,7 @@ private fun StaffRequestDetail(
 }
 
 @Composable
-private fun DetailLine(
-    label: String,
-    value: String,
-) {
+private fun DetailLine(label: String, value: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -565,46 +369,34 @@ private fun DetailLine(
 }
 
 @Composable
-private fun ApprovalMetric(
-    label: String,
-    value: String,
-) {
+private fun ApprovalMetric(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            value,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium,
-        )
+        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Medium)
     }
 }
 
-private fun String?.toLeaveLabel() =
-    when (this) {
-        "ANNUAL" -> "年假"
-        "SICK" -> "病假"
-        "PERSONAL" -> "事假"
-        "UNPAID" -> "无薪假"
-        else -> "其他"
-    }
+private fun String?.toLeaveLabel() = when (this) {
+    "ANNUAL" -> "年假"
+    "SICK" -> "病假"
+    "PERSONAL" -> "事假"
+    "UNPAID" -> "无薪假"
+    else -> "其他"
+}
 
-private fun String.toStaffStatus() =
-    when (this) {
-        "PENDING" -> "待审批"
-        "WAITING_COUNTERPARTY" -> "等待对方确认"
-        "PENDING_APPROVAL" -> "待审批"
-        "APPROVED" -> "已批准"
-        "REJECTED" -> "已驳回"
-        "COUNTERPARTY_DECLINED" -> "对方拒绝"
-        "CANCELLED" -> "已撤回"
-        else -> this
-    }
+private fun String.toStaffStatus() = when (this) {
+    "PENDING" -> "待审批"
+    "WAITING_COUNTERPARTY" -> "等待对方确认"
+    "PENDING_APPROVAL" -> "待审批"
+    "APPROVED" -> "已批准"
+    "REJECTED" -> "已驳回"
+    "COUNTERPARTY_DECLINED" -> "对方拒绝"
+    "CANCELLED" -> "已撤回"
+    else -> this
+}
 
-private fun Long.toDateTime(): String =
-    runCatching {
-        DateTimeFormatter
-            .ofPattern("yyyy-MM-dd HH:mm")
-            .withZone(ZoneId.systemDefault())
-            .format(Instant.ofEpochMilli(this))
-    }.getOrDefault("—")
+private fun Long.toDateTime(): String = runCatching {
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+        .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(this))
+}.getOrDefault("—")

@@ -12,12 +12,6 @@ const val KITCHEN_STUDIO_EDIT_ROUTE: String =
 
 fun kitchenStudioNewRoute(kind: String): String = "kitchen/studio/$kind/new"
 
-fun kitchenStudioDetailRoute(
-    kind: String,
-    id: String,
-): String = "kitchen/studio/$kind/$id"
+fun kitchenStudioDetailRoute(kind: String, id: String): String = "kitchen/studio/$kind/$id"
 
-fun kitchenStudioEditRoute(
-    kind: String,
-    id: String,
-): String = "kitchen/studio/$kind/$id/edit"
+fun kitchenStudioEditRoute(kind: String, id: String): String = "kitchen/studio/$kind/$id/edit"

@@ -32,9 +32,9 @@ import com.culinary.core.domain.model.StorageLocation
 import com.culinary.core.domain.model.Unit
 import com.culinary.core.domain.repository.InventoryRepository
 import com.culinary.core.domain.rule.common.NameText
-import kotlinx.coroutines.CancellationException
 import java.security.SecureRandom
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 
 /**
  * 库存 Repository 的 Room 实现。
@@ -127,14 +127,13 @@ class InventoryRepositoryImpl
             read {
                 val now = clock.now().toEpochMilli()
                 val existing = productDao.findById(product.id.value)
-                val entity =
-                    ProductMapper.toEntity(
-                        product,
-                        normalizedName = NameText.normalize(product.name),
-                        createdAt = existing?.createdAt ?: now,
-                        updatedAt = now,
-                        revision = (existing?.revision ?: 0) + 1,
-                    )
+                val entity = ProductMapper.toEntity(
+                    product,
+                    normalizedName = NameText.normalize(product.name),
+                    createdAt = existing?.createdAt ?: now,
+                    updatedAt = now,
+                    revision = (existing?.revision ?: 0) + 1,
+                )
                 if (existing == null) {
                     productDao.insert(entity)
                 } else {

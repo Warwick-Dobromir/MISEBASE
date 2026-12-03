@@ -86,7 +86,8 @@ class IngredientRepositoryTest {
                     .ingredientVersionDao()
                     .listByIngredient(ID)
                     .map { it.name },
-            ).containsExactly("发酵黄油", "黄油")
+            )
+                .containsExactly("发酵黄油", "黄油")
                 .inOrder()
         }
 

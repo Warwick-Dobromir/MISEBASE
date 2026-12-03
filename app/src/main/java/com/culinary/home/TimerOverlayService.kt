@@ -50,24 +50,23 @@ class TimerOverlayService : Service() {
     private var overlayRoot: LinearLayout? = null
     private var overlayIcon: TextView? = null
 
-    private val tick =
-        object : Runnable {
-            override fun run() {
-                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-                val endAt = prefs.getLong(KEY_END_AT, 0L)
-                if (endAt <= 0L) {
-                    if (!prefs.getBoolean(KEY_COMPLETED, false)) stopSelf()
-                    return
-                }
-                val remaining = ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt()
-                if (remaining <= 0) {
-                    completeTimer()
-                    return
-                }
-                timeView?.text = formatTime(remaining)
-                handler.postDelayed(this, 250L)
+    private val tick = object : Runnable {
+        override fun run() {
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val endAt = prefs.getLong(KEY_END_AT, 0L)
+            if (endAt <= 0L) {
+                if (!prefs.getBoolean(KEY_COMPLETED, false)) stopSelf()
+                return
             }
+            val remaining = ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt()
+            if (remaining <= 0) {
+                completeTimer()
+                return
+            }
+            timeView?.text = formatTime(remaining)
+            handler.postDelayed(this, 250L)
         }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -75,11 +74,7 @@ class TimerOverlayService : Service() {
         createNotificationChannel()
     }
 
-    override fun onStartCommand(
-        intent: Intent?,
-        flags: Int,
-        startId: Int,
-    ): Int {
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_SHOW_OVERLAY -> {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -113,13 +108,9 @@ class TimerOverlayService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                getSharedPreferences(PREFS, MODE_PRIVATE)
-                    .edit()
-                    .putLong(
-                        KEY_END_AT,
-                        intent.getLongExtra(EXTRA_END_AT, 0L).takeIf { it > 0L }
-                            ?: (System.currentTimeMillis() + duration * 1000L),
-                    ).putInt(KEY_DURATION, duration)
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putLong(KEY_END_AT, intent.getLongExtra(EXTRA_END_AT, 0L).takeIf { it > 0L } ?: (System.currentTimeMillis() + duration * 1000L))
+                    .putInt(KEY_DURATION, duration)
                     .putString(KEY_LABEL, intent.getStringExtra(EXTRA_LABEL).orEmpty())
                     .putBoolean(KEY_RUNNING, true)
                     .putBoolean(KEY_COMPLETED, false)
@@ -129,12 +120,8 @@ class TimerOverlayService : Service() {
             ACTION_PAUSE -> {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
                 val left = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
-                prefs
-                    .edit()
-                    .putInt(KEY_REMAINING, ((left + 999L) / 1000L).toInt())
-                    .putLong(KEY_END_AT, 0L)
-                    .putBoolean(KEY_RUNNING, false)
-                    .apply()
+                prefs.edit().putInt(KEY_REMAINING, ((left + 999L) / 1000L).toInt())
+                    .putLong(KEY_END_AT, 0L).putBoolean(KEY_RUNNING, false).apply()
                 cancelCompletionAlarm()
                 removeOverlay()
                 stopSelf()
@@ -144,14 +131,8 @@ class TimerOverlayService : Service() {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
                 val seconds = prefs.getInt(KEY_REMAINING, 0)
                 if (seconds <= 0) return START_NOT_STICKY
-                prefs
-                    .edit()
-                    .putLong(
-                        KEY_END_AT,
-                        intent.getLongExtra(EXTRA_END_AT, 0L).takeIf { it > 0L }
-                            ?: (System.currentTimeMillis() + seconds * 1000L),
-                    ).putBoolean(KEY_RUNNING, true)
-                    .apply()
+                prefs.edit().putLong(KEY_END_AT, intent.getLongExtra(EXTRA_END_AT, 0L).takeIf { it > 0L } ?: (System.currentTimeMillis() + seconds * 1000L))
+                    .putBoolean(KEY_RUNNING, true).apply()
             }
             ACTION_STOP -> {
                 cancelCompletionAlarm()
@@ -188,64 +169,52 @@ class TimerOverlayService : Service() {
             !Settings.canDrawOverlays(this) ||
             prefs.getBoolean(KEY_OVERLAY_DISMISSED, false) ||
             !prefs.getBoolean(KEY_OVERLAY_VISIBLE, false)
-        ) {
-            return
-        }
+        ) return
         val density = resources.displayMetrics.density
-
         fun dp(value: Int) = (value * density).toInt()
-        val root =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(10), dp(16), dp(10))
-                background = rounded(Color.rgb(248, 246, 241), dp(28), Color.rgb(218, 211, 201))
-                elevation = dp(8).toFloat()
-            }
-        val icon =
-            TextView(this).apply {
-                text = "◷"
-                textSize = 21f
-                setTextColor(Color.rgb(138, 38, 53))
-                typeface = Typeface.DEFAULT_BOLD
-            }
-        timeView =
-            TextView(this).apply {
-                text = formatTime(remainingSeconds())
-                textSize = 18f
-                setTextColor(Color.rgb(42, 38, 34))
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setPadding(dp(8), 0, 0, 0)
-            }
-        titleView =
-            TextView(this).apply {
-                text = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LABEL, "").orEmpty()
-                textSize = 11f
-                setTextColor(Color.rgb(118, 93, 69))
-            }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(10), dp(16), dp(10))
+            background = rounded(Color.rgb(248, 246, 241), dp(28), Color.rgb(218, 211, 201))
+            elevation = dp(8).toFloat()
+        }
+        val icon = TextView(this).apply {
+            text = "◷"
+            textSize = 21f
+            setTextColor(Color.rgb(138, 38, 53))
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        timeView = TextView(this).apply {
+            text = formatTime(remainingSeconds())
+            textSize = 18f
+            setTextColor(Color.rgb(42, 38, 34))
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(dp(8), 0, 0, 0)
+        }
+        titleView = TextView(this).apply {
+            text = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LABEL, "").orEmpty()
+            textSize = 11f
+            setTextColor(Color.rgb(118, 93, 69))
+        }
         root.addView(icon)
         root.addView(timeView)
-        val params =
-            WindowManager
-                .LayoutParams(
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                    } else {
-                        @Suppress("DEPRECATION")
-                        WindowManager.LayoutParams.TYPE_PHONE
-                    },
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                    PixelFormat.TRANSLUCENT,
-                ).apply {
-                    gravity = Gravity.TOP or Gravity.END
-                    x = dp(12)
-                    y = dp(120)
-                }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(12)
+            y = dp(120)
+        }
         overlay = root
         overlayRoot = root
         overlayIcon = icon
@@ -266,36 +235,32 @@ class TimerOverlayService : Service() {
         root.orientation = LinearLayout.VERTICAL
         root.setPadding(dp(18), dp(14), dp(18), dp(14))
         root.background = rounded(Color.rgb(248, 246, 241), dp(22), Color.rgb(218, 211, 201))
-        val eyebrow =
-            TextView(this).apply {
-                text = "AVELOR TIMER"
-                textSize = 10f
-                letterSpacing = 0.14f
-                setTextColor(Color.rgb(118, 93, 69))
-            }
-        val bigTime =
-            TextView(this).apply {
-                text = formatTime(remainingSeconds())
-                textSize = 30f
-                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-                setTextColor(Color.rgb(42, 38, 34))
-                gravity = Gravity.CENTER
-                setPadding(0, dp(6), 0, 0)
-                tag = "expanded_time"
-            }
-        titleView =
-            TextView(this).apply {
-                text = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LABEL, "").orEmpty()
-                textSize = 12f
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(118, 93, 69))
-            }
+        val eyebrow = TextView(this).apply {
+            text = "AVELOR TIMER"
+            textSize = 10f
+            letterSpacing = 0.14f
+            setTextColor(Color.rgb(118, 93, 69))
+        }
+        val bigTime = TextView(this).apply {
+            text = formatTime(remainingSeconds())
+            textSize = 30f
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            setTextColor(Color.rgb(42, 38, 34))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, 0)
+            tag = "expanded_time"
+        }
+        titleView = TextView(this).apply {
+            text = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LABEL, "").orEmpty()
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(118, 93, 69))
+        }
         timeView = bigTime
-        val header =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         header.addView(eyebrow, LinearLayout.LayoutParams(0, dp(20), 1f))
         root.addView(header)
         root.addView(bigTime)
@@ -376,10 +341,7 @@ class TimerOverlayService : Service() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val wasDrag = moved
-                    if (wasDrag &&
-                        event.actionMasked == MotionEvent.ACTION_UP &&
-                        !isOverTrash(event.rawX, event.rawY, dp)
-                    ) {
+                    if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP && !isOverTrash(event.rawX, event.rawY, dp)) {
                         val dx = event.rawX - dragStartX
                         val dy = event.rawY - dragStartY
                         val screenWidth = resources.displayMetrics.widthPixels
@@ -393,12 +355,8 @@ class TimerOverlayService : Service() {
                         }
                     }
                     dragging = false
-                    if (wasDrag &&
-                        event.actionMasked == MotionEvent.ACTION_UP &&
-                        isOverTrash(event.rawX, event.rawY, dp)
-                    ) {
-                        getSharedPreferences(PREFS, MODE_PRIVATE)
-                            .edit()
+                    if (wasDrag && event.actionMasked == MotionEvent.ACTION_UP && isOverTrash(event.rawX, event.rawY, dp)) {
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean(KEY_OVERLAY_VISIBLE, false)
                             .putBoolean(KEY_OVERLAY_DISMISSED, true)
                             .apply()
@@ -423,52 +381,40 @@ class TimerOverlayService : Service() {
     private fun openTimerPage() {
         startActivity(
             Intent(this, MainActivity::class.java)
-                .addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                ).putExtra(EXTRA_OPEN_TIMER, true),
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_OPEN_TIMER, true),
         )
     }
 
     private fun showTrashTarget(dp: (Int) -> Int) {
         if (trashTarget != null) return
-        val target =
-            TextView(this).apply {
-                text = "⌫"
-                textSize = 25f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = rounded(Color.rgb(138, 38, 53), dp(36), Color.rgb(138, 38, 53))
-                elevation = dp(10).toFloat()
-            }
-        val params =
-            WindowManager
-                .LayoutParams(
-                    dp(64),
-                    dp(64),
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                    } else {
-                        @Suppress("DEPRECATION")
-                        WindowManager.LayoutParams.TYPE_PHONE
-                    },
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                    PixelFormat.TRANSLUCENT,
-                ).apply {
-                    gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                    y = dp(42)
-                }
+        val target = TextView(this).apply {
+            text = "⌫"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(138, 38, 53), dp(36), Color.rgb(138, 38, 53))
+            elevation = dp(10).toFloat()
+        }
+        val params = WindowManager.LayoutParams(
+            dp(64), dp(64),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(42)
+        }
         runCatching { windowManager?.addView(target, params) }.onSuccess {
             trashTarget = target
             trashParams = params
         }
     }
 
-    private fun isOverTrash(
-        rawX: Float,
-        rawY: Float,
-        dp: (Int) -> Int,
-    ): Boolean {
+    private fun isOverTrash(rawX: Float, rawY: Float, dp: (Int) -> Int): Boolean {
         val width = resources.displayMetrics.widthPixels
         val height = resources.displayMetrics.heightPixels
         return kotlin.math.abs(rawX - width / 2f) <= dp(58) && rawY >= height - dp(120)
@@ -492,21 +438,19 @@ class TimerOverlayService : Service() {
         root.gravity = Gravity.CENTER
         root.setPadding(dp(18), dp(14), dp(18), dp(14))
         root.background = rounded(Color.rgb(248, 246, 241), dp(22), Color.rgb(138, 38, 53))
-        val label =
-            TextView(this).apply {
-                text = "AVELOR TIMER"
-                textSize = 10f
-                letterSpacing = 0.14f
-                setTextColor(Color.rgb(118, 93, 69))
-            }
-        val ended =
-            TextView(this).apply {
-                text = "计时已结束，请点击返回"
-                textSize = 13f
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(42, 38, 34))
-                setPadding(0, dp(8), 0, 0)
-            }
+        val label = TextView(this).apply {
+            text = "AVELOR TIMER"
+            textSize = 10f
+            letterSpacing = 0.14f
+            setTextColor(Color.rgb(118, 93, 69))
+        }
+        val ended = TextView(this).apply {
+            text = "计时已结束，请点击返回"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(42, 38, 34))
+            setPadding(0, dp(8), 0, 0)
+        }
         root.addView(label)
         root.addView(ended)
         params.width = dp(236)
@@ -530,29 +474,24 @@ class TimerOverlayService : Service() {
     private fun completeTimer() {
         cancelCompletionAlarm()
         val label = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LABEL, "").orEmpty()
-        val notification =
-            NotificationCompat
-                .Builder(this, COMPLETE_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_notification)
-                .setContentTitle("计时已完成")
-                .setContentText(if (label.isBlank()) "计时结束，请检查当前烹饪状态。" else "$label · 计时已结束")
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setDefaults(NotificationCompat.DEFAULT_ALL)
-                .setAutoCancel(true)
-                .setContentIntent(
-                    PendingIntent.getActivity(
-                        this,
-                        721,
-                        Intent(this, MainActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            .putExtra(EXTRA_OPEN_TIMER, true),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    ),
-                ).build()
+        val notification = NotificationCompat.Builder(this, COMPLETE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_notification)
+            .setContentTitle("计时已完成")
+            .setContentText(if (label.isBlank()) "计时结束，请检查当前烹饪状态。" else "$label · 计时已结束")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this, 721, Intent(this, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra(EXTRA_OPEN_TIMER, true),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            ).build()
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(COMPLETE_NOTIFICATION_ID, notification)
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        prefs
-            .edit()
+        prefs.edit()
             .putLong(KEY_END_AT, 0L)
             .putBoolean(KEY_RUNNING, false)
             .putBoolean(KEY_COMPLETED, true)
@@ -614,11 +553,7 @@ class TimerOverlayService : Service() {
         }
     }
 
-    private fun rounded(
-        fill: Int,
-        radius: Int,
-        stroke: Int,
-    ) = GradientDrawable().apply {
+    private fun rounded(fill: Int, radius: Int, stroke: Int) = GradientDrawable().apply {
         setColor(fill)
         cornerRadius = radius.toFloat()
         setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), stroke)
@@ -630,8 +565,7 @@ class TimerOverlayService : Service() {
     }
 
     private fun clearState() {
-        getSharedPreferences(PREFS, MODE_PRIVATE)
-            .edit()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putLong(KEY_END_AT, 0L)
             .putBoolean(KEY_RUNNING, false)
             .putBoolean(KEY_COMPLETED, false)
@@ -674,39 +608,22 @@ class TimerOverlayService : Service() {
         private const val ACTION_RESUME = "com.culinary.timer.RESUME"
         private const val ACTION_STOP = "com.culinary.timer.STOP"
 
-        fun start(
-            context: Context,
-            seconds: Int,
-            label: String = "",
-            endAtMillis: Long = 0L,
-        ) = command(context, ACTION_START) {
-            putExtra(EXTRA_DURATION, seconds)
-            putExtra(EXTRA_LABEL, label)
-            putExtra(EXTRA_END_AT, endAtMillis)
-        }
-
+        fun start(context: Context, seconds: Int, label: String = "", endAtMillis: Long = 0L) =
+            command(context, ACTION_START) {
+                putExtra(EXTRA_DURATION, seconds)
+                putExtra(EXTRA_LABEL, label)
+                putExtra(EXTRA_END_AT, endAtMillis)
+            }
         fun pause(context: Context) = command(context, ACTION_PAUSE)
-
-        fun resume(
-            context: Context,
-            endAtMillis: Long = 0L,
-        ) = command(context, ACTION_RESUME) {
+        fun resume(context: Context, endAtMillis: Long = 0L) = command(context, ACTION_RESUME) {
             putExtra(EXTRA_END_AT, endAtMillis)
         }
-
         fun stop(context: Context) = command(context, ACTION_STOP)
-
         fun complete(context: Context) = command(context, ACTION_COMPLETE)
-
         fun showOverlay(context: Context) = command(context, ACTION_SHOW_OVERLAY)
-
         fun hideOverlay(context: Context) = command(context, ACTION_HIDE_OVERLAY)
 
-        private inline fun command(
-            context: Context,
-            action: String,
-            extras: Intent.() -> Unit = {},
-        ) {
+        private inline fun command(context: Context, action: String, extras: Intent.() -> Unit = {}) {
             val intent = Intent(context, TimerOverlayService::class.java).setAction(action).apply(extras)
             context.startService(intent)
         }
@@ -718,9 +635,6 @@ private fun formatTime(seconds: Int): String {
     val h = safe / 3600
     val m = (safe % 3600) / 60
     val s = safe % 60
-    return if (h > 0) {
-        String.format(Locale.ROOT, "%02d:%02d:%02d", h, m, s)
-    } else {
-        String.format(Locale.ROOT, "%02d:%02d", m, s)
-    }
+    return if (h > 0) String.format(Locale.ROOT, "%02d:%02d:%02d", h, m, s)
+    else String.format(Locale.ROOT, "%02d:%02d", m, s)
 }

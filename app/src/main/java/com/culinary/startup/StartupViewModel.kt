@@ -2,9 +2,9 @@ package com.culinary.startup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.culinary.core.common.Outcome
 import com.culinary.core.data.kitchen.ArchiveCategorySeeder
 import com.culinary.core.data.kitchen.KitchenSeedImporter
+import com.culinary.core.common.Outcome
 import com.culinary.core.data.startup.RecoveryReason
 import com.culinary.core.data.startup.StartupCoordinator
 import com.culinary.core.data.startup.StartupState
@@ -48,22 +48,19 @@ class StartupViewModel
                         is Outcome.Success -> Unit
                         is Outcome.Failure -> {
                             // 分类初始化失败不能伪装成 Ready，否则用户只会看到空目录且无从诊断。
-                            val causeDetail =
-                                generateSequence(seeded.error.cause) { it.cause }
-                                    .take(4)
-                                    .joinToString(" <- ") { cause ->
-                                        "${cause::class.java.simpleName}: ${cause.message.orEmpty()}"
-                                    }
-                            resolvedStartup =
-                                StartupState.Recovery(
-                                    reason = RecoveryReason.CATEGORY_SEED_FAILED,
-                                    detail =
-                                        buildString {
-                                            append(seeded.error.code)
-                                            append(": ")
-                                            append(causeDetail.ifBlank { seeded.error.toString() })
-                                        },
-                                )
+                            val causeDetail = generateSequence(seeded.error.cause) { it.cause }
+                                .take(4)
+                                .joinToString(" <- ") { cause ->
+                                    "${cause::class.java.simpleName}: ${cause.message.orEmpty()}"
+                                }
+                            resolvedStartup = StartupState.Recovery(
+                                reason = RecoveryReason.CATEGORY_SEED_FAILED,
+                                detail = buildString {
+                                    append(seeded.error.code)
+                                    append(": ")
+                                    append(causeDetail.ifBlank { seeded.error.toString() })
+                                },
+                            )
                         }
                     }
                 }

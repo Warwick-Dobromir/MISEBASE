@@ -16,13 +16,16 @@ import javax.inject.Singleton
 object PurchaseDaoModule {
     @Provides
     @Singleton
-    fun providePurchaseOrderDao(database: CulinaryDatabase): PurchaseOrderDao = database.purchaseOrderDao()
+    fun providePurchaseOrderDao(database: CulinaryDatabase): PurchaseOrderDao =
+        database.purchaseOrderDao()
 
     @Provides
     @Singleton
-    fun providePurchaseOrderItemDao(database: CulinaryDatabase): PurchaseOrderItemDao = database.purchaseOrderItemDao()
+    fun providePurchaseOrderItemDao(database: CulinaryDatabase): PurchaseOrderItemDao =
+        database.purchaseOrderItemDao()
 
     @Provides
     @Singleton
-    fun provideSupplierDao(database: CulinaryDatabase): SupplierDao = database.supplierDao()
+    fun provideSupplierDao(database: CulinaryDatabase): SupplierDao =
+        database.supplierDao()
 }

@@ -6,8 +6,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,19 +34,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.culinary.BuildConfig
 import com.culinary.R
+import com.culinary.BuildConfig
+import com.culinary.update.AppUpdateManager
+import com.culinary.update.AvailableAppUpdate
 import com.culinary.core.common.ErrorCode
 import com.culinary.core.data.recycle.RecycleBinItem
 import com.culinary.core.designsystem.component.BrandPageHeader
@@ -61,9 +64,6 @@ import com.culinary.core.designsystem.component.StatusTone
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.diagnostics.FailureLogEntry
-import com.culinary.update.AppUpdateManager
-import com.culinary.update.AvailableAppUpdate
-import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -113,26 +113,23 @@ fun SettingsRoute(
     var updateError by remember { mutableStateOf<String?>(null) }
     val updateScope = rememberCoroutineScope()
 
-    val notificationPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) expiryTestViewModel.scanInventory() else expiryTestViewModel.notificationPermissionDenied()
-        }
-    val exactAlarmPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
-                if (Build.VERSION.SDK_INT >= 33 &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                    PackageManager.PERMISSION_GRANTED
-                ) {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    expiryTestViewModel.scanInventory()
-                }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) expiryTestViewModel.scanInventory() else expiryTestViewModel.notificationPermissionDenied()
+    }
+    val exactAlarmPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
-                expiryTestViewModel.exactAlarmPermissionDenied()
+                expiryTestViewModel.scanInventory()
             }
+        } else {
+            expiryTestViewModel.exactAlarmPermissionDenied()
         }
+    }
 
     val backupLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ZIP_MIME)) { uri ->
@@ -165,16 +162,15 @@ fun SettingsRoute(
                     checkingUpdates = true
                     updateCheckMessage = null
                     updateScope.launch {
-                        AppUpdateManager
-                            .checkLatestNow(context.applicationContext, BuildConfig.BUILD_REVISION)
+                        AppUpdateManager.checkLatestNow(context.applicationContext, BuildConfig.BUILD_REVISION)
                             .onSuccess { update ->
-                                if (update == null) {
-                                    updateCheckMessage = "当前已是最新构建。"
-                                } else {
+                                if (update == null) updateCheckMessage = "当前已是最新构建。"
+                                else {
                                     availableUpdate = update
                                     updateCheckMessage = "发现新构建：" + update.revision.take(7)
                                 }
-                            }.onFailure { error ->
+                            }
+                            .onFailure { error ->
                                 updateCheckMessage = "检查失败：" + (error.message ?: "请检查网络后重试。")
                             }
                         checkingUpdates = false
@@ -213,8 +209,7 @@ fun SettingsRoute(
                         ),
                     )
                 } else if (Build.VERSION.SDK_INT >= 33 &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                    PackageManager.PERMISSION_GRANTED
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 ) {
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
@@ -275,24 +270,13 @@ fun SettingsRoute(
                         val apk = downloadedUpdate
                         if (apk != null) {
                             if (!context.packageManager.canRequestPackageInstalls()) {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        Uri.parse(
-                                            "package:" + context.packageName,
-                                        ),
-                                    ),
-                                )
+                                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)))
                                 updateError = "请允许 MISEBASE 安装应用，返回后再次点击“安装更新”。"
                             } else {
-                                val installIntent =
-                                    Intent(Intent.ACTION_VIEW).apply {
-                                        setDataAndType(
-                                            AppUpdateManager.installUri(context, apk),
-                                            "application/vnd.android.package-archive",
-                                        )
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
+                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(AppUpdateManager.installUri(context, apk), "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
                                 context.startActivity(installIntent)
                             }
                         } else {
@@ -303,27 +287,17 @@ fun SettingsRoute(
                                     .onSuccess { file ->
                                         downloadedUpdate = file
                                         if (!context.packageManager.canRequestPackageInstalls()) {
-                                            context.startActivity(
-                                                Intent(
-                                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                                    Uri.parse(
-                                                        "package:" + context.packageName,
-                                                    ),
-                                                ),
-                                            )
+                                            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)))
                                             updateError = "安装包已下载。请授权后返回，再点击“安装更新”。"
                                         } else {
-                                            val installIntent =
-                                                Intent(Intent.ACTION_VIEW).apply {
-                                                    setDataAndType(
-                                                        AppUpdateManager.installUri(context, file),
-                                                        "application/vnd.android.package-archive",
-                                                    )
-                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                }
+                                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(AppUpdateManager.installUri(context, file), "application/vnd.android.package-archive")
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
                                             context.startActivity(installIntent)
                                         }
-                                    }.onFailure { error ->
+                                    }
+                                    .onFailure { error ->
                                         updateError = error.message ?: "更新下载失败，请稍后重试。"
                                     }
                                 downloadingUpdate = false
@@ -399,11 +373,10 @@ internal fun SettingsScreen(
     ) {
         if (onBack != null) {
             Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onBack)
-                        .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.sm),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -436,21 +409,10 @@ internal fun SettingsScreen(
                 text = "选择数据包",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.secondary,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            onClick = onSelectContentPackage,
-                        ).padding(vertical = CulinarySpacing.md),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onSelectContentPackage).padding(vertical = CulinarySpacing.md),
             )
             CulinaryRule()
-            state.selectedContentPackageName?.let {
-                Text(
-                    "已选择文件：$it",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
+            state.selectedContentPackageName?.let { Text("已选择文件：$it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
             UnitManagementSection(onOpenUnits = onOpenUnits)
             InventoryHistorySection(
                 onOpenBatches = onOpenBatchHistory,
@@ -469,10 +431,7 @@ internal fun SettingsScreen(
                 FailureLogSection(entries = state.failureLogs, onCopy = onCopyFailureLogs, onClear = onClearFailureLogs)
             }
             SettingsFoldSection("回收站", "已归档资料", showRecycleBin, { showRecycleBin = !showRecycleBin }) {
-                RecycleBinSection(state = state, onRestore = onRestoreRecycleItem, onDelete = {
-                    permanentDeleteTarget =
-                        it
-                }, onDismissMessage = onDismissRecycleMessage)
+                RecycleBinSection(state = state, onRestore = onRestoreRecycleItem, onDelete = { permanentDeleteTarget = it }, onDismissMessage = onDismissRecycleMessage)
             }
             SettingsFoldSection("关于与更新", "版本信息、许可与应用更新", showAbout, { showAbout = !showAbout }) {
                 AboutSection(state = state, onShowLicenses = onShowLicenses)
@@ -531,10 +490,7 @@ internal fun SettingsScreen(
             confirmLabel = "彻底删除",
             dismissLabel = stringResource(R.string.settings_cancel),
             destructive = true,
-            onConfirm = {
-                permanentDeleteTarget = null
-                onDeleteRecycleItem(target)
-            },
+            onConfirm = { permanentDeleteTarget = null; onDeleteRecycleItem(target) },
             onDismiss = { permanentDeleteTarget = null },
         )
     }
@@ -563,6 +519,7 @@ internal fun SettingsScreen(
     }
 }
 
+
 @Composable
 private fun SettingsFoldSection(
     title: String,
@@ -578,11 +535,7 @@ private fun SettingsFoldSection(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(
                 imageVector = if (expanded) CulinaryIcons.ChevronDown else CulinaryIcons.ChevronRight,
@@ -603,11 +556,10 @@ private fun AppUpdateSection(
 ) {
     SectionHeader(title = "应用更新")
     Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !checking, onClick = onCheck)
-                .padding(vertical = CulinarySpacing.sm),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = !checking, onClick = onCheck)
+            .padding(vertical = CulinarySpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -636,11 +588,10 @@ private fun UnitManagementSection(onOpenUnits: () -> Unit) {
         text = "管理厨房与库存共用的计量单位",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpenUnits)
-                .padding(vertical = CulinarySpacing.sm),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpenUnits)
+            .padding(vertical = CulinarySpacing.sm),
     )
     CulinaryRule()
 }
@@ -680,11 +631,10 @@ private fun PlanRecycleBinSection(onOpen: () -> Unit) {
         text = "管理已完成的制作计划与工作计划；永久删除需要专用密码",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpen)
-                .padding(vertical = CulinarySpacing.sm),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .padding(vertical = CulinarySpacing.sm),
     )
     CulinaryRule()
 }
@@ -1011,10 +961,9 @@ private fun FailureLogSection(
             text = "复制全部失败记录",
             onClick = {
                 val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-                val content =
-                    entries.asReversed().joinToString(separator = "\n\n") { entry ->
-                        formatter.format(Date(entry.timestamp)) + " | " + entry.source + "\n" + entry.message
-                    }
+                val content = entries.asReversed().joinToString(separator = "\n\n") { entry ->
+                    formatter.format(Date(entry.timestamp)) + " | " + entry.source + "\n" + entry.message
+                }
                 onCopy(content)
             },
             variant = CulinaryButtonVariant.Secondary,
@@ -1073,32 +1022,15 @@ private fun RecycleBinSection(
     onDismissMessage: () -> Unit,
 ) {
     SectionHeader(title = "回收站")
-    Text(
-        "已归档的档案与分类目录暂存在这里。恢复会保留原有分类关系；彻底删除不可撤销。",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Text("已归档的档案与分类目录暂存在这里。恢复会保留原有分类关系；彻底删除不可撤销。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (state.recycleBinItems.isEmpty()) {
-        Text(
-            "回收站为空",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = CulinarySpacing.sm),
-        )
+        Text("回收站为空", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = CulinarySpacing.sm))
     } else {
         state.recycleBinItems.forEach { item ->
             CulinaryRule()
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm)) {
-                Text(
-                    item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    item.type + " · " + item.detail,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(item.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(item.type + " · " + item.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { onRestore(item) }) { Text("恢复") }
                     TextButton(onClick = { onDelete(item) }) { Text("彻底删除", color = MaterialTheme.colorScheme.error) }
@@ -1109,7 +1041,6 @@ private fun RecycleBinSection(
     state.recycleBinMessage?.let { message -> TextButton(onClick = onDismissMessage) { Text(message) } }
     CulinaryRule()
 }
-
 @Composable
 private fun RestartDialog(onRestart: () -> Unit) {
     AlertDialog(

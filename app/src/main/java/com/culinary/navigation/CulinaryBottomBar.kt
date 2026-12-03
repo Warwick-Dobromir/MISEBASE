@@ -59,13 +59,12 @@ fun CulinaryBottomBar(
                     icon = destination.icon,
                     selected = currentRoute == destination.route,
                 )
-            } +
-                BottomBarEntry(
-                    route = SETTINGS_ROUTE,
-                    label = "我的",
-                    icon = CulinaryIcons.Profile,
-                    selected = currentRoute == SETTINGS_ROUTE,
-                )
+            } + BottomBarEntry(
+                route = SETTINGS_ROUTE,
+                label = "我的",
+                icon = CulinaryIcons.Profile,
+                selected = currentRoute == SETTINGS_ROUTE,
+            )
         } else {
             CulinaryDestination.entries.map { destination ->
                 BottomBarEntry(

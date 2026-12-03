@@ -30,11 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.culinary.core.designsystem.icon.CulinaryIcons
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.identity.StaffApprovalViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
 internal data class DemoShift(
@@ -48,44 +48,43 @@ internal data class DemoShift(
     val end: String,
 )
 
-internal val demoShifts =
-    listOf(
-        DemoShift("fo-01", 0, "陈晓", "前厅服务员", "前厅", "早班", "09:30", "17:30"),
-        DemoShift("kt-01", 0, "周宁", "热厨", "后厨", "早班", "09:00", "17:00"),
-        DemoShift("mg-01", 0, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "22:00"),
-        DemoShift("fo-02", 0, "许安", "前厅领班", "前厅", "晚班", "14:00", "22:00"),
-        DemoShift("kt-02", 0, "顾言", "冷厨", "后厨", "晚班", "14:00", "22:00"),
-        DemoShift("fo-03", 1, "陈晓", "前厅服务员", "前厅", "早班", "09:30", "17:30"),
-        DemoShift("kt-03", 1, "周宁", "热厨", "后厨", "中班", "11:00", "19:00"),
-        DemoShift("mg-02", 1, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "22:00"),
-        DemoShift("fo-04", 1, "许安", "前厅领班", "前厅", "晚班", "14:00", "22:00"),
-        DemoShift("kt-04", 1, "顾言", "冷厨", "后厨", "晚班", "14:00", "22:00"),
-        DemoShift("fo-05", 2, "陈晓", "前厅服务员", "前厅", "休息", "—", "—"),
-        DemoShift("kt-05", 2, "周宁", "热厨", "后厨", "早班", "09:00", "17:00"),
-        DemoShift("mg-03", 2, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "20:00"),
-        DemoShift("fo-06", 2, "许安", "前厅领班", "前厅", "早班", "09:30", "17:30"),
-        DemoShift("kt-06", 2, "顾言", "冷厨", "后厨", "晚班", "14:00", "22:00"),
-        DemoShift("fo-07", 3, "陈晓", "前厅服务员", "前厅", "晚班", "14:00", "22:00"),
-        DemoShift("kt-07", 3, "周宁", "热厨", "后厨", "早班", "09:00", "17:00"),
-        DemoShift("mg-04", 3, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "22:00"),
-        DemoShift("fo-08", 3, "许安", "前厅领班", "前厅", "早班", "09:30", "17:30"),
-        DemoShift("kt-08", 3, "顾言", "冷厨", "后厨", "休息", "—", "—"),
-        DemoShift("fo-09", 4, "陈晓", "前厅服务员", "前厅", "早班", "09:30", "17:30"),
-        DemoShift("kt-09", 4, "周宁", "热厨", "后厨", "晚班", "14:00", "22:00"),
-        DemoShift("mg-05", 4, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "22:00"),
-        DemoShift("fo-10", 4, "许安", "前厅领班", "前厅", "休息", "—", "—"),
-        DemoShift("kt-10", 4, "顾言", "冷厨", "后厨", "早班", "09:00", "17:00"),
-        DemoShift("fo-11", 5, "陈晓", "前厅服务员", "前厅", "晚班", "14:00", "22:00"),
-        DemoShift("kt-11", 5, "周宁", "热厨", "后厨", "早班", "09:00", "17:00"),
-        DemoShift("mg-06", 5, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "18:00"),
-        DemoShift("fo-12", 5, "许安", "前厅领班", "前厅", "早班", "09:30", "17:30"),
-        DemoShift("kt-12", 5, "顾言", "冷厨", "后厨", "晚班", "14:00", "22:00"),
-        DemoShift("fo-13", 6, "陈晓", "前厅服务员", "前厅", "休息", "—", "—"),
-        DemoShift("kt-13", 6, "周宁", "热厨", "后厨", "休息", "—", "—"),
-        DemoShift("mg-07", 6, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "18:00"),
-        DemoShift("fo-14", 6, "许安", "前厅领班", "前厅", "晚班", "14:00", "22:00"),
-        DemoShift("kt-14", 6, "顾言", "冷厨", "后厨", "早班", "09:00", "17:00"),
-    )
+internal val demoShifts = listOf(
+    DemoShift("fo-01", 0, "陈晓", "前厅服务员", "前厅", "早班", "09:30", "17:30"),
+    DemoShift("kt-01", 0, "周宁", "热厨", "后厨", "早班", "09:00", "17:00"),
+    DemoShift("mg-01", 0, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "22:00"),
+    DemoShift("fo-02", 0, "许安", "前厅领班", "前厅", "晚班", "14:00", "22:00"),
+    DemoShift("kt-02", 0, "顾言", "冷厨", "后厨", "晚班", "14:00", "22:00"),
+    DemoShift("fo-03", 1, "陈晓", "前厅服务员", "前厅", "早班", "09:30", "17:30"),
+    DemoShift("kt-03", 1, "周宁", "热厨", "后厨", "中班", "11:00", "19:00"),
+    DemoShift("mg-02", 1, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "22:00"),
+    DemoShift("fo-04", 1, "许安", "前厅领班", "前厅", "晚班", "14:00", "22:00"),
+    DemoShift("kt-04", 1, "顾言", "冷厨", "后厨", "晚班", "14:00", "22:00"),
+    DemoShift("fo-05", 2, "陈晓", "前厅服务员", "前厅", "休息", "—", "—"),
+    DemoShift("kt-05", 2, "周宁", "热厨", "后厨", "早班", "09:00", "17:00"),
+    DemoShift("mg-03", 2, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "20:00"),
+    DemoShift("fo-06", 2, "许安", "前厅领班", "前厅", "早班", "09:30", "17:30"),
+    DemoShift("kt-06", 2, "顾言", "冷厨", "后厨", "晚班", "14:00", "22:00"),
+    DemoShift("fo-07", 3, "陈晓", "前厅服务员", "前厅", "晚班", "14:00", "22:00"),
+    DemoShift("kt-07", 3, "周宁", "热厨", "后厨", "早班", "09:00", "17:00"),
+    DemoShift("mg-04", 3, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "22:00"),
+    DemoShift("fo-08", 3, "许安", "前厅领班", "前厅", "早班", "09:30", "17:30"),
+    DemoShift("kt-08", 3, "顾言", "冷厨", "后厨", "休息", "—", "—"),
+    DemoShift("fo-09", 4, "陈晓", "前厅服务员", "前厅", "早班", "09:30", "17:30"),
+    DemoShift("kt-09", 4, "周宁", "热厨", "后厨", "晚班", "14:00", "22:00"),
+    DemoShift("mg-05", 4, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "22:00"),
+    DemoShift("fo-10", 4, "许安", "前厅领班", "前厅", "休息", "—", "—"),
+    DemoShift("kt-10", 4, "顾言", "冷厨", "后厨", "早班", "09:00", "17:00"),
+    DemoShift("fo-11", 5, "陈晓", "前厅服务员", "前厅", "晚班", "14:00", "22:00"),
+    DemoShift("kt-11", 5, "周宁", "热厨", "后厨", "早班", "09:00", "17:00"),
+    DemoShift("mg-06", 5, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "18:00"),
+    DemoShift("fo-12", 5, "许安", "前厅领班", "前厅", "早班", "09:30", "17:30"),
+    DemoShift("kt-12", 5, "顾言", "冷厨", "后厨", "晚班", "14:00", "22:00"),
+    DemoShift("fo-13", 6, "陈晓", "前厅服务员", "前厅", "休息", "—", "—"),
+    DemoShift("kt-13", 6, "周宁", "热厨", "后厨", "休息", "—", "—"),
+    DemoShift("mg-07", 6, "林在川", "店长 · 主厨", "管理", "管理班", "10:00", "18:00"),
+    DemoShift("fo-14", 6, "许安", "前厅领班", "前厅", "晚班", "14:00", "22:00"),
+    DemoShift("kt-14", 6, "顾言", "冷厨", "后厨", "早班", "09:00", "17:00"),
+)
 
 /**
  * 管理端排班样式与交互预览。
@@ -106,28 +105,13 @@ fun ScheduleManagementRoute(
         if (approvalState.schedule.isNotEmpty()) {
             shifts.clear()
             approvalState.schedule.forEach { item ->
-                val index =
-                    runCatching {
-                        java.time.temporal.ChronoUnit.DAYS
-                            .between(
-                                LocalDate.of(2026, 12, 1),
-                                LocalDate.parse(item.date),
-                            ).toInt()
-                    }.getOrDefault(-1)
-                if (index in 0..6) {
-                    shifts.add(
-                        DemoShift(
-                            item.id,
-                            index,
-                            item.employeeName,
-                            item.position,
-                            item.department,
-                            if (item.status == "LEAVE") "请假" else item.shiftName,
-                            item.start,
-                            item.end,
-                        ),
-                    )
-                }
+                val index = runCatching { java.time.temporal.ChronoUnit.DAYS.between(
+                    LocalDate.of(2026, 12, 1), LocalDate.parse(item.date)
+                ).toInt() }.getOrDefault(-1)
+                if (index in 0..6) shifts.add(
+                    DemoShift(item.id, index, item.employeeName, item.position, item.department,
+                        if (item.status == "LEAVE") "请假" else item.shiftName, item.start, item.end)
+                )
             }
         }
     }
@@ -139,24 +123,21 @@ fun ScheduleManagementRoute(
     var editEnd by rememberSaveable { mutableStateOf("") }
 
     val weekStart = LocalDate.of(2026, 12, 1)
-    val visibleShifts =
-        shifts.filter {
-            it.dateIndex == selectedDay && (department == "全部" || it.department == department)
-        }
+    val visibleShifts = shifts.filter {
+        it.dateIndex == selectedDay && (department == "全部" || it.department == department)
+    }
     val burgundy = MaterialTheme.colorScheme.secondary
 
     Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = CulinarySpacing.pageHorizontal),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = CulinarySpacing.pageHorizontal),
     ) {
         Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = CulinarySpacing.md),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = CulinarySpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -212,19 +193,17 @@ fun ScheduleManagementRoute(
                     "‹",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier
-                            .clickable { selectedDay = (selectedDay - 1).coerceAtLeast(0) }
-                            .padding(horizontal = 10.dp),
+                    modifier = Modifier
+                        .clickable { selectedDay = (selectedDay - 1).coerceAtLeast(0) }
+                        .padding(horizontal = 10.dp),
                 )
                 Text(
                     "›",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier
-                            .clickable { selectedDay = (selectedDay + 1).coerceAtMost(6) }
-                            .padding(horizontal = 10.dp),
+                    modifier = Modifier
+                        .clickable { selectedDay = (selectedDay + 1).coerceAtMost(6) }
+                        .padding(horizontal = 10.dp),
                 )
             }
         }
@@ -236,32 +215,25 @@ fun ScheduleManagementRoute(
                 val date = weekStart.plusDays(index.toLong())
                 val selected = selectedDay == index
                 Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .clickable {
-                                selectedDay = index
-                                selectedShiftId = null
-                                editing = false
-                            }.background(
-                                if (selected) {
-                                    MaterialTheme.colorScheme.secondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.background
-                                },
-                            ).padding(vertical = 9.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { selectedDay = index; selectedShiftId = null; editing = false }
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.background,
+                        )
+                        .padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         label,
                         style = MaterialTheme.typography.labelSmall,
-                        color =
-                            if (selected) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                     Text(
                         date.dayOfMonth.toString(),
@@ -298,27 +270,26 @@ fun ScheduleManagementRoute(
                 "+ 新增排班",
                 style = MaterialTheme.typography.bodyMedium,
                 color = burgundy,
-                modifier =
-                    Modifier.clickable {
-                        val id = "demo-${shifts.size + 1}"
-                        val team = if (department == "全部" || department == "管理") "前厅" else department
-                        shifts.add(
-                            DemoShift(
-                                id = id,
-                                dateIndex = selectedDay,
-                                employee = "待安排",
-                                position = "待分配岗位",
-                                department = team,
-                                shiftName = "待安排",
-                                start = "09:00",
-                                end = "17:00",
-                            ),
-                        )
-                        selectedShiftId = id
-                        editStart = "09:00"
-                        editEnd = "17:00"
-                        editing = true
-                    },
+                modifier = Modifier.clickable {
+                    val id = "demo-${shifts.size + 1}"
+                    val team = if (department == "全部" || department == "管理") "前厅" else department
+                    shifts.add(
+                        DemoShift(
+                            id = id,
+                            dateIndex = selectedDay,
+                            employee = "待安排",
+                            position = "待分配岗位",
+                            department = team,
+                            shiftName = "待安排",
+                            start = "09:00",
+                            end = "17:00",
+                        ),
+                    )
+                    selectedShiftId = id
+                    editStart = "09:00"
+                    editEnd = "17:00"
+                    editing = true
+                },
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(bottom = 10.dp)) {
@@ -327,12 +298,7 @@ fun ScheduleManagementRoute(
                     text = if (department == item) "· $item" else item,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (department == item) burgundy else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier.clickable {
-                            department = item
-                            selectedShiftId = null
-                            editing = false
-                        },
+                    modifier = Modifier.clickable { department = item; selectedShiftId = null; editing = false },
                 )
             }
         }
@@ -340,13 +306,13 @@ fun ScheduleManagementRoute(
         visibleShifts.forEach { shift ->
             val selected = selectedShiftId == shift.id
             Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            selectedShiftId = if (selected) null else shift.id
-                            editing = false
-                        }.padding(vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        selectedShiftId = if (selected) null else shift.id
+                        editing = false
+                    }
+                    .padding(vertical = 12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -383,18 +349,11 @@ fun ScheduleManagementRoute(
                                 "完成",
                                 color = burgundy,
                                 style = MaterialTheme.typography.bodyMedium,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.CenterVertically)
-                                        .clickable {
-                                            val index = shifts.indexOfFirst { it.id == shift.id }
-                                            if (index >=
-                                                0
-                                            ) {
-                                                shifts[index] = shifts[index].copy(start = editStart, end = editEnd)
-                                            }
-                                            editing = false
-                                        }.padding(bottom = 4.dp),
+                                modifier = Modifier.align(Alignment.CenterVertically).clickable {
+                                    val index = shifts.indexOfFirst { it.id == shift.id }
+                                    if (index >= 0) shifts[index] = shifts[index].copy(start = editStart, end = editEnd)
+                                    editing = false
+                                }.padding(bottom = 4.dp),
                             )
                         }
                     } else {
@@ -412,12 +371,11 @@ fun ScheduleManagementRoute(
                                 "编辑",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = burgundy,
-                                modifier =
-                                    Modifier.clickable {
-                                        editStart = shift.start
-                                        editEnd = shift.end
-                                        editing = true
-                                    },
+                                modifier = Modifier.clickable {
+                                    editStart = shift.start
+                                    editEnd = shift.end
+                                    editing = true
+                                },
                             )
                         }
                     }
@@ -502,10 +460,7 @@ private fun TimeEditField(
 }
 
 @Composable
-private fun SummaryValue(
-    label: String,
-    value: String,
-) {
+private fun SummaryValue(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(

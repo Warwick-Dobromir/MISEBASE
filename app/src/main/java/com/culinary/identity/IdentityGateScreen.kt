@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,23 +40,20 @@ fun IdentityGate(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when {
-        state.restoring ->
-            Column(
-                Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(16.dp))
-                Text("正在验证账号")
-            }
+        state.restoring -> Column(
+            Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            CircularProgressIndicator()
+            Spacer(Modifier.height(16.dp))
+            Text("正在验证账号")
+        }
         state.snapshot != null -> content()
-        else ->
-            IdentityGateScreen(
-                state = state,
-                onSignIn = viewModel::signIn,
-                onInitialize = viewModel::initializeOrganization,
-            )
+        else -> IdentityGateScreen(
+            state = state,
+            onSignIn = viewModel::signIn,
+            onInitialize = viewModel::initializeOrganization,
+        )
     }
 }
 
@@ -73,12 +71,8 @@ private fun IdentityGateScreen(
     var password by rememberSaveable { mutableStateOf("") }
 
     Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp, vertical = 36.dp),
+        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 28.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -104,47 +98,21 @@ private fun IdentityGateScreen(
         )
         Spacer(Modifier.height(24.dp))
         if (initialize) {
-            OutlinedTextField(
-                organization,
-                { organization = it },
-                Modifier.fillMaxWidth(),
-                label = { Text("企业名称") },
-                singleLine = true,
-            )
+            OutlinedTextField(organization, { organization = it }, Modifier.fillMaxWidth(),
+                label = { Text("企业名称") }, singleLine = true)
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                administrator,
-                { administrator = it },
-                Modifier.fillMaxWidth(),
-                label = { Text("管理员姓名") },
-                singleLine = true,
-            )
+            OutlinedTextField(administrator, { administrator = it }, Modifier.fillMaxWidth(),
+                label = { Text("管理员姓名") }, singleLine = true)
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                store,
-                { store = it },
-                Modifier.fillMaxWidth(),
-                label = { Text("初始门店名称") },
-                singleLine = true,
-            )
+            OutlinedTextField(store, { store = it }, Modifier.fillMaxWidth(),
+                label = { Text("初始门店名称") }, singleLine = true)
             Spacer(Modifier.height(10.dp))
         }
-        OutlinedTextField(
-            email,
-            { email = it },
-            Modifier.fillMaxWidth(),
-            label = { Text("邮箱") },
-            singleLine = true,
-        )
+        OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(),
+            label = { Text("邮箱") }, singleLine = true)
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            password,
-            { password = it },
-            Modifier.fillMaxWidth(),
-            label = { Text("密码") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-        )
+        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(),
+            label = { Text("密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
         if (!state.error.isNullOrBlank()) {
             Spacer(Modifier.height(12.dp))
             Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -152,24 +120,15 @@ private fun IdentityGateScreen(
         Spacer(Modifier.height(22.dp))
         Button(
             onClick = {
-                if (initialize) {
-                    onInitialize(organization, administrator, email, password, store)
-                } else {
-                    onSignIn(email, password)
-                }
+                if (initialize) onInitialize(organization, administrator, email, password, store)
+                else onSignIn(email, password)
             },
-            enabled =
-                !state.busy &&
-                    email.isNotBlank() &&
-                    password.length >= 8 &&
-                    (!initialize || (organization.isNotBlank() && administrator.isNotBlank() && store.isNotBlank())),
+            enabled = !state.busy && email.isNotBlank() && password.length >= 8 &&
+                (!initialize || (organization.isNotBlank() && administrator.isNotBlank() && store.isNotBlank())),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            if (state.busy) {
-                CircularProgressIndicator()
-            } else {
-                Text(if (initialize) "创建并进入" else "登录")
-            }
+            if (state.busy) CircularProgressIndicator()
+            else Text(if (initialize) "创建并进入" else "登录")
         }
         TextButton(
             onClick = { initialize = !initialize },

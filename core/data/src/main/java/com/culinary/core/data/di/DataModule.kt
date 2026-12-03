@@ -14,15 +14,15 @@ import com.culinary.core.data.file.LocalImageStorage
 import com.culinary.core.data.logging.TimberAppLogger
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.DatabaseFactory
-import com.culinary.core.database.dao.CalculationRecordDao
 import com.culinary.core.database.dao.ChatDao
+import com.culinary.core.database.dao.CalculationRecordDao
 import com.culinary.core.database.dao.IdentityDao
 import com.culinary.core.database.dao.IngredientDao
 import com.culinary.core.database.dao.IngredientVersionDao
-import com.culinary.core.database.dao.KitchenStudioRecordDao
 import com.culinary.core.database.dao.ProductionPlanDao
 import com.culinary.core.database.dao.ProductionPlanItemDao
 import com.culinary.core.database.dao.UnitDao
+import com.culinary.core.database.dao.KitchenStudioRecordDao
 import com.culinary.core.database.dao.WorkPlanDao
 import dagger.Module
 import dagger.Provides

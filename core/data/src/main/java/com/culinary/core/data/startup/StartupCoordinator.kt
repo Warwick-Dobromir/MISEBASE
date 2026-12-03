@@ -5,8 +5,8 @@ import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteException
-import com.culinary.core.database.CULINARY_DATABASE_SCHEMA_VERSION
 import com.culinary.core.database.CulinaryDatabase
+import com.culinary.core.database.CULINARY_DATABASE_SCHEMA_VERSION
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers

@@ -16,8 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -44,41 +44,28 @@ internal fun AvatarCropScreen(
     var viewport by remember(uri) { mutableStateOf(IntSize.Zero) }
 
     LaunchedEffect(uri) {
-        bitmap =
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    if (Build.VERSION.SDK_INT >= 28) {
-                        ImageDecoder.decodeBitmap(
-                            ImageDecoder.createSource(context.contentResolver, uri),
-                        ) { decoder, info, _ ->
-                            val longest = max(info.size.width, info.size.height)
-                            if (longest > 2048) {
-                                val factor = 2048f / longest
-                                decoder.setTargetSize(
-                                    (info.size.width * factor).toInt().coerceAtLeast(1),
-                                    (
-                                        info.size.height *
-                                            factor
-                                    ).toInt().coerceAtLeast(1),
-                                )
-                            }
-                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        bitmap = withContext(Dispatchers.IO) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                        val longest = max(info.size.width, info.size.height)
+                        if (longest > 2048) {
+                            val factor = 2048f / longest
+                            decoder.setTargetSize((info.size.width * factor).toInt().coerceAtLeast(1), (info.size.height * factor).toInt().coerceAtLeast(1))
                         }
-                    } else {
-                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                            ?: error("无法读取图片")
+                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     }
-                }.getOrNull()
-            }
+                } else {
+                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                        ?: error("无法读取图片")
+                }
+            }.getOrNull()
+        }
         loadError = bitmap == null
     }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .background(
-                MaterialTheme.colorScheme.background,
-            ).padding(horizontal = 24.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("调整头像", color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp)
@@ -90,28 +77,24 @@ internal fun AvatarCropScreen(
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val side = maxWidth.coerceAtMost(420.dp)
                 Canvas(
-                    Modifier
-                        .size(side)
-                        .clip(RectangleShape)
+                    Modifier.size(side).clip(RectangleShape)
                         .onSizeChanged { viewport = it }
                         .pointerInput(image, viewport) {
                             detectTransformGestures { _, panChange, zoomChange, _ ->
                                 val nextZoom = (zoom * zoomChange).coerceIn(1f, 5f)
                                 zoom = nextZoom
-                                val fit =
-                                    max(
-                                        viewport.width.toFloat() / image.width,
-                                        viewport.height.toFloat() / image.height,
-                                    )
+                                val fit = max(
+                                    viewport.width.toFloat() / image.width,
+                                    viewport.height.toFloat() / image.height,
+                                )
                                 val drawnWidth = image.width * fit * nextZoom
                                 val drawnHeight = image.height * fit * nextZoom
                                 val maxPanX = ((drawnWidth - viewport.width) / 2f).coerceAtLeast(0f)
                                 val maxPanY = ((drawnHeight - viewport.height) / 2f).coerceAtLeast(0f)
-                                pan =
-                                    Offset(
-                                        (pan.x + panChange.x).coerceIn(-maxPanX, maxPanX),
-                                        (pan.y + panChange.y).coerceIn(-maxPanY, maxPanY),
-                                    )
+                                pan = Offset(
+                                    (pan.x + panChange.x).coerceIn(-maxPanX, maxPanX),
+                                    (pan.y + panChange.y).coerceIn(-maxPanY, maxPanY),
+                                )
                             }
                         },
                 ) {
@@ -149,18 +132,12 @@ internal fun AvatarCropScreen(
                     val centerY = (viewport.height / 2f - drawnTop) * source.height / drawnHeight
                     val visibleSourceWidth = viewport.width.toFloat() * source.width / drawnWidth
                     val visibleSourceHeight = viewport.height.toFloat() * source.height / drawnHeight
-                    val cropSide =
-                        minOf(visibleSourceWidth, visibleSourceHeight)
-                            .roundToInt()
-                            .coerceIn(1, minOf(source.width, source.height))
-                    val cropLeft =
-                        (centerX - cropSide / 2f)
-                            .roundToInt()
-                            .coerceIn(0, source.width - cropSide)
-                    val cropTop =
-                        (centerY - cropSide / 2f)
-                            .roundToInt()
-                            .coerceIn(0, source.height - cropSide)
+                    val cropSide = minOf(visibleSourceWidth, visibleSourceHeight)
+                        .roundToInt().coerceIn(1, minOf(source.width, source.height))
+                    val cropLeft = (centerX - cropSide / 2f).roundToInt()
+                        .coerceIn(0, source.width - cropSide)
+                    val cropTop = (centerY - cropSide / 2f).roundToInt()
+                        .coerceIn(0, source.height - cropSide)
                     val square = Bitmap.createBitmap(source, cropLeft, cropTop, cropSide, cropSide)
                     onConfirm(square)
                 },
