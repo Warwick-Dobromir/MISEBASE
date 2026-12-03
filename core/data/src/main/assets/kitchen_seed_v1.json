@@ -343,6 +343,17 @@
       "storageNotes": "冷藏 0–4℃，密封防干",
       "allergenNotes": "乳制品",
       "seedNote": "法式洋葱汤焗烤用奶酪"
+    },
+    {
+      "seedId": "ING-032",
+      "name": "黄洋葱（按重量）",
+      "englishName": "Yellow Onion",
+      "category": "蔬菜与水果",
+      "unitCode": "g",
+      "exampleProducts": "黄洋葱散装称重",
+      "storageNotes": "阴凉通风、避光保存",
+      "allergenNotes": "无",
+      "seedNote": "按克计量的菜谱配方专用原料"
     }
   ],
   "sauces": [
@@ -2790,7 +2801,7 @@
         "STD-005"
       ],
       "ingredientSeeds": [
-        "ING-007",
+        "ING-032",
         "ING-001",
         "ING-016",
         "ING-029",
@@ -2800,8 +2811,8 @@
       ],
       "components": [
         {
-          "ingredientSeedId": "ING-007",
-          "label": "黄洋葱",
+          "ingredientSeedId": "ING-032",
+          "label": "黄洋葱（按重量）",
           "quantity": 800,
           "unitCode": "g"
         },
@@ -2845,7 +2856,7 @@
       "steps": [
         {
           "title": "洋葱切丝",
-          "body": "去皮后将洋葱切成厚度均匀的细丝。切丝厚薄应尽量一致，以保证后续焦糖化程度接近。准备厚底锅和黄油，不要提前加入盐以免大量出水。",
+          "body": "去皮后将按重量称取的洋葱切成厚度均匀的细丝。切丝厚薄应尽量一致，以保证后续焦糖化程度接近。准备厚底锅和黄油，不要提前加入盐以免大量出水。",
           "timeSeconds": 300
         },
         {
