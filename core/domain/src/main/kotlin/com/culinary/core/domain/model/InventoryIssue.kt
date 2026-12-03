@@ -37,6 +37,8 @@ data class IssuePlanLine(
     val required: Double,
     val allocations: List<BatchAllocation> = emptyList(),
     val available: Double = allocations.sumOf { it.quantity },
+    val enteredQuantity: Double? = null,
+    val enteredUnitSymbol: String? = null,
 ) {
     val allocated: Double get() = allocations.sumOf { it.quantity }
     val shortfall: Double get() = (required - allocated).coerceAtLeast(0.0)
@@ -95,6 +97,8 @@ data class IssueSlipLine(
     val locationName: String? = null,
     val quantity: Double,
     val unitSymbol: String,
+    val enteredQuantity: Double? = null,
+    val enteredUnitSymbol: String? = null,
     val role: IssueRole = IssueRole.INGREDIENT,
 )
 
