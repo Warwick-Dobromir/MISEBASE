@@ -77,6 +77,8 @@ import javax.inject.Inject
 data class BatchDetailUiState(
     val batch: InventoryBatchRecord? = null,
     val archiveName: String = "",
+    val issueUnitSymbol: String? = null,
+    val issueUnitsPerStockUnit: Double? = null,
     val expiryInfo: BatchExpiryInfo = BatchExpiryInfo.pending(),
     val ledger: List<InventoryLedgerEntry> = emptyList(),
     val freezeRecords: List<FreezeRecord> = emptyList(),
@@ -129,6 +131,8 @@ class BatchDetailViewModel
                             it.copy(
                                 batch = result.value.batch,
                                 archiveName = result.value.archiveName,
+                                issueUnitSymbol = result.value.issueUnitSymbol,
+                                issueUnitsPerStockUnit = result.value.issueUnitsPerStockUnit,
                                 batchLabelCode = batch.batchLabelCode,
                                 expiryInfo = result.value.expiryInfo,
                                 ledger = result.value.ledger,
@@ -178,6 +182,8 @@ class BatchDetailViewModel
                 BatchDetailUiState(
                     batch = batch,
                     archiveName = detail.archive.name,
+                    issueUnitSymbol = detail.archive.issueUnitSymbol,
+                    issueUnitsPerStockUnit = detail.archive.issueUnitsPerStockUnit,
                     expiryInfo = calculateBatchExpiryInfo(batch, detail.archive),
                     ledger = ledger,
                     freezeRecords = freezeRecords.sortedByDescending { it.occurredAt },
@@ -339,19 +345,28 @@ private fun BatchDetailScreen(
                             BatchMetric(
                                 label = "原始入库",
                                 amount = batch.originalQuantity,
-                                unit = batch.unit.symbol,
+                                unit = if (state.issueUnitsPerStockUnit != null) "" else batch.unit.symbol,
+                                amountText = state.issueUnitsPerStockUnit?.let { factor ->
+                                    formatThirdTierStock(batch.originalQuantity, batch.unit.symbol, state.issueUnitSymbol.orEmpty(), factor)
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                             BatchMetric(
                                 label = "当前剩余",
                                 amount = batch.onHand,
-                                unit = batch.unit.symbol,
+                                unit = if (state.issueUnitsPerStockUnit != null) "" else batch.unit.symbol,
+                                amountText = state.issueUnitsPerStockUnit?.let { factor ->
+                                    formatThirdTierStock(batch.onHand, batch.unit.symbol, state.issueUnitSymbol.orEmpty(), factor)
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                             BatchMetric(
                                 label = "累计出库",
                                 amount = batch.outboundQuantity,
-                                unit = batch.unit.symbol,
+                                unit = if (state.issueUnitsPerStockUnit != null) "" else batch.unit.symbol,
+                                amountText = state.issueUnitsPerStockUnit?.let { factor ->
+                                    formatThirdTierStock(batch.outboundQuantity, batch.unit.symbol, state.issueUnitSymbol.orEmpty(), factor)
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -502,6 +517,7 @@ private fun BatchMetric(
     label: String,
     amount: Double,
     unit: String,
+    amountText: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -512,11 +528,15 @@ private fun BatchMetric(
             maxLines = 1,
         )
         Spacer(modifier = Modifier.height(2.dp))
-        QuantityText(
-            amount = formatAmount(amount),
-            unit = unit,
-            amountStyle = CulinaryTextStyles.numeralM,
-        )
+        if (amountText != null) {
+            Text(amountText, style = CulinaryTextStyles.numeralM, color = MaterialTheme.colorScheme.onSurface)
+        } else {
+            QuantityText(
+                amount = formatAmount(amount),
+                unit = unit,
+                amountStyle = CulinaryTextStyles.numeralM,
+            )
+        }
     }
 }
 
@@ -778,4 +798,18 @@ private fun BatchTransferDialog(
             CulinaryTextButton(text = "取消", onClick = onDismiss)
         },
     )
+}
+
+private fun formatThirdTierStock(amount: Double, stockSymbol: String, issueSymbol: String, factor: Double): String {
+    if (amount <= 1e-9) return "0$stockSymbol"
+    val whole = kotlin.math.floor(amount + 1e-9)
+    val loose = (amount - whole).coerceAtLeast(0.0) * factor
+    val wholeText = if (whole > 0.0) "${formatAmount(whole)}$stockSymbol" else ""
+    val looseText = if (loose > 1e-7) "${formatAmount(loose)}$issueSymbol" else ""
+    return when {
+        wholeText.isNotEmpty() && looseText.isNotEmpty() -> "$wholeText＋$looseText"
+        wholeText.isNotEmpty() -> wholeText
+        looseText.isNotEmpty() -> looseText
+        else -> "0$stockSymbol"
+    }
 }
