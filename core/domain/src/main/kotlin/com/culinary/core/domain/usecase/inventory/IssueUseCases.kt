@@ -666,26 +666,45 @@ class ConfirmIssueUseCase(
                                 CulinaryError.NotFound("inventory_archive", item.archiveId),
                             )
                 }
+            val effectiveQuantity =
+                if (item.enteredQuantity != null) {
+                    if (archive.issueUnitId == null || item.enteredUnitId != archive.issueUnitId) {
+                        return Outcome.failure(CulinaryError.Validation(field = "issueUnitId", rule = "领用单位已变更，请重新生成出库单"))
+                    }
+                    val factor = archive.issueUnitsPerStockUnit
+                        ?: return Outcome.failure(CulinaryError.Validation(field = "issueUnitsPerStockUnit", rule = "领用换算未配置"))
+                    java.math.BigDecimal.valueOf(item.enteredQuantity)
+                        .divide(java.math.BigDecimal.valueOf(factor), 12, java.math.RoundingMode.HALF_UP)
+                        .stripTrailingZeros().toDouble()
+                } else {
+                    if (item.enteredUnitId != null || item.enteredUnitSymbol != null) {
+                        return Outcome.failure(CulinaryError.Validation(field = "issueUnitId", rule = "出库单位快照不完整"))
+                    }
+                    item.quantity
+                }
+            if (!effectiveQuantity.isFinite() || effectiveQuantity <= 0.0) {
+                return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "出库数量换算结果无效"))
+            }
             val allocations =
-                when (val result = allocator.allocate(archive, item.quantity, item.manualBatchId)) {
+                when (val result = allocator.allocate(archive, effectiveQuantity, item.manualBatchId)) {
                     is Outcome.Failure -> return result
                     is Outcome.Success -> result.value
                 }
             val allocated = allocations.sumOf { it.quantity }
-            if (allocated + 1e-9 < item.quantity) {
+            if (allocated + 1e-9 < effectiveQuantity) {
                 return Outcome.failure(
                     CulinaryError.Domain(
                         detail =
                             com.culinary.core.common.DomainDetail.InsufficientStock(
                                 productId = archive.id,
-                                requested = item.quantity,
+                                requested = effectiveQuantity,
                                 available = allocated,
                             ),
                         code = com.culinary.core.common.ErrorCode.INV_003,
                     ),
                 )
             }
-            planned += PlannedLine(archive, item.role, item.quantity, allocations, item.enteredQuantity, item.enteredUnitId, item.enteredUnitSymbol)
+            planned += PlannedLine(archive, item.role, effectiveQuantity, allocations, item.enteredQuantity, item.enteredUnitId, item.enteredUnitSymbol)
         }
 
         val now = clock.now()
