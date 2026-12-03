@@ -33,3 +33,6 @@ jobs:
       - name: Inventory archive save persistence regression test (independent diagnostic)
         if: always()
         run: ./gradlew :core:domain:test --tests "com.culinary.core.domain.usecase.inventory.SaveInventoryArchiveUseCaseTest" --no-daemon
+      - name: Three-level archive unit conversion regression test (independent diagnostic)
+        if: always()
+        run: ./gradlew :core:domain:test --tests "com.culinary.core.domain.rule.unit.ArchiveQuantityConverterTest" --no-daemon
