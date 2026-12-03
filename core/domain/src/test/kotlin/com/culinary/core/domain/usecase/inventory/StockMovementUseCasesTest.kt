@@ -373,13 +373,24 @@ class StockMovementUseCasesTest {
 
         override suspend fun save(ingredient: Ingredient): Outcome<IngredientId> = Outcome.success(ingredient.id)
 
+        override suspend fun listVersions(id: IngredientId): List<com.culinary.core.domain.model.IngredientVersion> =
+            emptyList()
+
         override suspend fun archive(id: IngredientId): Outcome<kotlin.Unit> = Outcome.success(kotlin.Unit)
     }
 
     private class FakeUnitRepository : UnitRepository {
         override suspend fun all(): List<Unit> = listOf(gram)
 
+        override suspend fun allIncludingInactive(): List<Unit> = all()
+
         override suspend fun find(id: UnitId): Unit? = if (id == gram.id) gram else null
+
+        override suspend fun create(unit: Unit) = kotlin.Unit
+
+        override suspend fun update(unit: Unit) = kotlin.Unit
+
+        override suspend fun setActive(id: UnitId, active: Boolean) = kotlin.Unit
 
         override suspend fun conversionsFor(ingredientId: IngredientId): List<Nothing> = emptyList()
     }
