@@ -142,12 +142,19 @@ fun SettingsRoute(
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(TEXT_MIME)) { uri ->
             viewModel.exportDiagnostics(uri)
         }
+    val contentPackageLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) viewModel.onContentPackageSelected(uri)
+        }
 
     if (showSoftwareSettings) {
         SettingsScreen(
             state = state,
             checkingUpdates = checkingUpdates,
             updateCheckMessage = updateCheckMessage,
+            onSelectContentPackage = {
+                contentPackageLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+            },
             onCheckUpdates = {
                 if (!checkingUpdates) {
                     checkingUpdates = true
@@ -323,6 +330,7 @@ internal fun SettingsScreen(
     checkingUpdates: Boolean = false,
     updateCheckMessage: String? = null,
     onCheckUpdates: () -> Unit = {},
+    onSelectContentPackage: () -> Unit = {},
     onOpenUnits: () -> Unit,
     onOpenBatchHistory: () -> Unit,
     onOpenInventoryLedger: () -> Unit,
@@ -393,7 +401,7 @@ internal fun SettingsScreen(
                 text = "选择数据包",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.fillMaxWidth().clickable { /* import file picker */ }.padding(vertical = CulinarySpacing.md),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onSelectContentPackage).padding(vertical = CulinarySpacing.md),
             )
             CulinaryRule()
             UnitManagementSection(onOpenUnits = onOpenUnits)
