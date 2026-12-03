@@ -51,8 +51,6 @@ import com.culinary.core.designsystem.component.ArchiveIngredientRow
 import com.culinary.core.designsystem.component.ArchiveNoteImages
 import com.culinary.core.designsystem.component.ArchiveProse
 import com.culinary.core.designsystem.component.ArchiveRelatedRow
-import com.culinary.core.designsystem.component.ArchiveVersionHistory
-import com.culinary.core.designsystem.component.ArchiveVersionItem
 import com.culinary.core.designsystem.component.CulinaryLinkText
 import com.culinary.core.designsystem.component.CulinaryRule
 import com.culinary.core.designsystem.component.ErrorBanner
@@ -675,20 +673,30 @@ private fun RecipeDetailSheetContent(
                 val draftLabel = stringResource(R.string.recipes_status_draft)
                 val publishedLabel = stringResource(R.string.recipes_status_published)
                 val supersededLabel = stringResource(R.string.recipes_status_superseded)
-                ArchiveVersionHistory(
-                    versions = versions.sortedByDescending { it.versionNo }.map { version ->
-                        ArchiveVersionItem(
-                            versionNo = version.versionNo,
-                            statusLabel = when (version.status) {
+                versions.sortedByDescending { it.versionNo }.forEach { version ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "v" + version.versionNo,
+                            style = CulinaryTextStyles.numeralS,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.width(48.dp),
+                        )
+                        Text(
+                            text = when (version.status) {
                                 VersionStatus.DRAFT -> draftLabel
                                 VersionStatus.PUBLISHED -> publishedLabel
                                 VersionStatus.SUPERSEDED -> supersededLabel
-                            },
-                            dateLabel = null,
-                            isCurrent = version.isCurrent,
+                            } + if (version.isCurrent) " · 当前" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
-                    },
-                )
+                    }
+                    CulinaryRule()
+                }
             }
         }
     }
