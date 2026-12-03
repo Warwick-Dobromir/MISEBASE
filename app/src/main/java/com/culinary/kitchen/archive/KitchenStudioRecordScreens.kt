@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -593,7 +592,6 @@ private fun KitchenStudioRecordScreen(
     onDuplicate: () -> Unit,
 ) {
     val draft = state.draft
-    val uriHandler = LocalUriHandler.current
     var cocktailMode by remember { mutableStateOf<String?>(null) }
     if (kind == KitchenStudioKind.COCKTAIL && !editable && cocktailMode != null) {
         CocktailProductionModeScreen(
@@ -669,9 +667,7 @@ private fun KitchenStudioRecordScreen(
                 if (draft.imageCredit.isNotBlank()) {
                     Text(
                         text = "${draft.imageCredit} · ${draft.imageLicense}",
-                        modifier = Modifier.clickable {
-                            draft.imageSourceUrl.takeIf(String::isNotBlank)?.let(uriHandler::openUri)
-                        }.padding(top = 5.dp),
+                        modifier = Modifier.padding(top = 5.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                     )
