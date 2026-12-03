@@ -155,4 +155,6 @@ enum class ArchiveListFilter {
     NORMAL,
     LOW,
     OUT,
+    UNCATEGORIZED,
+    NO_BARCODE,
 }
