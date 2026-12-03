@@ -56,8 +56,8 @@ class KitchenStudioSeedSeeder
                             .put("imageLicense", photo.license)
                             .put("imageLicenseUrl", photo.licenseUrl)
                             .put("imageSourceUrl", photo.sourceUrl)
-                        when (existingRecord.imageUri) {
-                            null -> recordDao.updateSeedImageIfMissing(
+                        when {
+                            existingRecord.imageUri == null -> recordDao.updateSeedImageIfMissing(
                                 id = recordId,
                                 imageUri = photo.uri,
                                 detailsJson = detailsWithCredit.toString(),
