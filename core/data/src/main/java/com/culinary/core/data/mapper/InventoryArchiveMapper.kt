@@ -57,6 +57,7 @@ object InventoryArchiveMapper {
     fun toDomain(
         entity: InventoryArchiveEntity,
         stockUnit: Unit,
+        issueUnitSymbol: String? = null,
     ): InventoryArchive =
         InventoryArchive(
             id = entity.id,
@@ -67,6 +68,7 @@ object InventoryArchiveMapper {
             sauceId = entity.sauceId,
             stockUnit = stockUnit,
             issueUnitId = entity.issueUnitId,
+            issueUnitSymbol = issueUnitSymbol,
             issueUnitsPerStockUnit = entity.issueUnitsPerStockUnit,
             capacityUnitPerStockUnit = entity.capacityUnitPerStockUnit,
             minimumStock = entity.minimumStock,
