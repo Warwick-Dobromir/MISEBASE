@@ -7,7 +7,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** 种子 JSON 读取端口；生产读 assets，测试直接读工程文件。 */
-interface KitchenSeedReader {
+fun interface KitchenSeedReader {
     suspend fun read(): String
 
     /** Optional binary asset reader; test readers may leave this unavailable. */
