@@ -316,7 +316,7 @@ internal fun RecipeDetailContent(
                 isPublishing = state.isPublishing,
                 onPublish = {
                     onDismissError()
-                    latestDraft?.let(onPublish)
+                    latestDraft?.let { draft -> onPublish(draft.id) }
                 },
             )
         }
