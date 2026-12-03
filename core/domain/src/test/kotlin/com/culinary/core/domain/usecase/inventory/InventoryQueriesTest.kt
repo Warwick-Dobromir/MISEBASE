@@ -242,7 +242,7 @@ class InventoryQueriesTest {
 
         override suspend fun save(recipe: Recipe): Outcome<RecipeId> = Outcome.success(recipe.id)
 
-        override suspend fun archive(id: RecipeId): Outcome<Unit> = Outcome.success(Unit)
+        override suspend fun archive(id: RecipeId): Outcome<kotlin.Unit> = Outcome.success(kotlin.Unit)
 
         override suspend fun saveDraft(version: RecipeVersion): RecipeVersionId = version.id
 
