@@ -543,15 +543,6 @@ private fun RecipeProcedureStep(
             modifier = Modifier.padding(start = 24.dp),
         )
     }
-    if (timeSeconds > 0) {
-        Spacer(modifier = Modifier.height(CulinarySpacing.xxs))
-        Text(
-            text = "预设制作时间 · " + KitchenTime.describe(timeSeconds),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 24.dp),
-        )
-    }
     Spacer(modifier = Modifier.height(CulinarySpacing.md))
 }
 
