@@ -47,6 +47,7 @@ internal object CulinaryMigrations {
     val MIGRATION_20_21: Migration = IdentityMigrations.MIGRATION_20_21
     val MIGRATION_21_22: Migration = CHAT_MIGRATION_21_22
     val MIGRATION_22_23: Migration = KITCHEN_STUDIO_MIGRATION_22_23
+    val MIGRATION_23_24: Migration = ISSUE_UNIT_MIGRATION_23_24
 
     val ALL: Array<Migration> =
         arrayOf(
@@ -72,6 +73,7 @@ internal object CulinaryMigrations {
             MIGRATION_20_21,
             MIGRATION_21_22,
             MIGRATION_22_23,
+            MIGRATION_23_24,
         )
 }
 
@@ -1273,5 +1275,15 @@ private val KITCHEN_STUDIO_MIGRATION_22_23 =
                 "CREATE INDEX IF NOT EXISTS `index_kitchen_studio_record_category_id` " +
                     "ON `kitchen_studio_record` (`category_id`)",
             ).forEach(db::execSQL)
+        }
+    }
+
+/** v24: optional archive-level third-tier issue unit and exact package conversion. */
+private val ISSUE_UNIT_MIGRATION_23_24 =
+    object : Migration(23, 24) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            CulinarySchemaExtras.dropPartialIndexes(db)
+            db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `issue_unit_id` TEXT")
+            db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `issue_units_per_stock_unit` REAL")
         }
     }
