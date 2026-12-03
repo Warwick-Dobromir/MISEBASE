@@ -590,7 +590,7 @@ class ArchiveCategorySeeder
                 val siblingOrders = mutableMapOf<String, LinkedHashMap<String, Int>>()
                 paths.forEach { nodes ->
                     var parentId: String? = null
-                    nodes.forEach { name ->
+                    nodes.forEachIndexed { depth, name ->
                         val parentKey = parentId ?: "<ROOT>"
                         val siblings = siblingOrders.getOrPut(parentKey) { linkedMapOf() }
                         val sortOrder = siblings.getOrPut(normalize(name)) { siblings.size * 10 }
@@ -600,7 +600,7 @@ class ArchiveCategorySeeder
                                 parentId = parentId,
                                 name = name,
                                 sortOrder = sortOrder,
-                                pathKey = nodes.takeWhile { it != name }.plus(name).joinToString("/"),
+                                pathKey = nodes.take(depth + 1).joinToString("/"),
                             )
                     }
                 }
@@ -669,13 +669,13 @@ class ArchiveCategorySeeder
                 .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "关东地方", it) }
             recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方")
             recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "北陆地区")
-            listOf("新潟县", "富山县", "石川县", "福井县")
+            listOf("富山县", "石川县", "福井县")
                 .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "北陆地区", it) }
             recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "甲信越地区")
-            listOf("山梨县", "长野县")
+            listOf("新潟县", "山梨县", "长野县")
                 .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "甲信越地区", it) }
             recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "东海地区")
-            listOf("岐阜县", "静冈县", "爱知县", "三重县")
+            listOf("岐阜县", "静冈县", "爱知县")
                 .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "东海地区", it) }
             recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "近畿地方")
             listOf("滋贺县", "京都府", "大阪府", "兵库县", "奈良县", "和歌山县", "三重县")
@@ -839,7 +839,18 @@ class ArchiveCategorySeeder
                         else -> error("Unknown recipe geography region: $region")
                     }
                 areas.forEach { area ->
-                    recipePath("世界菜谱", "传统菜系", continent, region, countryName, nationalCuisine, area)
+                    val segments = area.split("/")
+                    segments.forEachIndexed { index, _ ->
+                        recipePath(
+                            "世界菜谱",
+                            "传统菜系",
+                            continent,
+                            region,
+                            countryName,
+                            nationalCuisine,
+                            *segments.take(index + 1).toTypedArray(),
+                        )
+                    }
                 }
             }
 
@@ -965,9 +976,9 @@ class ArchiveCategorySeeder
                         if (misplacedRegionId != null && misplacedRegionId != canonicalRegionId) {
                             mergeCategoryTree(misplacedRegionId, canonicalRegionId)
                             db.execSQL(
-                                "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', updated_at = ?, " +
+                                "UPDATE archive_category SET status = 'ARCHIVED', updated_at = ?, " +
                                     "revision = revision + 1 WHERE id = ?",
-                                arrayOf(canonicalRegionId, now, misplacedRegionId),
+                                arrayOf(now, misplacedRegionId),
                             )
                         }
                     }
