@@ -491,7 +491,7 @@ class ArchiveCategorySeeder
             val continents = listOf("亚洲菜系", "欧洲菜系", "非洲菜系", "美洲菜系", "大洋洲菜系")
             continents.forEach { recipePath("世界菜谱", "传统菜系", it) }
 
-            fun country(region: String, name: String, cuisine: String = "$name料理") {
+            fun country(region: String, name: String, cuisine: String = "${name}料理") {
                 recipePath("世界菜谱", "传统菜系", region, name, cuisine)
             }
 
