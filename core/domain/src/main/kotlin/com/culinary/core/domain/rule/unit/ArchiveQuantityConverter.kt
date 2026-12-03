@@ -216,13 +216,22 @@ class ArchiveQuantityConverter(
         val issueUnitLinks = links.map { link ->
             link.copy(conversionRatio = link.conversionRatio * factor)
         }
+        // Preserve manually defined purchase-to-stock equations as a valid chain when
+        // the issue unit becomes the calculation target.
+        val issueUnitConversion = buildString {
+            append(archive.unitConversion.orEmpty().trim())
+            if (isNotEmpty()) append('\n')
+            if (archive.stockUnit.id != issueUnit.id) {
+                append("1 ${archive.stockUnit.symbol} = ${BigDecimal.valueOf(factor).stripTrailingZeros().toPlainString()} ${issueUnit.symbol}")
+            }
+        }
         val inIssueUnits = when (
             val result = convert(
                 quantity = quantity,
                 target = issueUnit,
                 links = issueUnitLinks,
                 sourceProductId = sourceProductId,
-                archiveUnitConversion = archive.unitConversion,
+                archiveUnitConversion = issueUnitConversion,
             )
         ) {
             is Outcome.Failure -> return result
