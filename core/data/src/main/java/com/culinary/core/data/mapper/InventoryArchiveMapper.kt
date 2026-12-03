@@ -254,6 +254,8 @@ object InventoryArchiveMapper {
             locationName = entity.locationName,
             quantity = entity.quantity,
             unitSymbol = entity.unitSymbol,
+            enteredQuantity = entity.enteredQuantity,
+            enteredUnitSymbol = entity.enteredUnitSymbol,
             role = toIssueRole(entity.role),
         )
 
