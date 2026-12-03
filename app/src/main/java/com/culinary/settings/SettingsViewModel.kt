@@ -255,6 +255,11 @@ class SettingsViewModel
             }
         }
 
+        fun clearFailureLogs() {
+            FailureLogStore.clear(context)
+            _uiState.update { it.copy(failureLogs = emptyList()) }
+        }
+
         fun clearRecycleBinMessage() {
             _uiState.update { it.copy(recycleBinMessage = null) }
         }
