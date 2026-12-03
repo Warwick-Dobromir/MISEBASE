@@ -321,6 +321,8 @@ class RepositoryContractTest {
     private fun inventoryRepository(): InventoryRepositoryImpl =
         InventoryRepositoryImpl(
             batchDao = database.inventoryBatchDao(),
+            archiveDao = database.inventoryArchiveDao(),
+            temporaryBarcodeDao = database.temporaryBarcodeDao(),
             ledgerDao = database.inventoryLedgerDao(),
             productDao = database.productDao(),
             locationDao = database.storageLocationDao(),
