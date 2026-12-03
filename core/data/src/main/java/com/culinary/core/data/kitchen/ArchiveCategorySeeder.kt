@@ -1039,7 +1039,7 @@ class ArchiveCategorySeeder
                     val regionId = findCategoryId("RECIPE", europeId, regionName) ?: return@forEach
                     val countryId = findCategoryId("RECIPE", regionId, countryName) ?: return@forEach
                     val cuisineId = findCategoryId("RECIPE", countryId, cuisineName) ?: return@forEach
-                    val legacyId = findCategoryId("RECIPE", legacyEuropeLocalId, "$countryName地方菜系")
+                    val legacyId = findCategoryId("RECIPE", legacyEuropeLocalId, "${countryName}地方菜系")
                     if (legacyId != null && legacyId != cuisineId) {
                         mergeCategoryTree(legacyId, cuisineId)
                         db.execSQL(
