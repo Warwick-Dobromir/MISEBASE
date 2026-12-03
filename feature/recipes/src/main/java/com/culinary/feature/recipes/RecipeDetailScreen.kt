@@ -615,11 +615,8 @@ private fun RecipeDetailSheetContent(
             RecipeDetailSheet.APPLICATION -> {
                 val fields = listOfNotNull(
                     recipe.cuisine?.takeIf { it.isNotBlank() }?.let { "适用菜系" to it },
-                    recipe.prepMinutes?.let { "准备时间" to (it.toString() + " 分钟") },
-                    recipe.cookMinutes?.let { "烹饪时间" to (it.toString() + " 分钟") },
-                    recipe.difficulty?.takeIf { it.isNotBlank() }?.let { "难度" to it },
+                    recipe.difficulty?.takeIf { it.isNotBlank() }?.let { "最小制作容量" to recipeMinimumCapacityLabel(it) },
                     recipe.allergenNotes?.takeIf { it.isNotBlank() }?.let { "过敏原与注意事项" to it },
-                    recipe.ingredientSummary?.takeIf { it.isNotBlank() && it != recipe.description }?.let { "原料摘要" to it },
                 )
                 if (fields.isEmpty()) EmptyRecipeText("暂未填写制作说明")
                 fields.forEach { (label, value) ->
