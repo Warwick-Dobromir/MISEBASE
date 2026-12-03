@@ -594,6 +594,9 @@ class InventoryArchiveRepositoryImpl
                             quantity = line.quantity,
                             unitId = line.unitId,
                             unitSymbol = line.unitSymbol,
+                            enteredQuantity = line.enteredQuantity,
+                            enteredUnitId = line.enteredUnitId,
+                            enteredUnitSymbol = line.enteredUnitSymbol,
                             role = InventoryArchiveMapper.toRoleString(line.role),
                         )
                     }
