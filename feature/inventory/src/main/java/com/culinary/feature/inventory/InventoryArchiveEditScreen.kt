@@ -112,6 +112,8 @@ data class ArchiveEditUiState(
     val englishName: String = "",
     val categoryId: String? = null,
     val unitId: String = "",
+    val issueUnitId: String? = null,
+    val issueUnitsPerStockUnit: String = "",
     // 仅对新档案的自动预填字段保持跟随；用户手动选择后立即关闭对应自动跟随。
     val unitIdAutoSelected: Boolean = true,
     val purchaseUnitIdAutoSelected: Boolean = true,
@@ -169,6 +171,9 @@ data class ArchiveEditUiState(
             options.units
                 .firstOrNull { it.id.value == unitId }
                 ?.let { "${it.name} (${it.symbol})" }
+
+    val issueUnitLabel: String?
+        get() = options.units.firstOrNull { it.id.value == issueUnitId }?.let { "${it.name} (${it.symbol})" }
 
     val purchaseUnitLabel: String?
         get() = options.units.firstOrNull { it.id.value == purchaseUnitId }?.let { it.name + " (" + it.symbol + ")" }
@@ -281,6 +286,8 @@ class ArchiveEditViewModel
                     englishName = archive?.englishName.orEmpty(),
                     categoryId = archive?.categoryId,
                     unitId = archive?.stockUnit?.id?.value.orEmpty(),
+                    issueUnitId = archive?.issueUnitId,
+                    issueUnitsPerStockUnit = archive?.issueUnitsPerStockUnit?.let(::formatAmount).orEmpty(),
                     unitIdAutoSelected = archive == null,
                     purchaseUnitIdAutoSelected = archive == null,
                     capacityUnitPerStockUnit = archive?.capacityUnitPerStockUnit?.let(::formatAmount) ?: "1",
@@ -340,6 +347,14 @@ class ArchiveEditViewModel
                 val changed = state.copy(unitId = unitId, unitIdAutoSelected = false)
                 refreshAutomaticConversion(changed)
             }
+        }
+
+        fun onIssueUnitChange(unitId: String?) = update("issueUnit") {
+            it.copy(issueUnitId = unitId, issueUnitsPerStockUnit = if (unitId == null) "" else it.issueUnitsPerStockUnit)
+        }
+
+        fun onIssueUnitsPerStockUnitChange(value: String) = update("issueUnitsPerStockUnit") {
+            it.copy(issueUnitsPerStockUnit = value)
         }
 
         fun onCapacityUnitPerStockUnitChange(value: String) =
@@ -802,6 +817,12 @@ class ArchiveEditViewModel
             if (minimum != null && target != null && target < minimum) {
                 errors["target"] = "目标库存不能低于最低库存。"
             }
+            if (state.issueUnitId != null) {
+                val factor = state.issueUnitsPerStockUnit.trim().toDoubleOrNull()
+                if (factor == null || !factor.isFinite() || factor <= 0.0) {
+                    errors["issueUnitsPerStockUnit"] = "请填写大于 0 的领用换算数量。"
+                }
+            }
             if (state.kind == ArchiveKind.SAUCE && state.sauceId.isNullOrBlank()) {
                 errors["sauce"] = "酱汁档案必须选择一个酱汁。"
             }
@@ -848,6 +869,7 @@ class ArchiveEditViewModel
                                     "目标库存必须是大于等于 0 的数字。"
                                 }
 
+                        "issueUnitsPerStockUnit" -> "issueUnitsPerStockUnit" to "每库存单位可领用数量必须大于 0。"
                         "sauceId" -> "sauce" to "酱汁档案必须选择一个酱汁。"
                         "categoryId" -> "category" to "所选分类不属于库存分类，请重新选择。"
                         else -> null
@@ -877,6 +899,8 @@ private fun ArchiveEditUiState.toArchive(unit: StockUnit): InventoryArchive =
         kind = kind,
         sauceId = sauceId?.takeIf { it.isNotBlank() },
         stockUnit = unit,
+        issueUnitId = issueUnitId?.takeIf { it.isNotBlank() },
+        issueUnitsPerStockUnit = issueUnitId?.takeIf { it.isNotBlank() }?.let { issueUnitsPerStockUnit.trim().toDoubleOrNull() },
         capacityUnitPerStockUnit = capacityUnitPerStockUnit.trim().toDoubleOrNull() ?: 1.0,
         minimumStock = minimumStock.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull(),
         targetStock = targetStock.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull(),
@@ -926,6 +950,8 @@ fun ArchiveEditRoute(
         onEnglishNameChange = viewModel::onEnglishNameChange,
         onCategoryChange = viewModel::onCategoryChange,
         onUnitChange = viewModel::onUnitChange,
+        onIssueUnitChange = viewModel::onIssueUnitChange,
+        onIssueUnitsPerStockUnitChange = viewModel::onIssueUnitsPerStockUnitChange,
         onCreateUnit = viewModel::createUnit,
         onCapacityUnitPerStockUnitChange = viewModel::onCapacityUnitPerStockUnitChange,
         onMinimumStockChange = viewModel::onMinimumStockChange,
@@ -969,6 +995,8 @@ private sealed interface EditPicker {
 
     data object Unit : EditPicker
 
+    data object IssueUnit : EditPicker
+
     data object Location : EditPicker
 
     data object Sauce : EditPicker
@@ -998,6 +1026,8 @@ private fun ArchiveEditScreen(
     onEnglishNameChange: (String) -> Unit,
     onCategoryChange: (String?) -> Unit,
     onUnitChange: (String) -> Unit,
+    onIssueUnitChange: (String?) -> Unit,
+    onIssueUnitsPerStockUnitChange: (String) -> Unit,
     onCreateUnit: (String, String, UnitDimension, Double, (Result<String>) -> Unit) -> Unit,
     onCapacityUnitPerStockUnitChange: (String) -> Unit,
     onMinimumStockChange: (String) -> Unit,
@@ -1149,6 +1179,21 @@ private fun ArchiveEditScreen(
                     error = state.fieldErrors["unit"],
                     onClick = { picker = EditPicker.Unit },
                 )
+                EditPickerField(
+                    label = "领用单位（可选）",
+                    value = state.issueUnitLabel,
+                    placeholder = "不设置则沿用两级计量",
+                    onClick = { picker = EditPicker.IssueUnit },
+                )
+                if (state.issueUnitId != null) {
+                    InventoryArchiveEditField(
+                        "每库存单位可领用数量",
+                        state.issueUnitsPerStockUnit,
+                        onIssueUnitsPerStockUnitChange,
+                        "例如：7（7 粒 / 盒）",
+                        state.fieldErrors["issueUnitsPerStockUnit"],
+                    )
+                }
                 state.options.units.firstOrNull { it.id.value == state.unitId }?.let { unit ->
                     ArchiveEditReadOnlyRow("计量维度", unit.dimension.name)
                     if (unit.isApproximate) ArchiveEditReadOnlyRow("换算属性", "近似换算")
@@ -1344,6 +1389,19 @@ private fun ArchiveEditScreen(
                 onCreateUnit = onCreateUnit,
                 onSelect = { id ->
                     id?.let(onUnitChange)
+                    picker = null
+                },
+            )
+
+        is EditPicker.IssueUnit ->
+            UnitDimensionPickerDialog(
+                title = "选择领用单位",
+                units = state.options.units,
+                selectedId = state.issueUnitId.orEmpty(),
+                allowNone = true,
+                onDismiss = { picker = null },
+                onSelect = { id ->
+                    onIssueUnitChange(id)
                     picker = null
                 },
             )
