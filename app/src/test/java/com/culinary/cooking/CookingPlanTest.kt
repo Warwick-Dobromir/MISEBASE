@@ -67,9 +67,14 @@ class CookingPlanTest {
     }
 
     @Test
-    fun `plan is empty when no step has time or start is after the last timed step`() {
-        assertThat(CookingPlan.build(listOf(step("a", 0), step("b", 0)), 0)).isEmpty()
-        assertThat(CookingPlan.build(listOf(step("a", 60), step("b", 0)), 1)).isEmpty()
+    fun `untimed steps remain available from the selected starting point`() {
+        val allUntimed = CookingPlan.build(listOf(step("a", 0), step("b", 0)), 0)
+        assertThat(allUntimed).hasSize(2)
+        assertThat(allUntimed.all { !it.hasTime }).isTrue()
+
+        val selectedUntimed = CookingPlan.build(listOf(step("a", 60), step("b", 0)), 1)
+        assertThat(selectedUntimed).hasSize(1)
+        assertThat(selectedUntimed.single().originalStepNo).isEqualTo(2)
     }
 
     @Test
