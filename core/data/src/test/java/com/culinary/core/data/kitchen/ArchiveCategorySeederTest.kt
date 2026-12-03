@@ -81,6 +81,7 @@ class ArchiveCategorySeederTest {
             insertLibraryCategory("legacy-ingredient-root", "INGREDIENT", null, "食材")
             insertLibraryCategory("legacy-ingredient-group", "INGREDIENT", "legacy-ingredient-root", "蔬果与香草")
             insertLibraryCategory("legacy-ingredient-leaf", "INGREDIENT", "legacy-ingredient-group", "蔬菜")
+            insertLibraryCategory("custom-ingredient-root", "INGREDIENT", null, "地方特色食材")
 
             insertLibraryCategory("legacy-recipe-root", "RECIPE", null, "菜谱")
             insertLibraryCategory("legacy-recipe-group", "RECIPE", "legacy-recipe-root", "基础制备")
@@ -118,6 +119,7 @@ class ArchiveCategorySeederTest {
             assertThat(categoryStatus("INGREDIENT", "食材")).isEqualTo("ARCHIVED")
             val ingredientRoot = categoryId("INGREDIENT", null, "植物性食材")
             assertThat(categoryId("INGREDIENT", ingredientRoot, "蔬果与香草")).isNotNull()
+            assertThat(categoryStatus("INGREDIENT", "地方特色食材")).isEqualTo("ACTIVE")
 
             assertThat(categoryStatus("RECIPE", "菜谱")).isEqualTo("ARCHIVED")
             assertThat(categoryId("RECIPE", null, "基础制备")).isNotNull()
