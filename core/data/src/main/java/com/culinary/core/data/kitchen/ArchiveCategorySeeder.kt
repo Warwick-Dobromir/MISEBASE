@@ -305,7 +305,7 @@ class ArchiveCategorySeeder
                         mergeCategoryTree(childId, matchingTarget)
                         db.execSQL(
                             "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
-                            arrayOf(targetId, now, childId),
+                            arrayOf(matchingTarget, now, childId),
                         )
                     }
                 }
