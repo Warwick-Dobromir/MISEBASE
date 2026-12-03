@@ -28,6 +28,10 @@ data class NewIssueSlipLine(
     val quantity: Double,
     val unitId: String,
     val unitSymbol: String,
+    /** Original operator-entered quantity/unit; null for legacy and recipe-driven lines. */
+    val enteredQuantity: Double? = null,
+    val enteredUnitId: String? = null,
+    val enteredUnitSymbol: String? = null,
     val role: IssueRole = IssueRole.INGREDIENT,
 )
 
