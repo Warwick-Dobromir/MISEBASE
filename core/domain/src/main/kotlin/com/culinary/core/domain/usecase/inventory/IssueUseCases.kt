@@ -209,6 +209,7 @@ class BuildManualIssuePlanUseCase(
                 required = converted.amount,
                 allocations = allocations,
                 enteredQuantity = quantity.takeIf { archive.issueUnitId != null },
+                enteredUnitId = unit.id.value.takeIf { archive.issueUnitId != null },
                 enteredUnitSymbol = unit.symbol.takeIf { archive.issueUnitId != null },
             )
         return Outcome.success(
