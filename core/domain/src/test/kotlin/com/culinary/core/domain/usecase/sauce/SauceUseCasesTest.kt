@@ -273,6 +273,9 @@ class SauceUseCasesTest {
 
         override suspend fun save(ingredient: Ingredient): Outcome<IngredientId> = Outcome.success(ingredient.id)
 
+        override suspend fun listVersions(id: IngredientId): List<com.culinary.core.domain.model.IngredientVersion> =
+            emptyList()
+
         override suspend fun archive(id: IngredientId): Outcome<Unit> = Outcome.success(Unit)
     }
 
