@@ -262,6 +262,8 @@ class ListInventoryArchivesUseCase(
                             ArchiveListFilter.NORMAL -> row.status == StockStatus.NORMAL
                             ArchiveListFilter.LOW -> row.status == StockStatus.LOW
                             ArchiveListFilter.OUT -> row.status == StockStatus.OUT
+                            ArchiveListFilter.UNCATEGORIZED -> row.archive.categoryId == null
+                            ArchiveListFilter.NO_BARCODE -> row.archive.barcode.isNullOrBlank()
                         }
                     val queryMatches =
                         keyword.isEmpty() ||
