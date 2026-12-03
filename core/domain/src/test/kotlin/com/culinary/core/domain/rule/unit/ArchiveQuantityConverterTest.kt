@@ -29,6 +29,20 @@ class ArchiveQuantityConverterTest {
         }
 
     @Test
+    fun `three level conversion bridges an existing purchase to stock equation`() =
+        runBlocking {
+            val archive = archiveWithIssueUnit.copy(unitConversion = "1 箱 = 2 盒")
+            val result = ArchiveQuantityConverter(units).convertForArchive(
+                quantity = Quantity(1.0, carton),
+                archive = archive,
+                links = emptyList(),
+            )
+
+            assertThat(success(result).unit.id).isEqualTo(box.id)
+            assertThat(success(result).amount).isWithin(1e-9).of(2.0)
+        }
+
+    @Test
     fun `three level conversion preserves a quantity already expressed in stock unit`() =
         runBlocking {
             val result = ArchiveQuantityConverter(units).convertForArchive(
