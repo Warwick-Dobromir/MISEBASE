@@ -1283,7 +1283,7 @@ private fun ArchiveEditScreen(
                     showSpecificationMismatch = hasUnconvertibleArchiveSpecification(
                         specification = state.purchaseSpecification,
                         purchaseUnitId = state.purchaseUnitId,
-                        stockUnitId = state.unitId,
+                        stockUnitId = state.issueUnitId ?: state.unitId,
                         units = state.options.units,
                     ),
                 )
