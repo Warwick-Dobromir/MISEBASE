@@ -44,7 +44,7 @@ class KitchenSeedImporterTest {
     private val importer =
         KitchenSeedImporter(
             seedReader = KitchenSeedReader { File("src/main/assets/kitchen_seed_v1.json").readText() },
-            ingredientRepository = IngredientRepositoryImpl(database.ingredientDao(), clock),
+            ingredientRepository = IngredientRepositoryImpl(database.ingredientDao(), database.ingredientVersionDao(), clock),
             sauceRepository =
                 SauceRepositoryImpl(
                     database.sauceDao(),
@@ -85,6 +85,20 @@ class KitchenSeedImporterTest {
             purchaseOrderItemDao = database.purchaseOrderItemDao(),
             supplierDao = database.supplierDao(),
             unitDao = database.unitDao(),
+            studioSeedSeeder = KitchenStudioSeedSeeder(
+                recordDao = database.kitchenStudioRecordDao(),
+                categoryDao = database.archiveCategoryDao(),
+                assignmentDao = database.archiveCategoryAssignmentDao(),
+                ingredientRepository = IngredientRepositoryImpl(
+                    database.ingredientDao(),
+                    database.ingredientVersionDao(),
+                    clock,
+                ),
+                unitRepository = UnitRepositoryImpl(database.unitDao(), database.ingredientUnitConversionDao()),
+                metadataDao = database.appMetadataDao(),
+                transactionRunner = transactionRunner,
+                clock = clock,
+            ),
             clock = clock,
             logger = NoopLogger,
         )
