@@ -1403,6 +1403,7 @@ private fun ArchiveEditScreen(
                 selectedId = state.issueUnitId.orEmpty(),
                 allowNone = true,
                 onDismiss = { picker = null },
+                onCreateUnit = onCreateUnit,
                 onSelect = { id ->
                     onIssueUnitChange(id)
                     picker = null
