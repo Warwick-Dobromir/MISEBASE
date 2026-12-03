@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
@@ -356,6 +357,11 @@ internal fun SettingsScreen(
 ) {
     var showSeedClearConfirm by remember { mutableStateOf(false) }
     var permanentDeleteTarget by remember { mutableStateOf<RecycleBinItem?>(null) }
+    var showBackupTools by rememberSaveable { mutableStateOf(false) }
+    var showSeedTools by rememberSaveable { mutableStateOf(false) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var showRecycleBin by rememberSaveable { mutableStateOf(false) }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier =
             modifier
@@ -404,6 +410,7 @@ internal fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onSelectContentPackage).padding(vertical = CulinarySpacing.md),
             )
             CulinaryRule()
+            state.selectedContentPackageName?.let { Text("已选择文件：$it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
             UnitManagementSection(onOpenUnits = onOpenUnits)
             InventoryHistorySection(
                 onOpenBatches = onOpenBatchHistory,
@@ -416,20 +423,24 @@ internal fun SettingsScreen(
                 onRestoreClick = onRestoreClick,
                 onCancelRestore = onCancelRestore,
             )
-            SeedSection(
-                state = state,
-                onReimport = onReimportSeed,
-                onClear = { showSeedClearConfirm = true },
-            )
-            DiagnosticsSection(state = state, onExportDiagnostics = onExportDiagnostics)
-            FailureLogSection(entries = state.failureLogs, onCopy = onCopyFailureLogs)
-            RecycleBinSection(state = state, onRestore = onRestoreRecycleItem, onDelete = { permanentDeleteTarget = it }, onDismissMessage = onDismissRecycleMessage)
-            AboutSection(state = state, onShowLicenses = onShowLicenses)
-            AppUpdateSection(
-                checking = checkingUpdates,
-                message = updateCheckMessage,
-                onCheck = onCheckUpdates,
-            )
+            SettingsFoldSection("备份与恢复", "完整备份、数据库恢复", showBackupTools, { showBackupTools = !showBackupTools }) {
+                BackupSection(state = state, onBackupClick = onBackupClick)
+                RestoreSection(state = state, onRestoreClick = onRestoreClick, onCancelRestore = onCancelRestore)
+            }
+            SettingsFoldSection("种子与测试数据", "预置资料重新导入与清理", showSeedTools, { showSeedTools = !showSeedTools }) {
+                SeedSection(state = state, onReimport = onReimportSeed, onClear = { showSeedClearConfirm = true })
+            }
+            SettingsFoldSection("诊断与故障记录", "设备、数据库状态与故障信息", showDiagnostics, { showDiagnostics = !showDiagnostics }) {
+                DiagnosticsSection(state = state, onExportDiagnostics = onExportDiagnostics)
+                FailureLogSection(entries = state.failureLogs, onCopy = onCopyFailureLogs)
+            }
+            SettingsFoldSection("回收站", "已归档资料", showRecycleBin, { showRecycleBin = !showRecycleBin }) {
+                RecycleBinSection(state = state, onRestore = onRestoreRecycleItem, onDelete = { permanentDeleteTarget = it }, onDismissMessage = onDismissRecycleMessage)
+            }
+            SettingsFoldSection("关于与更新", "版本信息、许可与应用更新", showAbout, { showAbout = !showAbout }) {
+                AboutSection(state = state, onShowLicenses = onShowLicenses)
+                AppUpdateSection(checking = checkingUpdates, message = updateCheckMessage, onCheck = onCheckUpdates)
+            }
             Spacer(modifier = Modifier.height(CulinarySpacing.block))
             CulinaryRule()
             Spacer(modifier = Modifier.height(CulinarySpacing.md))
@@ -512,6 +523,34 @@ internal fun SettingsScreen(
     }
 }
 
+
+@Composable
+private fun SettingsFoldSection(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = CulinarySpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(
+                imageVector = if (expanded) CulinaryIcons.ChevronDown else CulinaryIcons.ChevronRight,
+                contentDescription = if (expanded) "收起" else "展开",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (expanded) content()
+        CulinaryRule()
+    }
+}
 
 @Composable
 private fun AppUpdateSection(
