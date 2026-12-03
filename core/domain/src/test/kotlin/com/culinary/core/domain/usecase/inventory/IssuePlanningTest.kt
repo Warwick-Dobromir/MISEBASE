@@ -322,9 +322,9 @@ class IssuePlanningTest {
                 ).successValue()
 
             assertThat(repository.ledger.single().onHandDelta).isWithin(1e-12).of(-2.0 / 7.0)
-            assertThat(repository.lastSavedSlip?.lines?.single()?.enteredQuantity).isWithin(1e-12).of(2.0)
-            assertThat(repository.lastSavedSlip?.lines?.single()?.enteredUnitSymbol).isEqualTo(Gram.symbol)
-            assertThat(result.slip.lines.single().enteredQuantity).isWithin(1e-12).of(2.0)
+            assertThat(repository.lastSavedSlip!!.lines.single().enteredQuantity!!).isWithin(1e-12).of(2.0)
+            assertThat(repository.lastSavedSlip!!.lines.single().enteredUnitSymbol).isEqualTo(Gram.symbol)
+            assertThat(result.slip.lines.single().enteredQuantity!!).isWithin(1e-12).of(2.0)
         }
 
     // ---- 7. 确认出库 ----
