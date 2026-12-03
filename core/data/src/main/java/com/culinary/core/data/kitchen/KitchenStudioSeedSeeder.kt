@@ -51,18 +51,26 @@ class KitchenStudioSeedSeeder
                         val photo = cocktailPhoto(seed.seedId) ?: return@forEach
                         val recordId = stableId(seed.seedId)
                         val existingRecord = recordDao.find("COCKTAIL", recordId) ?: return@forEach
-                        if (existingRecord.imageUri == null) {
-                            val detailsWithCredit = JSONObject(existingRecord.detailsJson)
-                                .put("imageCredit", photo.author)
-                                .put("imageLicense", photo.license)
-                                .put("imageLicenseUrl", photo.licenseUrl)
-                                .put("imageSourceUrl", photo.sourceUrl)
-                            recordDao.updateSeedImageIfMissing(
+                        val detailsWithCredit = JSONObject(existingRecord.detailsJson)
+                            .put("imageCredit", photo.author)
+                            .put("imageLicense", photo.license)
+                            .put("imageLicenseUrl", photo.licenseUrl)
+                            .put("imageSourceUrl", photo.sourceUrl)
+                        when (existingRecord.imageUri) {
+                            null -> recordDao.updateSeedImageIfMissing(
                                 id = recordId,
                                 imageUri = photo.uri,
                                 detailsJson = detailsWithCredit.toString(),
                                 updatedAt = photoMigrationAt,
                             )
+                            LEGACY_NEGRONI_IMAGE_URI.takeIf { seed.seedId == "BVC-001" } ->
+                                recordDao.updateSeedImageIfMatches(
+                                    id = recordId,
+                                    expectedImageUri = LEGACY_NEGRONI_IMAGE_URI,
+                                    imageUri = photo.uri,
+                                    detailsJson = detailsWithCredit.toString(),
+                                    updatedAt = photoMigrationAt,
+                                )
                         }
                     }
                     metadataDao.put(AppMetadataEntity(PHOTO_SEED_KEY, PHOTO_SEED_VERSION, photoMigrationAt))
@@ -402,11 +410,12 @@ class KitchenStudioSeedSeeder
             const val SEED_KEY = "kitchen_studio_seed_version"
             const val SEED_VERSION = "studio-library-v1"
             const val PHOTO_SEED_KEY = "kitchen_studio_cocktail_photo_seed_version"
-            const val PHOTO_SEED_VERSION = "commons-cocktail-photos-v1"
+            const val PHOTO_SEED_VERSION = "commons-cocktail-photos-v2"
+            const val LEGACY_NEGRONI_IMAGE_URI = "https://commons.wikimedia.org/wiki/Special:FilePath/Negroni_served_in_Vancouver_BC.jpg"
             const val ID_NAMESPACE = "MISEBASE-KITCHEN-STUDIO-SEED"
             private val COCKTAIL_PHOTOS = mapOf(
                 "BVC-001" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Negroni_served_in_Vancouver_BC.jpg",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Negroni_served_in_Vancouver_BC.jpg/960px-Negroni_served_in_Vancouver_BC.jpg",
                     "Geoff Peters",
                     "CC BY 2.0",
                     "https://creativecommons.org/licenses/by/2.0/",
