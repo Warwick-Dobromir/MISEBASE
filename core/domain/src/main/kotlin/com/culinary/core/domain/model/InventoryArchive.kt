@@ -55,6 +55,7 @@ data class InventoryArchive(
     val barcode: String? = null,
     val purchaseUnitId: String? = null,
     val purchaseSpecification: String? = null,
+    /** Explicit purchase equations target issueUnit when three-level measurement is enabled; otherwise stockUnit. */
     val unitConversion: String? = null,
     val measurementPrecision: Int? = null,
     val batchManagementEnabled: Boolean = true,
