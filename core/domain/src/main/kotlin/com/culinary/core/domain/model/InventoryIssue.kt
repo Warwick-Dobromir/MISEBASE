@@ -38,6 +38,7 @@ data class IssuePlanLine(
     val allocations: List<BatchAllocation> = emptyList(),
     val available: Double = allocations.sumOf { it.quantity },
     val enteredQuantity: Double? = null,
+    val enteredUnitId: String? = null,
     val enteredUnitSymbol: String? = null,
 ) {
     val allocated: Double get() = allocations.sumOf { it.quantity }
