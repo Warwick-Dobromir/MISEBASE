@@ -274,7 +274,8 @@ private fun PendingStockScreen(
                 )
                 CulinaryRule()
                 Text(
-                    if (selectedItemIds.isEmpty()) "长按商品可进入选择模式；未选择时将检查并入库全部商品"
+                    if (!selectionMode) "长按商品或点击「选择商品」进入选择模式；未选择时将检查并入库全部商品"
+                    else if (selectedItemIds.isEmpty()) "请选择需要入库的商品；不会自动转为全部入库"
                     else "已选择 ${selectedItemIds.size} 项；确认入库仅处理所选商品",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -391,9 +392,9 @@ private fun PendingStockScreen(
                         enabled = state.items.isNotEmpty() && !state.isSaving,
                     )
                     CulinaryTextButton(
-                        text = if (state.isSaving) "正在入库" else if (selectedItemIds.isEmpty()) "全部入库" else "入库所选 ${selectedItemIds.size} 项",
+                        text = if (state.isSaving) "正在入库" else if (selectionMode) "入库所选 ${selectedItemIds.size} 项" else "全部入库",
                         onClick = { onConfirm(selectedItemIds) },
-                        enabled = state.items.isNotEmpty() && !state.isSaving,
+                        enabled = state.items.isNotEmpty() && !state.isSaving && (!selectionMode || selectedItemIds.isNotEmpty()),
                     )
                 }
             }
