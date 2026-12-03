@@ -362,7 +362,24 @@ class ArchiveEditViewModel
 
         fun onUnitChange(unitId: String) {
             _uiState.update { state ->
-                val changed = state.copy(unitId = unitId, unitIdAutoSelected = false)
+                val inferredFactor =
+                    state.issueUnitId?.let {
+                        inferIssueUnitsPerStockUnit(
+                            specification = state.packageLabel,
+                            issueUnitId = it,
+                            stockUnitId = unitId,
+                            units = state.options.units,
+                        )
+                    }
+                val changed = state.copy(
+                    unitId = unitId,
+                    unitIdAutoSelected = false,
+                    issueUnitsPerStockUnit = if (unitId == state.unitId) {
+                        state.issueUnitsPerStockUnit
+                    } else {
+                        inferredFactor.orEmpty()
+                    },
+                )
                 refreshAutomaticConversion(changed)
             }
         }
@@ -421,14 +438,24 @@ class ArchiveEditViewModel
                     state.purchaseSpecification.isBlank() ||
                         state.purchaseSpecification == state.packageLabel
                 val inferredPackageUnitId = inferArchivePackageUnitId(value, state.options.units)
+                val nextUnitId = if (state.unitIdAutoSelected) inferredPackageUnitId.orEmpty() else state.unitId
+                val inferredIssueFactor =
+                    state.issueUnitId?.let {
+                        inferIssueUnitsPerStockUnit(value, it, nextUnitId, state.options.units)
+                    }
                 val updated = state.copy(
                     packageLabel = value,
                     purchaseSpecification = if (shouldSyncPurchaseSpecification) value else state.purchaseSpecification,
-                    unitId = if (state.unitIdAutoSelected) inferredPackageUnitId.orEmpty() else state.unitId,
+                    unitId = nextUnitId,
                     purchaseUnitId = if (shouldSyncPurchaseSpecification && state.purchaseUnitIdAutoSelected) {
                         inferredPackageUnitId.orEmpty()
                     } else {
                         state.purchaseUnitId
+                    },
+                    issueUnitsPerStockUnit = if (state.issueUnitsPerStockUnit.isBlank()) {
+                        inferredIssueFactor.orEmpty()
+                    } else {
+                        state.issueUnitsPerStockUnit
                     },
                 )
                 refreshAutomaticConversion(updated)
@@ -453,12 +480,21 @@ class ArchiveEditViewModel
         fun onPurchaseSpecificationChange(value: String) {
             _uiState.update { state ->
                 val inferredPackageUnitId = inferArchivePackageUnitId(value, state.options.units)
+                val inferredIssueFactor =
+                    state.issueUnitId?.let {
+                        inferIssueUnitsPerStockUnit(value, it, state.unitId, state.options.units)
+                    }
                 val updated = state.copy(
                     purchaseSpecification = value,
                     purchaseUnitId = if (state.purchaseUnitIdAutoSelected) {
                         inferredPackageUnitId.orEmpty()
                     } else {
                         state.purchaseUnitId
+                    },
+                    issueUnitsPerStockUnit = if (state.issueUnitsPerStockUnit.isBlank()) {
+                        inferredIssueFactor.orEmpty()
+                    } else {
+                        state.issueUnitsPerStockUnit
                     },
                 )
                 refreshAutomaticConversion(updated)
