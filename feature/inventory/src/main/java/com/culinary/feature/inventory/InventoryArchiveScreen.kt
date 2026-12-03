@@ -848,6 +848,19 @@ private fun formatArchiveStockQuantity(
     archive: com.culinary.core.domain.model.InventoryArchive,
     links: List<ArchiveProductLink>,
 ): String {
+    if (archive.issueUnitId != null && archive.issueUnitsPerStockUnit != null && archive.issueUnitsPerStockUnit > 0.0) {
+        if (amount <= 1e-9) return "0${archive.stockUnit.symbol}"
+        val wholePackages = kotlin.math.floor(amount + 1e-9)
+        val remainderUnits = (amount - wholePackages).coerceAtLeast(0.0) * archive.issueUnitsPerStockUnit
+        val wholeText = if (wholePackages > 0.0) "${formatAmount(wholePackages)}${archive.stockUnit.symbol}" else ""
+        val remainderText = if (remainderUnits > 1e-7) "${formatAmount(remainderUnits)}${archive.issueUnitSymbol.orEmpty()}" else ""
+        return when {
+            wholeText.isNotEmpty() && remainderText.isNotEmpty() -> "$wholeText＋$remainderText"
+            wholeText.isNotEmpty() -> wholeText
+            remainderText.isNotEmpty() -> remainderText
+            else -> "0${archive.stockUnit.symbol}"
+        }
+    }
     val link = links.firstOrNull { it.isDefault } ?: links.firstOrNull()
     if (link != null) {
         val packageUnitsPerProduct = link.conversionRatio
