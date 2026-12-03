@@ -56,7 +56,7 @@ data class CookingUiState(
     val completedNumbers: Set<Int> = emptySet(),
 ) {
     val current: CookingPlanStep? get() = plan.getOrNull(index)
-    val lastTimedStep: CookingPlanStep? get() = plan.indexOfLast { it.hasTime }.takeIf { it >= 0 }?.let(plan::get)
+    val lastStep: CookingPlanStep? get() = plan.lastOrNull()
     val progress: Float get() = if (finished) 1f else current?.let { CookingPlan.progress(it.number, it.total) } ?: 0f
     val currentCompleted: Boolean get() = current?.number?.let { it in completedNumbers } == true
 }
@@ -374,7 +374,7 @@ class CookingViewModel
         fun previous() {
             val state = _uiState.value
             if (state.finished || state.blockingStep != null) return
-            val previousIndex = (state.index - 1 downTo 0).firstOrNull { state.plan[it].hasTime } ?: return
+            val previousIndex = state.index - 1\n            if (previousIndex < 0) return
             if (state.isRunning) pause()
             goTo(previousIndex)
         }
@@ -411,7 +411,7 @@ class CookingViewModel
         /** 退出制作模式时定位回原始步骤。 */
         fun exitStepNo(): Int =
             if (_uiState.value.finished) {
-                _uiState.value.lastTimedStep?.originalStepNo ?: startStep
+                _uiState.value.lastStep?.originalStepNo ?: startStep
             } else {
                 _uiState.value.current?.originalStepNo ?: startStep
             }
