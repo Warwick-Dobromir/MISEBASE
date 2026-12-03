@@ -65,6 +65,14 @@ class InMemoryRecipeRepository : RecipeRepository {
         return Outcome.success(recipe.id)
     }
 
+    override suspend fun archive(id: com.culinary.core.domain.model.RecipeId): Outcome<kotlin.Unit> {
+        val existing = recipes.firstOrNull { it.id == id }
+            ?: return Outcome.failure(CulinaryError.NotFound(entity = "recipe", id = id.value))
+        recipes.remove(existing)
+        recipes += existing.copy(status = EntityStatus.ARCHIVED)
+        return Outcome.success(Unit)
+    }
+
     override suspend fun saveDraft(version: RecipeVersion): RecipeVersionId {
         versions[version.id] = version
         return version.id
