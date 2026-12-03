@@ -213,6 +213,17 @@ internal class FakeInventoryArchiveRepository : InventoryArchiveRepository {
     override suspend fun findArchiveForSauce(sauceId: String): Outcome<InventoryArchive?> =
         Outcome.success(archives.values.firstOrNull { it.sauceId == sauceId })
 
+    override suspend fun listAllBatchHistory(): Outcome<List<InventoryBatchRecord>> =
+        Outcome.success(batches.values.toList())
+
+    override suspend fun getLocationCapacityLimit(locationId: String): Outcome<Double> = Outcome.success(0.0)
+
+    override suspend fun setLocationCapacityLimit(locationId: String, capacityCu: Double): Outcome<Unit> =
+        Outcome.success(Unit)
+
+    override suspend fun listCapacityCells(): Outcome<List<com.culinary.core.domain.model.CapacityCellSummary>> =
+        Outcome.success(emptyList())
+
     override suspend fun archiveLinks(archiveId: String): Outcome<List<ArchiveProductLink>> = error("unused")
 
     override suspend fun linkProduct(
@@ -575,6 +586,8 @@ internal class FakeRecipeRepository : RecipeRepository {
         return Outcome.success(recipe.id)
     }
 
+    override suspend fun archive(id: RecipeId): Outcome<Unit> = Outcome.success(Unit)
+
     override suspend fun saveDraft(version: RecipeVersion): RecipeVersionId = error("unused")
 
     override suspend fun savePublished(version: RecipeVersion): Outcome<RecipeVersionId> = error("unused")
@@ -625,6 +638,9 @@ internal class FakeIngredientRepository : IngredientRepository {
 
     override suspend fun save(ingredient: Ingredient): Outcome<IngredientId> = error("unused")
 
+    override suspend fun listVersions(id: IngredientId): List<com.culinary.core.domain.model.IngredientVersion> =
+        emptyList()
+
     override suspend fun archive(id: IngredientId): Outcome<Unit> = error("unused")
 }
 
@@ -635,7 +651,15 @@ internal class FakeUnitRepository(
 
     override suspend fun all(): List<MeasureUnit> = units
 
+    override suspend fun allIncludingInactive(): List<MeasureUnit> = units
+
     override suspend fun find(id: UnitId): MeasureUnit? = units.firstOrNull { it.id == id }
+
+    override suspend fun create(unit: MeasureUnit) = kotlin.Unit
+
+    override suspend fun update(unit: MeasureUnit) = kotlin.Unit
+
+    override suspend fun setActive(id: UnitId, active: Boolean) = kotlin.Unit
 
     override suspend fun conversionsFor(ingredientId: IngredientId): List<IngredientUnitConversion> = emptyList()
 }
@@ -658,6 +682,11 @@ internal object UnusedArchiveCategoryRepository : ArchiveCategoryRepository {
         recordId: String,
         categoryId: String,
     ): Outcome<Unit> = error("unused")
+
+    override suspend fun clearAssignment(
+        kind: KitchenRecordKind,
+        recordId: String,
+    ): Outcome<Unit> = Outcome.success(Unit)
 
     override suspend fun clearTestBatch(testBatch: String): Outcome<Int> = error("unused")
 
