@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - main
+      - feature/recipe-detail-professional-layout
       - feature/delete-zero-stock-archive
       - feat/ingredient-detail-rebuild-20261121
       - fix/archive-category-interactions
@@ -83,6 +84,14 @@ jobs:
           scripts/download_cocktail_seed_images.sh
           test "$(find app/src/main/assets/cocktail_seed -maxdepth 1 -type f -name 'BVC-*.jpg' | wc -l)" -eq 12
           du -h app/src/main/assets/cocktail_seed/*
+
+      - name: Download and validate bundled classic recipe seed images
+        run: |
+          set -euo pipefail
+          chmod +x scripts/download_recipe_seed_images.sh
+          scripts/download_recipe_seed_images.sh
+          test "$(find core/data/src/main/assets/recipe_seed -maxdepth 1 -type f -name 'REC-*.jpg' | wc -l)" -eq 6
+          du -h core/data/src/main/assets/recipe_seed/*
 
       - name: Build APK with original MISEBASE release key
         env:
