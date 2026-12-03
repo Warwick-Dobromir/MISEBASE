@@ -478,7 +478,7 @@ class ArchiveEditViewModel
                 val inferredPackageUnitId = inferArchivePackageUnitId(value, state.options.units)
                 val inferredIssueFactor =
                     state.issueUnitId?.let {
-                        inferIssueUnitsPerStockUnit(value, it, state.unitId, state.options.units)
+                        inferIssueUnitsPerStockUnit(state.packageLabel.ifBlank { value }, it, state.unitId, state.options.units)
                     }
                 val updated = state.copy(
                     purchaseSpecification = value,
