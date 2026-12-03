@@ -57,6 +57,12 @@ data class KitchenSeedRecipe(
     val name: String,
     val englishName: String? = null,
     val category: String = "OTHER",
+    val cuisine: String? = null,
+    val description: String? = null,
+    val prepMinutes: Int? = null,
+    val cookMinutes: Int? = null,
+    val heroImage: KitchenSeedImage? = null,
+    val stepImages: List<KitchenSeedStepImage> = emptyList(),
     val servings: Int = 1,
     val yieldUnitCode: String = "portion",
     val ingredientText: String? = null,
@@ -68,6 +74,20 @@ data class KitchenSeedRecipe(
     val ingredientSeeds: List<String> = emptyList(),
     val components: List<KitchenSeedComponent> = emptyList(),
     val steps: List<KitchenSeedStep> = emptyList(),
+)
+
+@Serializable
+data class KitchenSeedImage(
+    val assetPath: String,
+    val sourceUrl: String? = null,
+    val author: String? = null,
+    val license: String? = null,
+)
+
+@Serializable
+data class KitchenSeedStepImage(
+    val stepNo: Int,
+    val image: KitchenSeedImage,
 )
 
 @Serializable
