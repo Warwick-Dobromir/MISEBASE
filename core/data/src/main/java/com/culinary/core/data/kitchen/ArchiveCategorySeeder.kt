@@ -289,13 +289,14 @@ class ArchiveCategorySeeder
                     }
                 }
                 oldChildren.forEach { (childId, normalizedName) ->
-                    val matchingTarget = db.query(
-                        "SELECT id FROM archive_category WHERE library = " +
-                            "(SELECT library FROM archive_category WHERE id = ?) " +
-                            "AND parent_id = ? AND normalized_name = ? AND id <> ? " +
-                            "ORDER BY CASE status WHEN 'ACTIVE' THEN 0 ELSE 1 END, id LIMIT 1",
-                        arrayOf(targetId, targetId, normalizedName, childId),
-                    ).useRows { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    val matchingTarget = findCategoryIdByNormalized(
+                        library = db.query(
+                            "SELECT library FROM archive_category WHERE id = ?",
+                            arrayOf(targetId),
+                        ).useRows { cursor -> check(cursor.moveToFirst()); cursor.getString(0) },
+                        parentId = targetId,
+                        normalizedName = normalizedName,
+                    )
                     if (matchingTarget == null) {
                         db.execSQL(
                             "UPDATE archive_category SET parent_id = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
@@ -303,20 +304,45 @@ class ArchiveCategorySeeder
                         )
                     } else {
                         mergeCategoryTree(childId, matchingTarget)
+                        var archiveParentId = matchingTarget
+                        // A duplicate node can itself collide with a same-named child under
+                        // its canonical counterpart. Walk down that chain before archiving it.
+                        while (true) {
+                            val nestedMatch = findCategoryIdByNormalized(
+                                library = db.query(
+                                    "SELECT library FROM archive_category WHERE id = ?",
+                                    arrayOf(archiveParentId),
+                                ).useRows { cursor -> check(cursor.moveToFirst()); cursor.getString(0) },
+                                parentId = archiveParentId,
+                                normalizedName = normalizedName,
+                                excludeId = childId,
+                            ) ?: break
+                            mergeCategoryTree(childId, nestedMatch)
+                            archiveParentId = nestedMatch
+                        }
                         db.execSQL(
                             "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', updated_at = ?, revision = revision + 1 WHERE id = ?",
-                            arrayOf(matchingTarget, now, childId),
+                            arrayOf(archiveParentId, now, childId),
                         )
                     }
                 }
             }
 
-            fun findCategoryId(library: String, parentId: String?, name: String): String? =
+            fun findCategoryIdByNormalized(
+                library: String,
+                parentId: String?,
+                normalizedName: String,
+                excludeId: String? = null,
+            ): String? =
                 db.query(
                     "SELECT id FROM archive_category WHERE library = ? AND parent_id IS ? " +
-                        "AND normalized_name = ? ORDER BY CASE status WHEN 'ACTIVE' THEN 0 ELSE 1 END, id LIMIT 1",
-                    arrayOf(library, parentId, normalize(name)),
+                        "AND normalized_name = ? AND id <> COALESCE(?, '') " +
+                        "ORDER BY CASE status WHEN 'ACTIVE' THEN 0 ELSE 1 END, id LIMIT 1",
+                    arrayOf(library, parentId, normalizedName, excludeId),
                 ).useRows { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+
+            fun findCategoryId(library: String, parentId: String?, name: String): String? =
+                findCategoryIdByNormalized(library, parentId, normalize(name))
 
             fun removeDuplicateLibraryEntry(library: String, entryName: String) {
                 val duplicateRoots = db.query(
@@ -326,12 +352,16 @@ class ArchiveCategorySeeder
                 ).useRows { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
                 duplicateRoots.forEach { duplicateRootId ->
                     val children = db.query(
-                        "SELECT id, name FROM archive_category WHERE parent_id = ? AND status = 'ACTIVE' ORDER BY sort_order, id",
+                        "SELECT id, name, normalized_name FROM archive_category WHERE parent_id = ? AND status = 'ACTIVE' ORDER BY sort_order, id",
                         arrayOf(duplicateRootId),
                     ).useRows { cursor ->
-                        buildList { while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1)) }
+                        buildList {
+                            while (cursor.moveToNext()) {
+                                add(Triple(cursor.getString(0), cursor.getString(1), cursor.getString(2)))
+                            }
+                        }
                     }
-                    children.forEach { (childId, childName) ->
+                    children.forEach { (childId, childName, childNormalizedName) ->
                         val seasonalLibrary = library in listOf("SEASONAL_MENU", "HISTORICAL_MENU")
                         val target = when (library) {
                             "SAUCE" -> {
@@ -362,8 +392,10 @@ class ArchiveCategorySeeder
                             "HISTORICAL_MENU" -> findCategoryId(library, null, "历史归档")
                             else -> findCategoryId(library, null, childName)
                         }
+                        // Compare using the persisted normalized_name. Re-normalizing display text
+                        // with the legacy helper can miss NFKC/whitespace-equivalent siblings.
                         val seasonalTarget = if (seasonalLibrary && target != null) {
-                            findCategoryId(library, target, childName) ?: target
+                            findCategoryIdByNormalized(library, target, childNormalizedName) ?: target
                         } else target
                         if (seasonalLibrary && target != null && seasonalTarget == target) {
                             db.execSQL(
@@ -380,13 +412,24 @@ class ArchiveCategorySeeder
                             // 未识别的旧分支优先提升为根分类；若同名根节点已存在，
                             // 则合并到该节点，不能直接 parent_id=NULL，否则触发
                             // ux_archive_category_sibling_name（该索引也包含已归档节点）。
-                            val matchingRoot = findCategoryId(library, null, childName)
-                            if (matchingRoot != null && matchingRoot != childId) {
+                            val matchingRoot = findCategoryIdByNormalized(library, null, childNormalizedName, childId)
+                            if (matchingRoot != null) {
                                 mergeCategoryTree(childId, matchingRoot)
+                                var archiveParentId = matchingRoot
+                                while (true) {
+                                    val nestedMatch = findCategoryIdByNormalized(
+                                        library,
+                                        archiveParentId,
+                                        childNormalizedName,
+                                        childId,
+                                    ) ?: break
+                                    mergeCategoryTree(childId, nestedMatch)
+                                    archiveParentId = nestedMatch
+                                }
                                 db.execSQL(
                                     "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', " +
                                         "updated_at = ?, revision = revision + 1 WHERE id = ?",
-                                    arrayOf(matchingRoot, now, childId),
+                                    arrayOf(archiveParentId, now, childId),
                                 )
                             } else {
                                 db.execSQL(
