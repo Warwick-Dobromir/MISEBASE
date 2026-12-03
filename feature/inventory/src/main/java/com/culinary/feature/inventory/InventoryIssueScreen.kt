@@ -1230,7 +1230,8 @@ private fun IssueSlip(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = "${formatAmount(line.required)} ${line.unit.symbol}",
+                            text = line.enteredQuantity?.let { "${formatAmount(it)} ${line.enteredUnitSymbol}（扣减 ${formatAmount(line.required)} ${line.unit.symbol}）" }
+                                ?: "${formatAmount(line.required)} ${line.unit.symbol}",
                             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                             color = ink,
                         )
