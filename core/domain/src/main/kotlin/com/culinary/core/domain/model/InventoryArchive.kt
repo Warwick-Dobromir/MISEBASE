@@ -35,6 +35,8 @@ data class InventoryArchive(
     val stockUnit: Unit,
     /** 可选的第三级领用单位；为空时档案保持原有两级计量行为。 */
     val issueUnitId: String? = null,
+    /** 领用单位符号为展示快照，不参与计算。 */
+    val issueUnitSymbol: String? = null,
     /** 每 1 个库存单位对应的领用单位数量；仅在 issueUnitId 非空时有效。 */
     val issueUnitsPerStockUnit: Double? = null,
     /** 每一个库存单位占用的容量单位（CU），必须为正数。 */
