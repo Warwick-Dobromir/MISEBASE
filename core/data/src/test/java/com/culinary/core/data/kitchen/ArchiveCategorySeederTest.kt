@@ -132,6 +132,28 @@ class ArchiveCategorySeederTest {
             val historyRoot = categoryId("HISTORICAL_MENU", null, "历史归档")
             val historyYear = categoryId("HISTORICAL_MENU", historyRoot, "2026")
             assertThat(categoryId("HISTORICAL_MENU", historyYear, "冬季")).isNotNull()
+
+            // 重复启动必须保持规范根节点 ACTIVE，不能把它们误当成旧根分类归档。
+            assertThat(seeder.ensureSeeded()).isInstanceOf(Outcome.Success::class.java)
+            listOf(
+                "SAUCE" to "基础酱汁",
+                "SAUCE" to "冷制与调味酱汁",
+                "SAUCE" to "复合酱汁",
+                "INGREDIENT" to "植物性食材",
+                "INGREDIENT" to "动物性食材",
+                "INGREDIENT" to "饮品原料",
+                "INGREDIENT" to "基础干货与调味",
+                "RECIPE" to "基础制备",
+                "RECIPE" to "菜品组成",
+                "RECIPE" to "完整菜品",
+                "RECIPE" to "其他菜谱",
+                "COCKTAIL" to "含酒精饮品",
+                "COCKTAIL" to "无酒精饮品",
+                "SEASONAL_MENU" to "年度菜单",
+                "HISTORICAL_MENU" to "历史归档",
+            ).forEach { (library, root) ->
+                assertThat(categoryStatus(library, root)).isEqualTo("ACTIVE")
+            }
         }
 
     @Test
