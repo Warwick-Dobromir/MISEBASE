@@ -216,6 +216,9 @@ class InventoryQueriesTest {
 
         override suspend fun save(ingredient: Ingredient): Outcome<IngredientId> = Outcome.success(ingredient.id)
 
+        override suspend fun listVersions(id: IngredientId): List<com.culinary.core.domain.model.IngredientVersion> =
+            emptyList()
+
         override suspend fun archive(id: IngredientId): Outcome<kotlin.Unit> = Outcome.success(kotlin.Unit)
     }
 
@@ -238,6 +241,8 @@ class InventoryQueriesTest {
         override suspend fun nextVersionNo(recipeId: RecipeId): Int = 2
 
         override suspend fun save(recipe: Recipe): Outcome<RecipeId> = Outcome.success(recipe.id)
+
+        override suspend fun archive(id: RecipeId): Outcome<Unit> = Outcome.success(Unit)
 
         override suspend fun saveDraft(version: RecipeVersion): RecipeVersionId = version.id
 
