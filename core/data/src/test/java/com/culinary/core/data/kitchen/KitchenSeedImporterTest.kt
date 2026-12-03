@@ -16,6 +16,10 @@ import com.culinary.core.data.transaction.RoomTransactionRunner
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.CulinaryDatabaseCallback
 import com.culinary.core.database.entity.ProductionPlanItemEntity
+import com.culinary.core.domain.model.RecipeImage
+import com.culinary.core.domain.model.RecipeImageOwner
+import com.culinary.core.domain.model.RecipeImageRole
+import com.culinary.core.domain.repository.RecipeImageRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -44,6 +48,7 @@ class KitchenSeedImporterTest {
     private val importer =
         KitchenSeedImporter(
             seedReader = KitchenSeedReader { File("src/main/assets/kitchen_seed_v1.json").readText() },
+            recipeImageRepository = NoopRecipeImageRepository,
             ingredientRepository = IngredientRepositoryImpl(database.ingredientDao(), database.ingredientVersionDao(), clock),
             sauceRepository =
                 SauceRepositoryImpl(
@@ -109,7 +114,7 @@ class KitchenSeedImporterTest {
     }
 
     @Test
-    fun `imports v2 once and does not duplicate on second start`() =
+    fun `imports v3 once and does not duplicate on second start`() =
         runBlocking {
             val first = importer.ensureImported()
             assertThat(first).isInstanceOf(Outcome.Success::class.java)
@@ -117,9 +122,9 @@ class KitchenSeedImporterTest {
             assertThat(first.value.counts)
                 .isEqualTo(
                     KitchenSeedCounts(
-                        ingredients = 26,
+                        ingredients = 32,
                         sauces = 15,
-                        recipes = 15,
+                        recipes = 17,
                         references = 30,
                         relations = 290,
                         productionPlans = 2,
@@ -129,10 +134,10 @@ class KitchenSeedImporterTest {
 
             val second = importer.ensureImported()
             assertThat((second as Outcome.Success).value.imported).isFalse()
-            assertThat(database.ingredientDao().countSeed("v2")).isEqualTo(26)
-            assertThat(database.sauceDao().countSeed("v2")).isEqualTo(15)
-            assertThat(database.recipeDao().countSeed("v2")).isEqualTo(15)
-            assertThat(database.kitchenReferenceDao().countSeed("v2")).isEqualTo(30)
+            assertThat(database.ingredientDao().countSeed("v3")).isEqualTo(32)
+            assertThat(database.sauceDao().countSeed("v3")).isEqualTo(15)
+            assertThat(database.recipeDao().countSeed("v3")).isEqualTo(17)
+            assertThat(database.kitchenReferenceDao().countSeed("v3")).isEqualTo(30)
             assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(290)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(2)
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(3)
@@ -191,7 +196,7 @@ class KitchenSeedImporterTest {
             assertThat(cleared).isInstanceOf(Outcome.Success::class.java)
             assertThat(importer.status().disabled).isTrue()
             assertThat(importer.status().counts.ingredients).isEqualTo(0)
-            assertThat(database.ingredientDao().countSeed("v2")).isEqualTo(0)
+            assertThat(database.ingredientDao().countSeed("v3")).isEqualTo(0)
             assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(0)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(0)
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(0)
@@ -200,17 +205,51 @@ class KitchenSeedImporterTest {
 
             val afterClear = importer.ensureImported()
             assertThat((afterClear as Outcome.Success).value.imported).isFalse()
-            assertThat(database.ingredientDao().countSeed("v2")).isEqualTo(0)
+            assertThat(database.ingredientDao().countSeed("v3")).isEqualTo(0)
 
             val reimported = importer.reimport()
             assertThat((reimported as Outcome.Success).value.imported).isTrue()
-            assertThat(importer.status().counts.ingredients).isEqualTo(26)
+            assertThat(importer.status().counts.ingredients).isEqualTo(32)
             assertThat(database.kitchenRelationDao().countSeed()).isEqualTo(290)
             assertThat(database.productionPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(2)
             assertThat(database.workPlanDao().countSeed("kitchen-plan-v1")).isEqualTo(3)
             assertThat(database.purchaseOrderDao().count()).isEqualTo(10)
             assertThat(database.purchaseOrderItemDao().count()).isAtLeast(20)
         }
+
+    private object NoopRecipeImageRepository : RecipeImageRepository {
+        override suspend fun listForRecipe(recipeId: String): List<RecipeImage> = emptyList()
+
+        override suspend fun listForVersion(versionId: String): List<RecipeImage> = emptyList()
+
+        override suspend fun add(
+            owner: RecipeImageOwner,
+            ownerId: String,
+            role: RecipeImageRole,
+            stepNo: Int?,
+            bytes: ByteArray,
+            mimeType: String,
+        ): Outcome<RecipeImage> =
+            Outcome.success(
+                RecipeImage(
+                    id = "test-image",
+                    owner = owner,
+                    ownerId = ownerId,
+                    role = role,
+                    stepNo = stepNo,
+                    relativePath = "test-image.jpg",
+                    mimeType = mimeType,
+                    byteSize = bytes.size.toLong(),
+                ),
+            )
+
+        override suspend fun delete(imageId: String): Outcome<Unit> = Outcome.success(Unit)
+
+        override suspend fun read(imageId: String): ByteArray? = null
+
+        override suspend fun updateStepNumbers(images: List<Pair<String, Int>>): Outcome<Unit> =
+            Outcome.success(Unit)
+    }
 
     private object NoopLogger : AppLogger {
         override fun debug(

@@ -465,7 +465,7 @@ private fun FinishedBody(
     state: CookingUiState,
     onExit: () -> Unit,
 ) {
-    val last = state.lastTimedStep
+    val last = state.lastStep
     Column(
         modifier =
             Modifier

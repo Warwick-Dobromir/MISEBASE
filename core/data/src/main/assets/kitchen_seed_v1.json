@@ -1,7 +1,7 @@
 {
-  "version": "v2",
-  "generatedAt": "2026-11-28",
-  "source": "MISEBASE 厨房档案结构化种子 v2：酱汁/菜谱版本组成、逐步工艺与步骤时间",
+  "version": "v3",
+  "generatedAt": "2026-12-03",
+  "source": "MISEBASE 厨房结构化测试种子 v3：经典法式菜谱、完整制作步骤与离线图片",
   "ingredients": [
     {
       "seedId": "ING-001",
@@ -288,6 +288,72 @@
       "storageNotes": "开封后按产品标签冷藏",
       "allergenNotes": "含芥末",
       "seedNote": "结构化档案补充"
+    },
+    {
+      "seedId": "ING-027",
+      "name": "牛肩肉 / 牛腩",
+      "englishName": "Beef Chuck",
+      "category": "肉类与水产",
+      "unitCode": "g",
+      "exampleProducts": "牛肩肉块；牛腩块",
+      "storageNotes": "冷藏 0–4℃，生熟分区；冷冻按标签要求",
+      "allergenNotes": "无",
+      "seedNote": "法式红酒炖牛肉测试原料"
+    },
+    {
+      "seedId": "ING-028",
+      "name": "红葡萄酒",
+      "englishName": "Red Wine",
+      "category": "酒类烹饪原料",
+      "unitCode": "ml",
+      "exampleProducts": "干型红葡萄酒",
+      "storageNotes": "开封后密封冷藏并尽快使用",
+      "allergenNotes": "可能含亚硫酸盐",
+      "seedNote": "仅作为烹饪原料种子"
+    },
+    {
+      "seedId": "ING-029",
+      "name": "牛肉高汤",
+      "englishName": "Beef Stock",
+      "category": "高汤",
+      "unitCode": "ml",
+      "exampleProducts": "无盐牛肉高汤",
+      "storageNotes": "冷藏短期保存或冷冻分装",
+      "allergenNotes": "无",
+      "seedNote": "红酒炖牛肉与洋葱汤测试原料"
+    },
+    {
+      "seedId": "ING-030",
+      "name": "法棍",
+      "englishName": "Baguette",
+      "category": "面包与谷物",
+      "unitCode": "piece",
+      "exampleProducts": "法式长棍面包",
+      "storageNotes": "常温短期保存；按出品需要切片烘烤",
+      "allergenNotes": "含麸质谷物",
+      "seedNote": "法式洋葱汤测试原料"
+    },
+    {
+      "seedId": "ING-031",
+      "name": "格吕耶尔奶酪",
+      "englishName": "Gruyère",
+      "category": "乳制品与蛋类",
+      "unitCode": "g",
+      "exampleProducts": "Gruyère AOP 奶酪块",
+      "storageNotes": "冷藏 0–4℃，密封防干",
+      "allergenNotes": "乳制品",
+      "seedNote": "法式洋葱汤焗烤用奶酪"
+    },
+    {
+      "seedId": "ING-032",
+      "name": "黄洋葱（按重量）",
+      "englishName": "Yellow Onion",
+      "category": "蔬菜与水果",
+      "unitCode": "g",
+      "exampleProducts": "黄洋葱散装称重",
+      "storageNotes": "阴凉通风、避光保存",
+      "allergenNotes": "无",
+      "seedNote": "按克计量的菜谱配方专用原料"
     }
   ],
   "sauces": [
@@ -1620,7 +1686,7 @@
       "seedId": "REC-004",
       "name": "普罗旺斯风味炖菜",
       "englishName": "Ratatouille",
-      "category": "COMPONENT",
+      "category": "DISH",
       "servings": 4,
       "yieldUnitCode": "portion",
       "ingredientText": "番茄 ING-010 250g；胡萝卜 ING-006 100g；洋葱 ING-007 1个；百里香 ING-018 2g",
@@ -1671,24 +1737,50 @@
       ],
       "steps": [
         {
-          "title": "准备蔬菜",
-          "body": "茄子、西葫芦、甜椒等切成均匀块；本种子配方以现有蔬菜档案作为演示原料。",
-          "timeSeconds": 300
-        },
-        {
-          "title": "分别煎香",
-          "body": "分批煎香蔬菜，避免锅内过满导致出水。",
+          "title": "蔬菜修整与切配",
+          "body": "茄子、西葫芦、甜椒和洋葱分别清洗、修整。将蔬菜切成大小接近的块或厚片；茄子切后可短暂撒盐，再擦去表面水分。番茄去皮切块或使用成熟番茄制作基础番茄底。所有原料分盘准备，避免后续混合后无法控制各自熟度。",
           "timeSeconds": 600
         },
         {
-          "title": "合并炖煮",
-          "body": "加入番茄基础酱，低温炖至蔬菜熟透但仍保持形状。",
+          "title": "分批煎香蔬菜",
+          "body": "厚底锅中加入少量橄榄油，按含水量和成熟速度分批煎制。先处理茄子与西葫芦，再处理甜椒和洋葱。锅内不可过满；每批蔬菜表面形成轻微焦化香气后取出，不追求一次煎熟。",
+          "timeSeconds": 900
+        },
+        {
+          "title": "建立番茄炖煮基底",
+          "body": "锅中补少量橄榄油，加入洋葱和大蒜炒香，加入番茄及百里香，小火煮至番茄出汁并形成略浓稠的基底。检查酸度与盐度，避免番茄水分过多导致成品稀薄。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "合并慢炖",
+          "body": "将煎香蔬菜放回锅中，与番茄基底轻轻拌匀。保持小火、微微冒泡，期间轻柔翻动，避免蔬菜破碎。根据蔬菜成熟度分次加入，不以单一固定时间代替实际熟度判断。",
           "timeSeconds": 1200
         },
         {
-          "title": "调整与出品",
-          "body": "检查盐度、酸度和蔬菜完整度，按份装盘。",
+          "title": "校味与出品",
+          "body": "检查茄子是否柔软、西葫芦是否仍保持形态，番茄汁应能轻薄包裹蔬菜而非形成汤汁。以盐、黑胡椒和少量橄榄油调整，静置片刻后装盘，可温热供应或冷却后作为冷前菜。",
           "timeSeconds": 180
+        }
+      ],
+      "cuisine": "法国料理 · 普罗旺斯",
+      "description": "法国南部普罗旺斯地区的经典蔬菜炖菜。茄子、西葫芦、甜椒与番茄分别处理后合并慢炖，强调蔬菜熟度与形态完整。",
+      "prepMinutes": 25,
+      "cookMinutes": 45,
+      "heroImage": {
+        "assetPath": "recipe_seed/REC-004-hero.jpg",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ratatouille-Dish.jpg",
+        "author": "Benoit5656",
+        "license": "Public domain"
+      },
+      "stepImages": [
+        {
+          "stepNo": 1,
+          "image": {
+            "assetPath": "recipe_seed/REC-004-step-1.jpg",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:20170329_ratatouille-debut-cuisson.jpg",
+            "author": "André Loconte",
+            "license": "CC BY-SA 4.0"
+          }
         }
       ]
     },
@@ -1886,26 +1978,36 @@
       ],
       "steps": [
         {
-          "title": "准备蛋液",
-          "body": "鸡蛋打散至蛋白与蛋黄均匀融合，轻微调味。",
+          "title": "打散并调味蛋液",
+          "body": "鸡蛋磕入容器，以叉或打蛋器充分打散至蛋白与蛋黄完全融合，但避免过度打入空气。加入适量盐和少量现磨黑胡椒；如需更细腻口感，可过筛去除未打散的蛋白筋。",
           "timeSeconds": 90
         },
         {
-          "title": "预热锅具",
-          "body": "不粘锅低中火预热，加入黄油并铺匀。",
-          "timeSeconds": 90
+          "title": "预热锅具与融化黄油",
+          "body": "使用尺寸合适、表面状态良好的不粘锅，中小火预热。加入黄油并转动锅具，使黄油均匀覆盖锅底。黄油应融化并轻微起泡，不应变成深褐色或产生焦苦气味。",
+          "timeSeconds": 60
         },
         {
-          "title": "凝固与折叠",
-          "body": "倒入蛋液，持续轻推形成细嫩凝乳，趁中心仍柔软时折叠。",
-          "timeSeconds": 150
+          "title": "控制凝固与形成细嫩凝乳",
+          "body": "倒入蛋液后立即用耐热刮片或叉子快速推动蛋液，同时轻晃锅具，让未凝固蛋液流向锅底。持续整理边缘，直到底部形成薄层、中心仍保持柔软湿润的凝乳状态。",
+          "timeSeconds": 120
         },
         {
-          "title": "整形出品",
-          "body": "将欧姆蛋收口朝下滑入盘中，检查表面无过度上色。",
-          "timeSeconds": 30
+          "title": "折叠、整形与装盘",
+          "body": "将锅离火或降低火力，轻轻将欧姆蛋折成椭圆形，收口朝下滑入温热餐盘。表面应平滑、颜色浅黄，不应出现明显焦褐斑；切开后内部保持柔嫩，不呈干硬颗粒状。",
+          "timeSeconds": 45
         }
-      ]
+      ],
+      "cuisine": "法国料理",
+      "description": "经典法式欧姆蛋，以柔软、细嫩、表面少量或无明显上色为标准。关键在于锅温、黄油状态与蛋液凝固速度。",
+      "prepMinutes": 5,
+      "cookMinutes": 4,
+      "heroImage": {
+        "assetPath": "recipe_seed/REC-007-hero.jpg",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:An_omelette.jpg",
+        "author": "JacquesDemien",
+        "license": "CC0 1.0"
+      }
     },
     {
       "seedId": "REC-008",
@@ -2539,6 +2641,246 @@
           "timeSeconds": 120
         }
       ]
+    },
+    {
+      "seedId": "REC-016",
+      "name": "勃艮第红酒炖牛肉",
+      "englishName": "Bœuf Bourguignon",
+      "category": "DISH",
+      "cuisine": "法国料理 · 勃艮第",
+      "description": "法国勃艮第经典慢炖菜。牛肉经充分煎色后，以红葡萄酒和牛肉高汤缓慢炖煮，配以蘑菇、胡萝卜和香草，形成浓郁而有层次的炖汁。",
+      "prepMinutes": 35,
+      "cookMinutes": 180,
+      "servings": 4,
+      "yieldUnitCode": "portion",
+      "ingredientText": "牛肩肉 800g；红葡萄酒 500ml；牛肉高汤 400ml；胡萝卜 150g；洋葱 1个；蘑菇 200g；大蒜 2瓣；黄油 25g；百里香 2g",
+      "instructions": "牛肉擦干并分批煎色；炒香蔬菜；加入红酒与高汤慢炖；另行煎香蘑菇；最后合并并调整炖汁浓度。",
+      "allergenNotes": "乳制品；如使用含麸质增稠材料则含麸质",
+      "sauceSeeds": [],
+      "techniqueSeeds": [
+        "TECH-005",
+        "TECH-006"
+      ],
+      "standardSeeds": [
+        "STD-003",
+        "STD-004"
+      ],
+      "ingredientSeeds": [
+        "ING-027",
+        "ING-028",
+        "ING-029",
+        "ING-006",
+        "ING-007",
+        "ING-024",
+        "ING-019",
+        "ING-001",
+        "ING-018"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-027",
+          "label": "牛肩肉 / 牛腩",
+          "quantity": 800,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-028",
+          "label": "红葡萄酒",
+          "quantity": 500,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-029",
+          "label": "牛肉高汤",
+          "quantity": 400,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-006",
+          "label": "胡萝卜",
+          "quantity": 150,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-007",
+          "label": "黄洋葱",
+          "quantity": 1,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-024",
+          "label": "蘑菇",
+          "quantity": 200,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-019",
+          "label": "大蒜",
+          "quantity": 2,
+          "unitCode": "clove"
+        },
+        {
+          "ingredientSeedId": "ING-001",
+          "label": "无盐黄油",
+          "quantity": 25,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-018",
+          "label": "百里香",
+          "quantity": 2,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "牛肉修整与干燥",
+          "body": "将牛肩肉或牛腩修去过厚筋膜，切成约 4–5cm 的均匀块。用厨房纸充分擦干表面，分批摆放，避免肉块相互挤压。表面干燥是形成深色煎制层的前提。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "分批煎制牛肉",
+          "body": "厚底锅加热后加入少量油脂，将牛肉分批煎至各面形成均匀深褐色。不要一次加入全部牛肉，否则锅温下降、肉块出水而无法有效煎色。煎好后取出备用。",
+          "timeSeconds": 900
+        },
+        {
+          "title": "炒香蔬菜与建立底味",
+          "body": "使用锅中残留焦化物，加入洋葱和胡萝卜炒至略微上色，再加入大蒜和番茄基底（如使用）短暂炒香。注意刮起锅底焦化物，但避免烧焦发苦。",
+          "timeSeconds": 600
+        },
+        {
+          "title": "加入红酒并缓慢炖煮",
+          "body": "倒入红葡萄酒刮净锅底，略微收浓后加入牛肉高汤、百里香及牛肉。液体应接近覆盖肉块。加盖保持轻微沸腾或转入低温烤箱，缓慢炖至牛肉用叉子可轻松分开但仍保持块状。",
+          "timeSeconds": 7200
+        },
+        {
+          "title": "蘑菇处理与炖汁收尾",
+          "body": "另锅以黄油煎香蘑菇，待牛肉达到目标软度后加入。撇去多余油脂，检查炖汁浓度，使其能均匀包裹牛肉。调整盐度与酸度，静置后装盘。",
+          "timeSeconds": 600
+        }
+      ],
+      "heroImage": {
+        "assetPath": "recipe_seed/REC-016-hero.jpg",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Boeuf_Bourguignon.JPG",
+        "author": "Véronique PAGNIER",
+        "license": "Public domain"
+      },
+      "stepImages": [
+        {
+          "stepNo": 4,
+          "image": {
+            "assetPath": "recipe_seed/REC-016-step-4.jpg",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:11PréparationBoeufBourguignon.jpg",
+            "author": "Guislin",
+            "license": "CC BY 4.0"
+          }
+        }
+      ]
+    },
+    {
+      "seedId": "REC-017",
+      "name": "法式洋葱汤",
+      "englishName": "Soupe à l’oignon gratinée",
+      "category": "DISH",
+      "cuisine": "法国料理 · 巴黎",
+      "description": "以洋葱缓慢焦糖化为风味基础，加入牛肉高汤并以烤面包和格吕耶尔奶酪焗烤完成的经典法式汤品。",
+      "prepMinutes": 15,
+      "cookMinutes": 65,
+      "servings": 4,
+      "yieldUnitCode": "portion",
+      "ingredientText": "黄洋葱 800g；无盐黄油 50g；面粉 15g；牛肉高汤 1.2L；法棍 8片；格吕耶尔奶酪 120g；百里香 2枝",
+      "instructions": "洋葱切丝并缓慢焦糖化；加入面粉形成薄底；分次加入牛肉高汤煮制；烤制法棍并铺奶酪；入炉焗至表面金黄。",
+      "allergenNotes": "乳制品；含麸质谷物",
+      "sauceSeeds": [],
+      "techniqueSeeds": [
+        "TECH-005",
+        "TECH-006"
+      ],
+      "standardSeeds": [
+        "STD-003",
+        "STD-005"
+      ],
+      "ingredientSeeds": [
+        "ING-032",
+        "ING-001",
+        "ING-016",
+        "ING-029",
+        "ING-030",
+        "ING-031",
+        "ING-018"
+      ],
+      "components": [
+        {
+          "ingredientSeedId": "ING-032",
+          "label": "黄洋葱（按重量）",
+          "quantity": 800,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-001",
+          "label": "无盐黄油",
+          "quantity": 50,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-016",
+          "label": "面粉",
+          "quantity": 15,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-029",
+          "label": "牛肉高汤",
+          "quantity": 1200,
+          "unitCode": "ml"
+        },
+        {
+          "ingredientSeedId": "ING-030",
+          "label": "法棍",
+          "quantity": 8,
+          "unitCode": "piece"
+        },
+        {
+          "ingredientSeedId": "ING-031",
+          "label": "格吕耶尔奶酪",
+          "quantity": 120,
+          "unitCode": "g"
+        },
+        {
+          "ingredientSeedId": "ING-018",
+          "label": "百里香",
+          "quantity": 2,
+          "unitCode": "g"
+        }
+      ],
+      "steps": [
+        {
+          "title": "洋葱切丝",
+          "body": "去皮后将按重量称取的洋葱切成厚度均匀的细丝。切丝厚薄应尽量一致，以保证后续焦糖化程度接近。准备厚底锅和黄油，不要提前加入盐以免大量出水。",
+          "timeSeconds": 300
+        },
+        {
+          "title": "缓慢焦糖化洋葱",
+          "body": "锅中融化黄油，加入洋葱，以中小火持续翻动。先让洋葱软化并释放水分，再逐渐形成金褐色焦糖化层。此过程需要耐心，避免提高火力追求速度而产生焦苦味。",
+          "timeSeconds": 2400
+        },
+        {
+          "title": "加入面粉与牛肉高汤",
+          "body": "洋葱达到深金棕色后撒入面粉，翻炒约一分钟去除生粉味。分次加入温热牛肉高汤并持续搅拌，刮起锅底焦化物。加入百里香，小火煮至汤体融合、略有稠度。",
+          "timeSeconds": 1200
+        },
+        {
+          "title": "烤面包并完成焗烤",
+          "body": "法棍切片烘烤至表面干爽、边缘金黄。将热汤盛入耐热汤盅，放上面包片并覆盖格吕耶尔奶酪，入高温烤箱或上火设备焗至奶酪融化并形成金黄色焦斑。端出时检查汤体滚烫、面包仍有结构。",
+          "timeSeconds": 300
+        }
+      ],
+      "heroImage": {
+        "assetPath": "recipe_seed/REC-017-hero.jpg",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Onion_Soup.JPG",
+        "author": "Benoit5656",
+        "license": "Public domain"
+      }
     }
   ],
   "references": [
