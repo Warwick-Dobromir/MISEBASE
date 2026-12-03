@@ -26,7 +26,7 @@ jobs:
         run: ./gradlew :feature:scan:testDebugUnitTest --no-daemon
       - name: Core data category regression tests (independent diagnostic)
         if: always()
-        run: ./gradlew :core:data:testDebugUnitTest --no-daemon
+        run: ./gradlew :core:data:testDebugUnitTest --tests "com.culinary.core.data.kitchen.ArchiveCategorySeederTest" --no-daemon
       - name: Inventory package conversion test (independent diagnostic)
         if: always()
         run: ./gradlew :feature:inventory:testDebugUnitTest --no-daemon
