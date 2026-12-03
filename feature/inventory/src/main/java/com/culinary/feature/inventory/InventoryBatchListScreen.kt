@@ -55,6 +55,8 @@ import javax.inject.Inject
 data class BatchListUiState(
     val archiveName: String = "",
     val unitSymbol: String = "",
+    val issueUnitSymbol: String? = null,
+    val issueUnitsPerStockUnit: Double? = null,
     val batches: List<InventoryBatchRecord> = emptyList(),
     val expiryInfo: Map<String, BatchExpiryInfo> = emptyMap(),
     val isLoading: Boolean = true,
@@ -91,6 +93,8 @@ class BatchListViewModel
                             it.copy(
                                 archiveName = result.value.archive.name,
                                 unitSymbol = result.value.archive.stockUnit.symbol,
+                                issueUnitSymbol = result.value.archive.issueUnitSymbol,
+                                issueUnitsPerStockUnit = result.value.archive.issueUnitsPerStockUnit,
                                 batches = result.value.batches,
                                 expiryInfo = result.value.batches.associate { batch -> batch.id to calculateBatchExpiryInfo(batch, result.value.archive) },
                                 isLoading = false,
@@ -163,7 +167,13 @@ private fun BatchListScreen(
                 BatchTableHeader()
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     items(state.batches, key = { it.id }) { batch ->
-                        BatchTableRow(batch = batch, expiryInfo = state.expiryInfo[batch.id] ?: BatchExpiryInfo.pending(), onClick = { onOpenBatch(batch.id) })
+                        BatchTableRow(
+                            batch = batch,
+                            expiryInfo = state.expiryInfo[batch.id] ?: BatchExpiryInfo.pending(),
+                            issueUnitSymbol = state.issueUnitSymbol,
+                            issueUnitsPerStockUnit = state.issueUnitsPerStockUnit,
+                            onClick = { onOpenBatch(batch.id) },
+                        )
                     }
                     item {
                         Spacer(modifier = Modifier.height(CulinarySpacing.xl))
@@ -218,6 +228,8 @@ private fun RowScope.BatchHeadCell(
 private fun BatchTableRow(
     batch: InventoryBatchRecord,
     expiryInfo: BatchExpiryInfo,
+    issueUnitSymbol: String?,
+    issueUnitsPerStockUnit: Double?,
     onClick: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -241,7 +253,12 @@ private fun BatchTableRow(
             BatchBodyCell(text = shortBatchDate(batch.receivedAt.toLocalDate()), weight = 1f)
             BatchBodyCell(text = shortBatchDate(batch.productionDate), weight = 1f)
             BatchBodyCell(text = shortBatchDate(expiryInfo.expiryDate), weight = 1f)
-            BatchBodyCell(text = formatAmount(batch.onHand), weight = 0.9f)
+            BatchBodyCell(
+                text = if (issueUnitsPerStockUnit != null && issueUnitSymbol != null) {
+                    formatThirdTierStock(batch.onHand, batch.unit.symbol, issueUnitSymbol, issueUnitsPerStockUnit)
+                } else formatAmount(batch.onHand),
+                weight = 0.9f,
+            )
             BatchBodyCell(text = batch.locationName ?: "—", weight = 1.1f)
             BatchExpiryStatusCell(info = expiryInfo, weight = 1f)
         }
@@ -327,3 +344,17 @@ private fun shortBatchDate(value: LocalDate?): String =
 
 private fun java.time.Instant.toLocalDate(): LocalDate =
     atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+
+private fun formatThirdTierStock(amount: Double, stockSymbol: String, issueSymbol: String, factor: Double): String {
+    if (amount <= 1e-9) return "0$stockSymbol"
+    val whole = kotlin.math.floor(amount + 1e-9)
+    val loose = (amount - whole).coerceAtLeast(0.0) * factor
+    val wholeText = if (whole > 0.0) "${formatAmount(whole)}$stockSymbol" else ""
+    val looseText = if (loose > 1e-7) "${formatAmount(loose)}$issueSymbol" else ""
+    return when {
+        wholeText.isNotEmpty() && looseText.isNotEmpty() -> "$wholeText＋$looseText"
+        wholeText.isNotEmpty() -> wholeText
+        looseText.isNotEmpty() -> looseText
+        else -> "0$stockSymbol"
+    }
+}
