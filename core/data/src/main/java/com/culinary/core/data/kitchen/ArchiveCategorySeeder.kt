@@ -121,7 +121,7 @@ class ArchiveCategorySeeder
                 val canonicalRoots = when (library) {
                     "SAUCE" -> setOf("基础酱汁", "冷制与调味酱汁", "复合酱汁")
                     "INGREDIENT" -> setOf("植物性食材", "动物性食材", "饮品原料", "基础干货与调味")
-                    "RECIPE" -> setOf("基础制备", "菜品组成", "完整菜品", "其他菜谱")
+                    "RECIPE" -> setOf("基础制备", "菜品组成", "完整菜单", "世界菜谱")
                     "COCKTAIL" -> setOf("含酒精饮品", "无酒精饮品")
                     "SEASONAL_MENU" -> setOf("年度菜单")
                     "HISTORICAL_MENU" -> setOf("历史归档")
@@ -165,8 +165,8 @@ class ArchiveCategorySeeder
                         "STOCK", "汤底 / 高汤" -> Path("基础制备", "汤底与高汤", "汤底 / 高汤")
                         "PREP", "预制件" -> Path("基础制备", "预制件", "预制件档案")
                         "COMPONENT", "组件" -> Path("菜品组成", "组件", "组件档案")
-                        "DISH", "菜品" -> Path("完整菜品", "菜品", "菜品档案")
-                        "OTHER", "其他" -> Path("其他菜谱", "其他", "其他档案")
+                        "DISH", "菜品" -> Path("完整菜单", "其他完整菜品", "菜品档案")
+                        "OTHER", "其他" -> Path("世界菜谱", "现代原创料理", "待归类料理")
                         else -> null
                     }
                     "COCKTAIL" -> when (raw) {
@@ -451,6 +451,184 @@ class ArchiveCategorySeeder
                 }
             }
 
+
+            // 菜谱库新版分类：四个固定根分类；世界菜谱按洲、区域、国家/地区及地方菜系展开。
+            // 仅创建分类节点，不新增档案字段、标签或其他业务结构。
+            fun seedRecipeTree(paths: List<List<String>>) {
+                paths.forEachIndexed { pathIndex, nodes ->
+                    var parentId: String? = null
+                    nodes.forEachIndexed { depth, name ->
+                        parentId = ensureNode(
+                            library = "RECIPE",
+                            parentId = parentId,
+                            name = name,
+                            sortOrder = pathIndex * 100 + depth,
+                            pathKey = nodes.take(depth + 1).joinToString("/"),
+                        )
+                    }
+                }
+            }
+
+            val recipeTree = mutableListOf<List<String>>()
+            fun recipePath(vararg nodes: String) { recipeTree += nodes.toList() }
+
+            // 四个固定一级分类及其日常使用子分类。
+            recipePath("基础制备")
+            listOf("汤底与高汤", "酱汁基础制备", "香料与调味基础", "腌制与预处理", "发酵与熟成", "面团与基础面糊", "预制件", "其他基础制备")
+                .forEach { recipePath("基础制备", it) }
+            recipePath("基础制备", "汤底与高汤", "汤底")
+            recipePath("基础制备", "汤底与高汤", "高汤")
+            recipePath("菜品组成")
+            listOf("组件", "配菜", "馅料", "装饰与点缀", "复合调味组成", "其他菜品组成")
+                .forEach { recipePath("菜品组成", it) }
+            recipePath("完整菜单")
+            listOf("前菜", "汤品", "沙拉", "主菜", "配菜", "甜品", "面包与烘焙", "早餐与早午餐", "小食", "饮品", "调酒", "当季菜单", "其他完整菜品")
+                .forEach { recipePath("完整菜单", it) }
+
+            // 世界菜谱：传统菜系。
+            recipePath("世界菜谱")
+            recipePath("世界菜谱", "传统菜系")
+            val continents = listOf("亚洲菜系", "欧洲菜系", "非洲菜系", "美洲菜系", "大洋洲菜系")
+            continents.forEach { recipePath("世界菜谱", "传统菜系", it) }
+
+            fun country(region: String, name: String, cuisine: String = "$name料理") {
+                recipePath("世界菜谱", "传统菜系", region, name, cuisine)
+            }
+
+            // 亚洲
+            val asia = "亚洲菜系"
+            listOf("东亚", "东南亚", "南亚", "中亚", "西亚").forEach { recipePath("世界菜谱", "传统菜系", asia, it) }
+            country("东亚", "中国", "中国菜系")
+            listOf("鲁菜", "川菜", "粤菜", "苏菜", "浙菜", "闽菜", "湘菜", "徽菜", "京菜", "东北菜", "西北菜", "云贵菜", "赣菜", "客家菜", "潮汕菜")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "中国", "中国菜系", it) }
+            country("东亚", "日本", "日本料理")
+            listOf("关东料理", "关西料理", "北海道料理", "东北地方料理", "中部地方料理", "中国地方料理", "四国料理", "九州料理", "冲绳料理")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", it) }
+            country("东亚", "韩国", "韩国料理")
+            country("东亚", "朝鲜", "朝鲜料理")
+            country("东亚", "蒙古", "蒙古料理")
+            country("东亚", "台湾地区", "台湾地方料理")
+            country("东南亚", "越南")
+            country("东南亚", "泰国")
+            country("东南亚", "缅甸")
+            country("东南亚", "柬埔寨")
+            country("东南亚", "老挝")
+            country("东南亚", "马来西亚")
+            country("东南亚", "新加坡")
+            country("东南亚", "印度尼西亚")
+            country("东南亚", "菲律宾")
+            country("东南亚", "文莱")
+            country("东南亚", "东帝汶")
+            country("南亚", "印度")
+            country("南亚", "巴基斯坦")
+            country("南亚", "孟加拉国")
+            country("南亚", "斯里兰卡")
+            country("南亚", "尼泊尔")
+            country("南亚", "不丹")
+            country("南亚", "马尔代夫")
+            country("中亚", "哈萨克斯坦")
+            country("中亚", "乌兹别克斯坦")
+            country("中亚", "吉尔吉斯斯坦")
+            country("中亚", "塔吉克斯坦")
+            country("中亚", "土库曼斯坦")
+            country("西亚", "土耳其")
+            country("西亚", "伊朗")
+            country("西亚", "伊拉克")
+            country("西亚", "叙利亚")
+            country("西亚", "黎巴嫩")
+            country("西亚", "约旦")
+            country("西亚", "以色列")
+            country("西亚", "巴勒斯坦地区")
+            country("西亚", "沙特阿拉伯")
+            country("西亚", "也门")
+            country("西亚", "阿曼")
+            country("西亚", "阿联酋")
+            country("西亚", "卡塔尔")
+            country("西亚", "巴林")
+            country("西亚", "科威特")
+            country("西亚", "亚美尼亚")
+            country("西亚", "阿塞拜疆")
+            country("西亚", "格鲁吉亚")
+
+            // 欧洲
+            listOf("北欧", "西欧", "南欧", "东欧", "中欧", "巴尔干半岛", "波罗的海地区").forEach { recipePath("世界菜谱", "传统菜系", "欧洲菜系", it) }
+            listOf("法国", "德国", "荷兰", "比利时", "卢森堡", "瑞士", "奥地利", "英国", "爱尔兰")
+                .forEach { country("西欧", it) }
+            listOf("意大利", "西班牙", "葡萄牙", "希腊", "马耳他", "塞浦路斯", "安道尔", "圣马力诺", "梵蒂冈")
+                .forEach { country("南欧", it) }
+            listOf("丹麦", "瑞典", "挪威", "芬兰", "冰岛")
+                .forEach { country("北欧", it) }
+            listOf("波兰", "捷克", "斯洛伐克", "匈牙利", "罗马尼亚", "保加利亚", "乌克兰", "白俄罗斯", "俄罗斯", "摩尔多瓦")
+                .forEach { country("东欧", it) }
+            listOf("斯洛文尼亚", "克罗地亚", "波黑", "塞尔维亚", "黑山", "科索沃", "阿尔巴尼亚", "北马其顿")
+                .forEach { country("巴尔干半岛", it) }
+            listOf("爱沙尼亚", "拉脱维亚", "立陶宛")
+                .forEach { country("波罗的海地区", it) }
+            listOf("德国地方菜系", "法国地方菜系", "意大利地方菜系", "西班牙地方菜系")
+                .forEach { recipePath("世界菜谱", "传统菜系", "欧洲菜系", "地方菜系", it) }
+
+            // 非洲
+            listOf("北非", "西非", "中非", "东非", "南部非洲", "印度洋岛屿").forEach { recipePath("世界菜谱", "传统菜系", "非洲菜系", it) }
+            listOf("摩洛哥", "阿尔及利亚", "突尼斯", "利比亚", "埃及", "苏丹", "南苏丹", "毛里塔尼亚")
+                .forEach { country("北非", it) }
+            listOf("尼日利亚", "加纳", "塞内加尔", "科特迪瓦", "马里", "布基纳法索", "尼日尔", "几内亚", "几内亚比绍", "冈比亚", "塞拉利昂", "利比里亚", "多哥", "贝宁", "佛得角")
+                .forEach { country("西非", it) }
+            listOf("喀麦隆", "乍得", "中非共和国", "赤道几内亚", "加蓬", "刚果共和国", "刚果民主共和国", "圣多美和普林西比")
+                .forEach { country("中非", it) }
+            listOf("埃塞俄比亚", "厄立特里亚", "索马里", "吉布提", "肯尼亚", "乌干达", "坦桑尼亚", "卢旺达", "布隆迪")
+                .forEach { country("东非", it) }
+            listOf("南非", "纳米比亚", "博茨瓦纳", "津巴布韦", "赞比亚", "马拉维", "莫桑比克", "安哥拉", "莱索托", "斯威士兰")
+                .forEach { country("南部非洲", it) }
+            listOf("马达加斯加", "毛里求斯", "塞舌尔", "科摩罗")
+                .forEach { country("印度洋岛屿", it) }
+
+            // 美洲
+            listOf("北美", "中美洲", "加勒比", "南美洲").forEach { recipePath("世界菜谱", "传统菜系", "美洲菜系", it) }
+            listOf("美国", "加拿大", "墨西哥").forEach { country("北美", it) }
+            listOf("危地马拉", "伯利兹", "洪都拉斯", "萨尔瓦多", "尼加拉瓜", "哥斯达黎加", "巴拿马")
+                .forEach { country("中美洲", it) }
+            listOf("古巴", "牙买加", "海地", "多米尼加", "巴哈马", "巴巴多斯", "特立尼达和多巴哥", "格林纳达", "圣卢西亚", "圣文森特和格林纳丁斯", "安提瓜和巴布达", "圣基茨和尼维斯", "多米尼克")
+                .forEach { country("加勒比", it) }
+            listOf("巴西", "阿根廷", "智利", "秘鲁", "哥伦比亚", "委内瑞拉", "厄瓜多尔", "玻利维亚", "巴拉圭", "乌拉圭", "圭亚那", "苏里南")
+                .forEach { country("南美洲", it) }
+
+            // 大洋洲
+            listOf("澳大利亚与新西兰", "美拉尼西亚", "密克罗尼西亚", "波利尼西亚").forEach { recipePath("世界菜谱", "传统菜系", "大洋洲菜系", it) }
+            country("澳大利亚与新西兰", "澳大利亚")
+            country("澳大利亚与新西兰", "新西兰")
+            listOf("巴布亚新几内亚", "斐济", "所罗门群岛", "瓦努阿图").forEach { country("美拉尼西亚", it) }
+            listOf("密克罗尼西亚联邦", "帕劳", "马绍尔群岛", "瑙鲁", "基里巴斯").forEach { country("密克罗尼西亚", it) }
+            listOf("萨摩亚", "汤加", "图瓦卢", "库克群岛", "纽埃").forEach { country("波利尼西亚", it) }
+
+            // 跨地域传统饮食文化、现代原创料理及历史特殊饮食。
+            recipePath("世界菜谱", "传统饮食文化")
+            listOf("地中海饮食", "黎凡特饮食", "波斯饮食传统", "犹太饮食", "清真饮食传统", "印度素食传统", "佛教素食传统", "奥斯曼饮食传统", "高加索饮食", "丝绸之路饮食", "游牧民族饮食", "原住民传统饮食", "其他跨地域饮食文化")
+                .forEach { recipePath("世界菜谱", "传统饮食文化", it) }
+            recipePath("世界菜谱", "现代原创料理")
+            listOf("现代欧洲料理", "现代亚洲料理", "现代美式料理", "融合料理", "当代创意料理", "分子料理", "主厨原创料理", "待归类料理")
+                .forEach { recipePath("世界菜谱", "现代原创料理", it) }
+            recipePath("世界菜谱", "历史与特殊饮食")
+            listOf("宫廷料理", "古代历史料理", "节庆料理", "家庭传统料理", "街头饮食", "乡村料理", "军事与航海饮食", "失传与复原料理")
+                .forEach { recipePath("世界菜谱", "历史与特殊饮食", it) }
+
+            // 将旧一级分类原位更名，保留其子分类及档案关系；若新旧根并存则合并。
+            listOf("完整菜品" to "完整菜单", "其他菜谱" to "世界菜谱").forEach { (oldName, newName) ->
+                val oldId = findCategoryId("RECIPE", null, oldName)
+                if (oldId != null) {
+                    val newId = findCategoryId("RECIPE", null, newName)
+                    if (newId == null) {
+                        db.execSQL(
+                            "UPDATE archive_category SET name = ?, normalized_name = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
+                            arrayOf(newName, normalize(newName), now, oldId),
+                        )
+                    } else if (newId != oldId) {
+                        archiveMergedCategory(oldId, newId)
+                    }
+                }
+            }
+
+            seedRecipeTree(recipeTree)
+
             val libraries = listOf("SAUCE", "INGREDIENT", "RECIPE", "COCKTAIL", "SEASONAL_MENU", "HISTORICAL_MENU")
             val existing = db.query(
                 "SELECT id, library, name FROM archive_category WHERE status = 'ACTIVE' AND parent_id IS NULL",
@@ -476,13 +654,7 @@ class ArchiveCategorySeeder
                         Path("基础干货与调味", "粮食、干货与调味", "干货与调味"),
                         Path("饮品原料", "酒水与调饮原料", "调酒基底与辅料"),
                     )
-                    "RECIPE" -> listOf(
-                        Path("基础制备", "汤底与高汤", "汤底 / 高汤"),
-                        Path("基础制备", "预制件", "预制件档案"),
-                        Path("菜品组成", "组件", "组件档案"),
-                        Path("完整菜品", "菜品", "菜品档案"),
-                        Path("其他菜谱", "其他", "其他档案"),
-                    )
+                    "RECIPE" -> emptyList()
                     "COCKTAIL" -> listOf(
                         Path("含酒精饮品", "经典与原创", "经典搅拌酒"),
                         Path("含酒精饮品", "经典与原创", "酸味鸡尾酒"),
