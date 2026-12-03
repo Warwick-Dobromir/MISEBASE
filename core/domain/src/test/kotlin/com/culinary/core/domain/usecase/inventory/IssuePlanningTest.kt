@@ -287,7 +287,7 @@ class IssuePlanningTest {
         }
 
     @Test
-    fun \`third-tier issue quantity converts to stock units without changing the entered snapshot\`() =
+    fun `third-tier issue quantity converts to stock units without changing the entered snapshot`() =
         runBlocking {
             val archive =
                 ingredientArchive(BUTTER_ARCHIVE, "药品")
