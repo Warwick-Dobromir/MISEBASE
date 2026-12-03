@@ -393,6 +393,7 @@ internal class FakeInventoryArchiveRepository : InventoryArchiveRepository {
                             quantity = line.quantity,
                             unitSymbol = line.unitSymbol,
                             enteredQuantity = line.enteredQuantity,
+                            enteredUnitId = line.enteredUnitId,
                             enteredUnitSymbol = line.enteredUnitSymbol,
                             role = line.role,
                         )
