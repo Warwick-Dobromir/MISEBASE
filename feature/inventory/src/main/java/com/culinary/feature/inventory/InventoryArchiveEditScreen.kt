@@ -1252,6 +1252,7 @@ private fun ArchiveEditScreen(
                     label = "领用单位（可选）",
                     value = state.issueUnitLabel,
                     placeholder = "不设置则沿用两级计量",
+                    error = state.fieldErrors["issueUnit"],
                     onClick = { picker = EditPicker.IssueUnit },
                 )
                 if (state.issueUnitId != null) {
