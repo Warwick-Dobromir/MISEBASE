@@ -14,6 +14,22 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class ArchiveUnitConversionTest {
+
+    @Test
+    fun `default shelf life converts to days using fixed unit factors`() {
+        assertThat(defaultShelfLifeDays("14", "DAY")).isEqualTo("14")
+        assertThat(defaultShelfLifeDays("9", "MONTH")).isEqualTo("270")
+        assertThat(defaultShelfLifeDays("2", "YEAR")).isEqualTo("730")
+    }
+
+    @Test
+    fun `default shelf life conversion rejects blank invalid and overflowing values`() {
+        assertThat(defaultShelfLifeDays("", "MONTH")).isEmpty()
+        assertThat(defaultShelfLifeDays("0", "DAY")).isEmpty()
+        assertThat(defaultShelfLifeDays("not-a-number", "YEAR")).isEmpty()
+        assertThat(defaultShelfLifeDays("2147483647", "YEAR")).isEmpty()
+    }
+
     @Test
     fun `package unit is inferred from product specification`() {
         val box = Unit(UnitId("box"), "box", "盒", "盒", UnitDimension.COUNT, 1.0, true, false, 0)

@@ -35,6 +35,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,9 +75,13 @@ import com.culinary.core.domain.model.ArchiveKind
 import com.culinary.core.domain.model.InventoryArchive
 import com.culinary.core.domain.model.InventoryArchiveDetail
 import com.culinary.core.domain.model.LocationId
+import com.culinary.core.domain.model.StorageLocation
+import com.culinary.core.domain.model.UnitDimension
+import com.culinary.core.domain.model.UnitId
 import com.culinary.core.domain.repository.InventoryRepository
 import com.culinary.core.domain.repository.PendingStockDraft
 import com.culinary.core.domain.repository.PendingStockRepository
+import com.culinary.core.domain.repository.UnitRepository
 import com.culinary.core.domain.model.Unit as StockUnit
 import com.culinary.core.domain.usecase.inventory.ArchiveFormOptions
 import com.culinary.core.domain.usecase.inventory.GetInventoryArchiveDetailUseCase
@@ -86,6 +91,7 @@ import com.culinary.core.domain.usecase.inventory.SaveInventoryArchiveUseCase
 import com.culinary.core.domain.usecase.inventory.UnlinkArchiveProductUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,6 +99,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 /** 新建/编辑共用的表单状态；字段错误按字段名保存在 map 里，避免一处错误刷新整页。 */
 data class ArchiveEditUiState(
@@ -195,6 +202,7 @@ class ArchiveEditViewModel
         private val linkArchiveProduct: LinkArchiveProductUseCase,
         private val unlinkArchiveProduct: UnlinkArchiveProductUseCase,
         private val inventoryRepository: InventoryRepository,
+        private val unitRepository: UnitRepository,
         private val pendingStockRepository: PendingStockRepository? = null,
     ) : ViewModel() {
         private val archiveId: String? =
@@ -285,7 +293,6 @@ class ArchiveEditViewModel
                     imageUri = archive?.imageUri.orEmpty(),
                     sauceId = archive?.sauceId ?: sauceIdParam,
                     supplierId = existing?.links?.firstOrNull()?.product?.supplierId.orEmpty(),
-                    shelfLifeDays = archive?.shelfLifeDays?.toString().orEmpty(),
                     purchasePrice = archive?.purchasePriceMinor?.let { "%.2f".format(it / 100.0) }.orEmpty(),
                     brand = archive?.brand.orEmpty(),
                     packageLabel = archive?.productSpecification.orEmpty(),
@@ -308,6 +315,9 @@ class ArchiveEditViewModel
                     batchManagementEnabled = archive?.batchManagementEnabled ?: true,
                     defaultShelfLifeValue = archive?.defaultShelfLifeValue?.toString().orEmpty(),
                     defaultShelfLifeUnit = archive?.defaultShelfLifeUnit?.name ?: "MONTH",
+                    shelfLifeDays = archive?.defaultShelfLifeValue?.let { value ->
+                        defaultShelfLifeDays(value.toString(), archive.defaultShelfLifeUnit?.name ?: "MONTH")
+                    } ?: archive?.shelfLifeDays?.toString().orEmpty(),
                     shelfLifeEnabled = archive?.shelfLifeEnabled ?: false,
                     shelfLifeCalculationMethod = archive?.shelfLifeCalculationMethod.orEmpty(),
                     openedShelfLifeDays = archive?.openedShelfLifeDays?.toString().orEmpty(),
@@ -378,8 +388,6 @@ class ArchiveEditViewModel
         }
 
 
-        fun onShelfLifeChange(value: String) = update("shelfLife") { it.copy(shelfLifeDays = value) }
-
         fun onStorageNoteChange(value: String) = update("storageNote") { it.copy(storageNote = value) }
 
         fun onPurchasePriceChange(value: String) = update("price") { it.copy(purchasePrice = value) }
@@ -446,8 +454,127 @@ class ArchiveEditViewModel
         }
         fun onMeasurementPrecisionChange(value: String) = update("measurementPrecision") { it.copy(measurementPrecision = value) }
         fun onBatchManagementChange(value: Boolean) { _uiState.update { it.copy(batchManagementEnabled = value) } }
-        fun onDefaultShelfLifeValueChange(value: String) = update("defaultShelfLife") { it.copy(defaultShelfLifeValue = value) }
-        fun onDefaultShelfLifeUnitChange(value: String) = update("defaultShelfLifeUnit") { it.copy(defaultShelfLifeUnit = value) }
+        fun onDefaultShelfLifeValueChange(value: String) = update("defaultShelfLife") {
+            it.copy(
+                defaultShelfLifeValue = value,
+                shelfLifeDays = defaultShelfLifeDays(value, it.defaultShelfLifeUnit),
+            )
+        }
+
+        fun onDefaultShelfLifeUnitChange(value: String) = update("defaultShelfLifeUnit") {
+            it.copy(
+                defaultShelfLifeUnit = value,
+                shelfLifeDays = defaultShelfLifeDays(it.defaultShelfLifeValue, value),
+            )
+        }
+        fun createUnit(
+            name: String,
+            symbol: String,
+            dimension: UnitDimension,
+            factor: Double,
+            onComplete: (Result<String>) -> Unit,
+        ) {
+            val cleanName = name.trim()
+            val cleanSymbol = symbol.trim()
+            if (cleanName.isBlank() || cleanSymbol.isBlank()) {
+                onComplete(Result.failure(IllegalArgumentException("单位名称和显示符号不能为空。")))
+                return
+            }
+            if (dimension != UnitDimension.COUNT && (!factor.isFinite() || factor <= 0.0)) {
+                onComplete(Result.failure(IllegalArgumentException("换算基准必须是大于 0 的数字。")))
+                return
+            }
+            viewModelScope.launch {
+                try {
+                    val existing = withContext(Dispatchers.IO) { unitRepository.all() }
+                    if (existing.any {
+                        it.name.equals(cleanName, ignoreCase = true) ||
+                            it.symbol.equals(cleanSymbol, ignoreCase = true)
+                    }) {
+                        throw IllegalArgumentException("单位名称或显示符号已存在。")
+                    }
+                    val id = UUID.randomUUID().toString()
+                    val unit = StockUnit(
+                        id = UnitId(id),
+                        code = "custom_" + id.replace("-", ""),
+                        name = cleanName,
+                        symbol = cleanSymbol,
+                        dimension = dimension,
+                        baseFactor = if (dimension == UnitDimension.COUNT) 1.0 else factor,
+                        isBase = false,
+                        isApproximate = false,
+                        displayPrecision = if (dimension == UnitDimension.COUNT) 0 else 2,
+                    )
+                    withContext(Dispatchers.IO) { unitRepository.create(unit) }
+                    _uiState.update { state ->
+                        refreshAutomaticConversion(
+                            state.copy(
+                                options = state.options.copy(
+                                    units = (state.options.units + unit).distinctBy { it.id.value },
+                                ),
+                                unitId = id,
+                                unitIdAutoSelected = false,
+                                fieldErrors = state.fieldErrors - "unit",
+                            ),
+                        )
+                    }
+                    onComplete(Result.success(id))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    onComplete(Result.failure(error))
+                }
+            }
+        }
+
+        fun createLocation(
+            name: String,
+            onComplete: (Result<String>) -> Unit,
+        ) {
+            val cleanName = name.trim()
+            if (cleanName.isBlank()) {
+                onComplete(Result.failure(IllegalArgumentException("库位名称不能为空。")))
+                return
+            }
+            if (cleanName.length > 30) {
+                onComplete(Result.failure(IllegalArgumentException("库位名称最多 30 个字。")))
+                return
+            }
+            if (_uiState.value.options.locations.any { it.name.equals(cleanName, ignoreCase = true) }) {
+                onComplete(Result.failure(IllegalArgumentException("该库位名称已存在。")))
+                return
+            }
+            viewModelScope.launch {
+                try {
+                    val id = UUID.randomUUID().toString()
+                    val location = StorageLocation(id = LocationId(id), name = cleanName)
+                    when (val result = withContext(Dispatchers.IO) { inventoryRepository.saveLocation(location) }) {
+                        is Outcome.Failure -> onComplete(
+                            Result.failure(IllegalStateException(InventoryErrorMessages.describe(result.error))),
+                        )
+                        is Outcome.Success -> {
+                            _uiState.update { state ->
+                                state.copy(
+                                    options = state.options.copy(
+                                        locations = (state.options.locations + location)
+                                            .distinctBy { it.id.value }
+                                            .sortedBy { it.name },
+                                    ),
+                                    defaultLocationId = result.value.value,
+                                    fieldErrors = state.fieldErrors - "location",
+                                )
+                            }
+                            onComplete(Result.success(result.value.value))
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    onComplete(Result.failure(error))
+                }
+            }
+        }
+
         fun onShelfLifeEnabledChange(value: Boolean) { _uiState.update { it.copy(shelfLifeEnabled = value) } }
         fun onShelfLifeCalculationMethodChange(value: String) = update("shelfLifeMethod") { it.copy(shelfLifeCalculationMethod = value) }
         fun onOpenedShelfLifeChange(value: String) = update("openedShelfLife") { it.copy(openedShelfLifeDays = value) }
@@ -657,6 +784,10 @@ class ArchiveEditViewModel
             val defaultShelfLife = state.defaultShelfLifeValue.trim()
             if (defaultShelfLife.isNotEmpty() && (defaultShelfLife.toIntOrNull() == null || defaultShelfLife.toInt() <= 0)) {
                 errors["defaultShelfLife"] = "默认保质期必须是大于 0 的整数。"
+            } else if (defaultShelfLife.isNotEmpty() &&
+                defaultShelfLifeDays(defaultShelfLife, state.defaultShelfLifeUnit).isBlank()
+            ) {
+                errors["defaultShelfLife"] = "换算后的保质期天数超出可保存范围。"
             }
             val shelfLife = state.shelfLifeDays.trim()
             if (shelfLife.isNotEmpty() && (shelfLife.toIntOrNull() == null || shelfLife.toInt() < 0)) {
@@ -726,6 +857,17 @@ class ArchiveEditViewModel
             }
     }
 
+internal fun defaultShelfLifeDays(value: String, unit: String): String {
+    val amount = value.trim().toLongOrNull()?.takeIf { it > 0L } ?: return ""
+    val multiplier = when (unit) {
+        "DAY" -> 1L
+        "YEAR" -> 365L
+        else -> 30L
+    }
+    if (amount > Int.MAX_VALUE.toLong() / multiplier) return ""
+    return (amount * multiplier).toString()
+}
+
 private fun ArchiveEditUiState.toArchive(unit: StockUnit): InventoryArchive =
     InventoryArchive(
         id = archiveId.orEmpty(),
@@ -784,18 +926,19 @@ fun ArchiveEditRoute(
         onEnglishNameChange = viewModel::onEnglishNameChange,
         onCategoryChange = viewModel::onCategoryChange,
         onUnitChange = viewModel::onUnitChange,
+        onCreateUnit = viewModel::createUnit,
         onCapacityUnitPerStockUnitChange = viewModel::onCapacityUnitPerStockUnitChange,
         onMinimumStockChange = viewModel::onMinimumStockChange,
         onTargetStockChange = viewModel::onTargetStockChange,
         onStorageMethodChange = viewModel::onStorageMethodChange,
         onStorageTemperatureChange = viewModel::onStorageTemperatureChange,
         onLocationChange = viewModel::onLocationChange,
+        onCreateLocation = viewModel::createLocation,
         onDescriptionChange = viewModel::onDescriptionChange,
         onImageUriChange = viewModel::onImageUriChange,
         onSauceChange = viewModel::onSauceChange,
         onBrandChange = viewModel::onBrandChange,
         onPackageLabelChange = viewModel::onPackageLabelChange,
-        onShelfLifeChange = viewModel::onShelfLifeChange,
         onDefaultShelfLifeValueChange = viewModel::onDefaultShelfLifeValueChange,
         onDefaultShelfLifeUnitChange = viewModel::onDefaultShelfLifeUnitChange,
         onStorageNoteChange = viewModel::onStorageNoteChange,
@@ -855,18 +998,19 @@ private fun ArchiveEditScreen(
     onEnglishNameChange: (String) -> Unit,
     onCategoryChange: (String?) -> Unit,
     onUnitChange: (String) -> Unit,
+    onCreateUnit: (String, String, UnitDimension, Double, (Result<String>) -> Unit) -> Unit,
     onCapacityUnitPerStockUnitChange: (String) -> Unit,
     onMinimumStockChange: (String) -> Unit,
     onTargetStockChange: (String) -> Unit,
     onStorageMethodChange: (String) -> Unit,
     onStorageTemperatureChange: (String) -> Unit,
     onLocationChange: (String?) -> Unit,
+    onCreateLocation: (String, (Result<String>) -> Unit) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onImageUriChange: (String) -> Unit,
     onSauceChange: (String?) -> Unit,
     onBrandChange: (String) -> Unit,
     onPackageLabelChange: (String) -> Unit,
-    onShelfLifeChange: (String) -> Unit,
     onDefaultShelfLifeValueChange: (String) -> Unit,
     onDefaultShelfLifeUnitChange: (String) -> Unit,
     onStorageNoteChange: (String) -> Unit,
@@ -1078,7 +1222,10 @@ private fun ArchiveEditScreen(
                     error = state.fieldErrors["shelfLifeMethod"],
                     onClick = { picker = EditPicker.ShelfLifeCalculation },
                 )
-                InventoryArchiveEditField("保质期时长", state.shelfLifeDays, onShelfLifeChange, "输入天数", state.fieldErrors["shelfLife"])
+                ArchiveEditReadOnlyRow(
+                    "保质期时长",
+                    state.shelfLifeDays.takeIf { it.isNotBlank() }?.let { "$it 天" } ?: "根据默认保质期自动计算",
+                )
                 InventoryArchiveEditField("开封后保质期", state.openedShelfLifeDays, onOpenedShelfLifeChange, "输入天数")
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("记录开封日期", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -1194,6 +1341,7 @@ private fun ArchiveEditScreen(
                 selectedId = state.unitId,
                 allowNone = false,
                 onDismiss = { picker = null },
+                onCreateUnit = onCreateUnit,
                 onSelect = { id ->
                     id?.let(onUnitChange)
                     picker = null
@@ -1207,6 +1355,9 @@ private fun ArchiveEditScreen(
                 selectedId = state.defaultLocationId,
                 allowNone = true,
                 onDismiss = { picker = null },
+                searchPlaceholder = "搜索库位",
+                createActionLabel = "新建库位",
+                onCreate = onCreateLocation,
                 onSelect = { id ->
                     onLocationChange(id)
                     picker = null
@@ -1801,9 +1952,11 @@ private fun UnitDimensionPickerDialog(
     allowNone: Boolean,
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
+    onCreateUnit: ((String, String, UnitDimension, Double, (Result<String>) -> Unit) -> Unit)? = null,
 ) {
-    var selectedDimension by remember(title) { mutableStateOf<com.culinary.core.domain.model.UnitDimension?>(null) }
+    var selectedDimension by remember(title) { mutableStateOf<UnitDimension?>(null) }
     var query by remember(title) { mutableStateOf("") }
+    var showCreateUnitDialog by remember(title) { mutableStateOf(false) }
     val dimensions = listOf(
         com.culinary.core.domain.model.UnitDimension.MASS to "重量",
         com.culinary.core.domain.model.UnitDimension.VOLUME to "体积",
@@ -1826,12 +1979,21 @@ private fun UnitDimensionPickerDialog(
                 .fillMaxHeight(0.72f)
                 .padding(horizontal = CulinarySpacing.pageHorizontal),
         ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = CulinarySpacing.sm),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = CulinarySpacing.sm),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onCreateUnit != null) {
+                    TextButton(onClick = { showCreateUnitDialog = true }) { Text("＋ 新建单位") }
+                }
+            }
             if (selectedDimension == null) {
                 if (allowNone) {
                     PickerRow(
@@ -1906,6 +2068,16 @@ private fun UnitDimensionPickerDialog(
             }
         }
     }
+    if (showCreateUnitDialog && onCreateUnit != null) {
+        UnitCreationDialog(
+            onDismiss = { showCreateUnitDialog = false },
+            onCreateUnit = onCreateUnit,
+            onCreated = { id ->
+                showCreateUnitDialog = false
+                onSelect(id)
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1917,8 +2089,12 @@ private fun OptionPickerDialog(
     allowNone: Boolean,
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
+    searchPlaceholder: String = "搜索单位或选项",
+    createActionLabel: String? = null,
+    onCreate: ((String, (Result<String>) -> Unit) -> Unit)? = null,
 ) {
     var query by remember(title) { mutableStateOf("") }
+    var showCreateDialog by remember(title) { mutableStateOf(false) }
     val filteredOptions = remember(options, query) {
         val keyword = query.trim()
         if (keyword.isEmpty()) {
@@ -1938,18 +2114,27 @@ private fun OptionPickerDialog(
                 .fillMaxHeight(0.72f)
                 .padding(horizontal = CulinarySpacing.pageHorizontal),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = CulinarySpacing.sm),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = CulinarySpacing.sm),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onCreate != null && createActionLabel != null) {
+                    TextButton(onClick = { showCreateDialog = true }) { Text("＋ $createActionLabel") }
+                }
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("搜索单位或选项") },
+                placeholder = { Text(searchPlaceholder) },
             )
             LazyColumn(
                 modifier = Modifier
@@ -1987,7 +2172,132 @@ private fun OptionPickerDialog(
             }
         }
     }
+    if (showCreateDialog && onCreate != null) {
+        LocationCreationDialog(
+            onDismiss = { showCreateDialog = false },
+            onCreate = onCreate,
+            onCreated = { id ->
+                showCreateDialog = false
+                onSelect(id)
+            },
+        )
+    }
 }
+
+@Composable
+private fun UnitCreationDialog(
+    onDismiss: () -> Unit,
+    onCreateUnit: (String, String, UnitDimension, Double, (Result<String>) -> Unit) -> Unit,
+    onCreated: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var symbol by remember { mutableStateOf("") }
+    var dimension by remember { mutableStateOf(UnitDimension.COUNT) }
+    var factor by remember { mutableStateOf("1") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("新建计量单位") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(CulinarySpacing.xs)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; error = null },
+                    label = { Text("单位名称") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = symbol,
+                    onValueChange = { symbol = it; error = null },
+                    label = { Text("显示符号") },
+                    singleLine = true,
+                )
+                Text("计量维度", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xxs)) {
+                    UnitDimension.entries.forEach { item ->
+                        TextButton(onClick = { dimension = item; error = null }) {
+                            Text((if (dimension == item) "● " else "") + unitDimensionLabel(item))
+                        }
+                    }
+                }
+                if (dimension != UnitDimension.COUNT) {
+                    OutlinedTextField(
+                        value = factor,
+                        onValueChange = { factor = it.filter { char -> char.isDigit() || char == '.' }; error = null },
+                        label = {
+                            Text(if (dimension == UnitDimension.MASS) "换算为克的数值" else "换算为毫升的数值")
+                        },
+                        singleLine = true,
+                    )
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && symbol.isNotBlank() &&
+                    (dimension == UnitDimension.COUNT || (factor.toDoubleOrNull() ?: 0.0) > 0.0),
+                onClick = {
+                    onCreateUnit(name, symbol, dimension, factor.toDoubleOrNull() ?: 1.0) { result ->
+                        result.fold(onSuccess = onCreated, onFailure = { error = it.message ?: "单位创建失败。" })
+                    }
+                },
+            ) { Text("保存") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun LocationCreationDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String, (Result<String>) -> Unit) -> Unit,
+    onCreated: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("新建库位") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; error = null },
+                    label = { Text("库位名称") },
+                    singleLine = true,
+                )
+                error?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = CulinarySpacing.xs),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank(),
+                onClick = {
+                    onCreate(name) { result ->
+                        result.fold(onSuccess = onCreated, onFailure = { error = it.message ?: "库位创建失败。" })
+                    }
+                },
+            ) { Text("保存") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+private fun unitDimensionLabel(dimension: UnitDimension): String =
+    when (dimension) {
+        UnitDimension.MASS -> "重量"
+        UnitDimension.VOLUME -> "体积"
+        UnitDimension.COUNT -> "数量"
+    }
 
 @Composable
 private fun UnitConversionEditor(
