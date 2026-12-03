@@ -367,8 +367,16 @@ class BuildRecipeIssuePlanUseCase(
         var spot = 0.0
         var requiredInArchiveUnit = required.amount
         if (archive != null) {
+            val links =
+                when (val result = repository.archiveLinks(archive.id)) {
+                    is Outcome.Failure -> return result.error
+                    is Outcome.Success -> result.value
+                }
             val converted =
-                when (val result = unitConverter.convert(required, archive.stockUnit)) {
+                when (
+                    val result = ArchiveQuantityConverter(unitRepository, unitConverter)
+                        .convertForArchive(required, archive, links)
+                ) {
                     is Outcome.Failure -> return result.error
                     is Outcome.Success -> result.value
                 }
