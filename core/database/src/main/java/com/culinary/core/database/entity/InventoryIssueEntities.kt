@@ -94,6 +94,12 @@ data class InventoryIssueSlipLineEntity(
     val unitId: String,
     @ColumnInfo(name = "unit_symbol")
     val unitSymbol: String,
+    @ColumnInfo(name = "entered_quantity")
+    val enteredQuantity: Double? = null,
+    @ColumnInfo(name = "entered_unit_id")
+    val enteredUnitId: String? = null,
+    @ColumnInfo(name = "entered_unit_symbol")
+    val enteredUnitSymbol: String? = null,
     @ColumnInfo(name = "role")
     val role: String = ROLE_INGREDIENT,
 ) {
