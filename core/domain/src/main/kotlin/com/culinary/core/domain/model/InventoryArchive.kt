@@ -21,6 +21,8 @@ enum class StockStatus {
     NORMAL,
     LOW,
     OUT,
+    UNCATEGORIZED,
+    NO_BARCODE,
 }
 
 /** 库存档案（v9）：描述"这是什么"，数量由批次与流水决定。 */
@@ -147,7 +149,7 @@ data class InventoryArchiveDetail(
     val sauceName: String? = null,
 )
 
-/** 档案列表筛选（对应页面"全部/正常/低库存/不足"与搜索）。 */
+/** 档案列表筛选：库存状态与档案属性筛选互斥。 */
 enum class ArchiveListFilter {
     ALL,
     NORMAL,
