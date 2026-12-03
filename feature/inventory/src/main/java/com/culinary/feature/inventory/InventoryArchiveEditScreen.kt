@@ -1794,9 +1794,9 @@ private fun generateDefaultArchiveConversion(
     // 包装单位本身就是库存单位时，同维度的内含物单位（粒/个等）不能被误算成库存单位（盒/包）。
     // 例如 7 粒/盒且库存单位=采购单位=盒，不得生成 1 盒=7 盒。
     if (!allowSameDimensionPackageContent &&
-        packageUnit.id == stockUnit.id &&
-        contentUnit.id != stockUnit.id &&
-        contentUnit.dimension == stockUnit.dimension
+        contentUnit.dimension == com.culinary.core.domain.model.UnitDimension.COUNT &&
+        stockUnit.dimension == com.culinary.core.domain.model.UnitDimension.COUNT &&
+        contentUnit.id != stockUnit.id
     ) return null
     // 跨维度时，规格描述的是包装内含物，而不是库存单位本身：
     // 例如库存/采购单位均为“瓶”，规格 250ml/瓶，应生成 1 瓶 = 250 ml。
