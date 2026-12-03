@@ -256,6 +256,8 @@ class ArchiveCategorySeeder
                 }
             }
 
+            var applyRecipeSeedOrdering = false
+
             fun ensureNode(
                 library: String,
                 parentId: String?,
@@ -278,6 +280,13 @@ class ArchiveCategorySeeder
                         db.execSQL(
                             "UPDATE archive_category SET status = 'ACTIVE', updated_at = ?, revision = revision + 1 WHERE id = ?",
                             arrayOf(clock.now().toEpochMilli(), existing.first),
+                        )
+                    }
+                    if (applyRecipeSeedOrdering) {
+                        db.execSQL(
+                            "UPDATE archive_category SET sort_order = ?, updated_at = ?, revision = revision + 1 " +
+                                "WHERE id = ? AND sort_order <> ?",
+                            arrayOf(sortOrder, clock.now().toEpochMilli(), existing.first, sortOrder),
                         )
                     }
                     return existing.first
@@ -572,18 +581,32 @@ class ArchiveCategorySeeder
             // 菜谱库新版分类：四个固定根分类；世界菜谱按洲、区域、国家/地区及地方菜系展开。
             // 仅创建分类节点，不新增档案字段、标签或其他业务结构。
             fun seedRecipeTree(paths: List<List<String>>) {
-                paths.forEachIndexed { pathIndex, nodes ->
+                val currentVersion =
+                    db.query(
+                        "SELECT value FROM app_metadata WHERE key = ?",
+                        arrayOf(RECIPE_TREE_VERSION_KEY),
+                    ).useRows { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                applyRecipeSeedOrdering = currentVersion != RECIPE_TREE_VERSION
+                val siblingOrders = mutableMapOf<String, LinkedHashMap<String, Int>>()
+                paths.forEach { nodes ->
                     var parentId: String? = null
-                    nodes.forEachIndexed { depth, name ->
+                    nodes.forEach { name ->
+                        val parentKey = parentId ?: "<ROOT>"
+                        val siblings = siblingOrders.getOrPut(parentKey) { linkedMapOf() }
+                        val sortOrder = siblings.getOrPut(normalize(name)) { siblings.size * 10 }
                         parentId =
                             ensureNode(
                                 library = "RECIPE",
                                 parentId = parentId,
                                 name = name,
-                                sortOrder = pathIndex * 100 + depth,
-                                pathKey = nodes.take(depth + 1).joinToString("/"),
+                                sortOrder = sortOrder,
+                                pathKey = nodes.takeWhile { it != name }.plus(name).joinToString("/"),
                             )
                     }
+                }
+                applyRecipeSeedOrdering = false
+                if (currentVersion != RECIPE_TREE_VERSION) {
+                    putMetadata(db, RECIPE_TREE_VERSION_KEY, RECIPE_TREE_VERSION)
                 }
             }
 
@@ -617,7 +640,16 @@ class ArchiveCategorySeeder
                 name: String,
                 cuisine: String = "${name}料理",
             ) {
-                recipePath("世界菜谱", "传统菜系", region, name, cuisine)
+                val continent =
+                    when (region) {
+                        "东亚", "东南亚", "南亚", "中亚", "西亚" -> "亚洲菜系"
+                        "北欧", "西欧", "南欧", "东欧", "中欧", "巴尔干半岛", "波罗的海地区" -> "欧洲菜系"
+                        "北非", "西非", "中非", "东非", "南部非洲", "印度洋岛屿" -> "非洲菜系"
+                        "北美", "中美洲", "加勒比", "南美洲" -> "美洲菜系"
+                        "澳大利亚与新西兰", "美拉尼西亚", "密克罗尼西亚", "波利尼西亚" -> "大洋洲菜系"
+                        else -> error("Unknown recipe geography region: $region")
+                    }
+                recipePath("世界菜谱", "传统菜系", continent, region, name, cuisine)
             }
 
             // 亚洲
@@ -627,8 +659,45 @@ class ArchiveCategorySeeder
             listOf("鲁菜", "川菜", "粤菜", "苏菜", "浙菜", "闽菜", "湘菜", "徽菜", "京菜", "东北菜", "西北菜", "云贵菜", "赣菜", "客家菜", "潮汕菜")
                 .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "中国", "中国菜系", it) }
             country("东亚", "日本", "日本料理")
-            listOf("关东料理", "关西料理", "北海道料理", "东北地方料理", "中部地方料理", "中国地方料理", "四国料理", "九州料理", "冲绳料理")
-                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", it) }
+            // 日本：以农林水产省47都道府县地方料理数据库为依据，按实际饮食地理分区。
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "北海道")
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "东北地方")
+            listOf("青森县", "岩手县", "宫城县", "秋田县", "山形县", "福岛县")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "东北地方", it) }
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "关东地方")
+            listOf("茨城县", "栃木县", "群马县", "埼玉县", "千叶县", "东京都", "神奈川县")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "关东地方", it) }
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方")
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "北陆地区")
+            listOf("新潟县", "富山县", "石川县", "福井县")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "北陆地区", it) }
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "甲信越地区")
+            listOf("山梨县", "长野县")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "甲信越地区", it) }
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "东海地区")
+            listOf("岐阜县", "静冈县", "爱知县", "三重县")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中部地方", "东海地区", it) }
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "近畿地方")
+            listOf("滋贺县", "京都府", "大阪府", "兵库县", "奈良县", "和歌山县", "三重县")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "近畿地方", it) }
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中国地方")
+            listOf("鸟取县", "岛根县", "冈山县", "广岛县", "山口县")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "中国地方", it) }
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "四国地方")
+            listOf("德岛县", "香川县", "爱媛县", "高知县")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "四国地方", it) }
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "九州地方")
+            listOf("福冈县", "佐贺县", "长崎县", "熊本县", "大分县", "宫崎县", "鹿儿岛县")
+                .forEach { recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "九州地方", it) }
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "冲绳")
+            // 具有明确独立饮食传统的地方菜系继续细分到府县。
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "北海道", "北海道地方料理")
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "京都府", "京料理")
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "大阪府", "大阪料理")
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "香川县", "讃岐料理")
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "广岛县", "广岛地方料理")
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "福冈县", "博多料理")
+            recipePath("世界菜谱", "传统菜系", asia, "东亚", "日本", "日本料理", "冲绳", "琉球料理")
             country("东亚", "韩国", "韩国料理")
             country("东亚", "朝鲜", "朝鲜料理")
             country("东亚", "蒙古", "蒙古料理")
@@ -752,6 +821,158 @@ class ArchiveCategorySeeder
             listOf("巴布亚新几内亚", "斐济", "所罗门群岛", "瓦努阿图").forEach { country("美拉尼西亚", it) }
             listOf("密克罗尼西亚联邦", "帕劳", "马绍尔群岛", "瑙鲁", "基里巴斯").forEach { country("密克罗尼西亚", it) }
             listOf("萨摩亚", "汤加", "图瓦卢", "库克群岛", "纽埃").forEach { country("波利尼西亚", it) }
+
+            // 有充分地方饮食资料支持的国家继续细分；不为每个行政区机械建空节点。
+            fun regionalAreas(
+                region: String,
+                countryName: String,
+                nationalCuisine: String,
+                vararg areas: String,
+            ) {
+                val continent =
+                    when (region) {
+                        "东亚", "东南亚", "南亚", "中亚", "西亚" -> "亚洲菜系"
+                        "北欧", "西欧", "南欧", "东欧", "中欧", "巴尔干半岛", "波罗的海地区" -> "欧洲菜系"
+                        "北非", "西非", "中非", "东非", "南部非洲", "印度洋岛屿" -> "非洲菜系"
+                        "北美", "中美洲", "加勒比", "南美洲" -> "美洲菜系"
+                        "澳大利亚与新西兰", "美拉尼西亚", "密克罗尼西亚", "波利尼西亚" -> "大洋洲菜系"
+                        else -> error("Unknown recipe geography region: $region")
+                    }
+                areas.forEach { area ->
+                    recipePath("世界菜谱", "传统菜系", continent, region, countryName, nationalCuisine, area)
+                }
+            }
+
+            // 中国：八大菜系之下补充代表性地域流派；另保留有独立传统的区域菜系。
+            regionalAreas("东亚", "中国", "中国菜系",
+                "鲁菜/胶东菜", "鲁菜/济南菜", "鲁菜/孔府菜",
+                "川菜/上河帮", "川菜/小河帮", "川菜/下河帮",
+                "粤菜/广府菜", "粤菜/潮汕菜", "粤菜/客家菜",
+                "苏菜/淮扬菜", "苏菜/金陵菜", "苏菜/苏锡菜", "苏菜/徐海菜",
+                "浙菜/杭帮菜", "浙菜/宁波菜", "浙菜/绍兴菜", "浙菜/温州菜",
+                "闽菜/闽南菜", "闽菜/闽东菜", "闽菜/闽西菜", "闽菜/闽北菜", "闽菜/莆仙菜",
+                "湘菜/湘江流域", "湘菜/洞庭湖区", "湘菜/湘西山区",
+                "徽菜/徽州菜", "徽菜/沿江菜", "徽菜/皖北菜",
+                "京菜/北京", "东北菜/辽菜", "东北菜/吉菜", "东北菜/黑龙江菜",
+                "西北菜/陕菜", "西北菜/甘肃菜", "西北菜/新疆菜",
+                "云贵菜/滇菜", "云贵菜/黔菜", "赣菜/江西地方菜"
+            )
+            // 韩国：国家旅游局“地方特色美食33选”支持按城市与道地饮食继续归类。
+            regionalAreas("东亚", "韩国", "韩国料理",
+                "首尔与京畿道", "江原道", "忠清道", "全罗道", "庆尚道", "济州岛",
+                "釜山料理", "全州饮食", "安东饮食", "济州地方料理"
+            )
+            // 越南、泰国、印度尼西亚：以具有鲜明食材/烹饪传统的主要饮食区域为单位。
+            regionalAreas("东南亚", "越南", "越南料理", "北部饮食", "中部饮食", "南部饮食")
+            regionalAreas("东南亚", "泰国", "泰国料理", "北部兰纳料理", "东北部伊善料理", "中部泰式料理", "南部泰式料理")
+            regionalAreas("东南亚", "印度尼西亚", "印度尼西亚料理",
+                "苏门答腊/亚齐料理", "苏门答腊/巴东米南料理", "爪哇料理", "巽他料理",
+                "巴厘岛料理", "苏拉威西料理", "马鲁古群岛料理", "巴布亚地方料理"
+            )
+            regionalAreas("东南亚", "马来西亚", "马来西亚料理",
+                "马来半岛北部", "马来半岛南部", "东海岸料理", "沙巴料理", "砂拉越料理", "娘惹料理"
+            )
+            // 南亚：按官方旅游资料中的北、东、西、南、东北五大饮食区域。
+            regionalAreas("南亚", "印度", "印度料理",
+                "北印度料理", "东印度料理", "西印度料理", "南印度料理", "东北印度料理",
+                "旁遮普料理", "克什米尔料理", "拉贾斯坦料理", "古吉拉特料理", "孟加拉料理",
+                "奥迪沙料理", "海得拉巴德干料理", "喀拉拉料理", "泰米尔纳德料理", "果阿料理"
+            )
+            regionalAreas("南亚", "斯里兰卡", "斯里兰卡料理", "西南沿海料理", "北部泰米尔饮食", "中部高地饮食")
+            // 欧洲：以官方国家旅游机构所列的地方饮食传统为主要依据。
+            regionalAreas("西欧", "法国", "法国料理",
+                "布列塔尼", "诺曼底", "上法兰西", "大东部/阿尔萨斯", "勃艮第-弗朗什-孔泰",
+                "奥弗涅-罗讷-阿尔卑斯", "普罗旺斯-阿尔卑斯-蓝色海岸", "奥克西塔尼",
+                "新阿基坦", "卢瓦尔河地区", "中央-卢瓦尔河谷", "法兰西岛", "科西嘉"
+            )
+            regionalAreas("西欧", "德国", "德国料理",
+                "巴伐利亚", "施瓦本", "巴登", "法兰克尼亚", "萨克森", "图林根",
+                "柏林-勃兰登堡", "汉堡与北德", "莱茵兰", "萨尔兰"
+            )
+            regionalAreas("南欧", "意大利", "意大利料理",
+                "瓦莱达奥斯塔", "皮埃蒙特", "利古里亚", "伦巴第", "特伦蒂诺-上阿迪杰",
+                "威尼托", "弗留利-威尼斯朱利亚", "艾米利亚-罗马涅",
+                "托斯卡纳", "翁布里亚", "马尔凯", "拉齐奥",
+                "阿布鲁佐", "莫利塞", "坎帕尼亚", "普利亚", "巴西利卡塔",
+                "卡拉布里亚", "西西里", "撒丁岛"
+            )
+            regionalAreas("南欧", "西班牙", "西班牙料理",
+                "安达卢西亚", "阿拉贡", "阿斯图里亚斯", "巴利阿里群岛", "巴斯克地区",
+                "加那利群岛", "坎塔布里亚", "卡斯蒂利亚-莱昂", "卡斯蒂利亚-拉曼恰",
+                "加泰罗尼亚", "埃斯特雷马杜拉", "加利西亚", "拉里奥哈",
+                "马德里", "穆尔西亚", "纳瓦拉", "瓦伦西亚", "休达", "梅利利亚"
+            )
+            regionalAreas("西欧", "英国", "英国料理",
+                "英格兰/西南部", "英格兰/北部", "英格兰/东部", "英格兰/中部",
+                "苏格兰", "威尔士", "北爱尔兰"
+            )
+            regionalAreas("西欧", "爱尔兰", "爱尔兰料理", "伦斯特", "芒斯特", "康诺特", "阿尔斯特")
+            // 美洲：仅对有明显区域菜系、且能找到成体系资料的国家细分。
+            regionalAreas("北美", "墨西哥", "墨西哥料理",
+                "北部边境料理", "下加利福尼亚料理", "哈利斯科料理", "韦拉克鲁斯料理",
+                "普埃布拉料理", "瓦哈卡料理", "尤卡坦半岛料理", "墨西哥中部料理"
+            )
+            regionalAreas("北美", "美国", "美国料理",
+                "新英格兰料理", "中大西洋料理", "南部料理", "阿巴拉契亚料理",
+                "中西部料理", "西南部料理", "加利福尼亚料理", "太平洋西北料理", "夏威夷地方料理"
+            )
+            regionalAreas("南美洲", "秘鲁", "秘鲁料理",
+                "利马料理", "北部海岸料理", "南部海岸料理", "安第斯高地料理",
+                "阿雷基帕料理", "亚马逊料理", "新安第斯料理"
+            )
+            regionalAreas("南美洲", "巴西", "巴西料理",
+                "米纳斯吉拉斯料理", "巴伊亚料理", "东北部料理", "南部高乔料理",
+                "亚马逊料理", "圣保罗料理", "里约热内卢料理"
+            )
+            // 非洲与西亚只在存在清晰、可辨识饮食传统的国家/地区细分。
+            regionalAreas("北非", "摩洛哥", "摩洛哥料理", "马拉喀什料理", "菲斯料理", "塔吉料理传统", "大西洋沿岸料理")
+            regionalAreas("北非", "埃及", "埃及料理", "开罗与尼罗河三角洲", "亚历山大沿海料理", "上埃及料理")
+            regionalAreas("东非", "埃塞俄比亚", "埃塞俄比亚料理", "阿姆哈拉高地饮食", "提格雷饮食", "奥罗莫地方饮食")
+            regionalAreas("西亚", "土耳其", "土耳其料理",
+                "马尔马拉与色雷斯", "爱琴海沿岸", "地中海沿岸", "黑海沿岸",
+                "中安纳托利亚", "东安纳托利亚", "东南安纳托利亚"
+            )
+            regionalAreas("西亚", "伊朗", "伊朗料理",
+                "波斯湾沿岸", "吉兰与马赞德兰", "阿塞拜疆地区", "库尔德斯坦地区",
+                "呼罗珊地区", "设拉子与法尔斯"
+            )
+            regionalAreas("西亚", "黎巴嫩", "黎巴嫩料理", "贝鲁特料理", "黎巴嫩山地饮食", "南部地方饮食")
+            // 大洋洲：澳大利亚与新西兰具有可验证的州/岛屿饮食差异。
+            regionalAreas("澳大利亚与新西兰", "澳大利亚", "澳大利亚料理",
+                "新南威尔士", "维多利亚", "昆士兰", "南澳大利亚", "西澳大利亚",
+                "塔斯马尼亚", "北领地", "澳大利亚首都领地"
+            )
+            regionalAreas("澳大利亚与新西兰", "新西兰", "新西兰料理",
+                "北岛料理", "南岛料理", "毛利传统饮食"
+            )
+
+            // 迁移旧版错误层级：旧版把“东亚/北欧”等区域直接建在“传统菜系”下。
+            // 将旧分支整体并入洲别下的规范区域，递归合并同名节点并保留档案归属。
+            val traditionalRootId = findCategoryId("RECIPE", findCategoryId("RECIPE", null, "世界菜谱"), "传统菜系")
+            val continentRegions = mapOf(
+                "亚洲菜系" to listOf("东亚", "东南亚", "南亚", "中亚", "西亚"),
+                "欧洲菜系" to listOf("北欧", "西欧", "南欧", "东欧", "中欧", "巴尔干半岛", "波罗的海地区"),
+                "非洲菜系" to listOf("北非", "西非", "中非", "东非", "南部非洲", "印度洋岛屿"),
+                "美洲菜系" to listOf("北美", "中美洲", "加勒比", "南美洲"),
+                "大洋洲菜系" to listOf("澳大利亚与新西兰", "美拉尼西亚", "密克罗尼西亚", "波利尼西亚"),
+            )
+            if (traditionalRootId != null) {
+                continentRegions.forEach { (continentName, regions) ->
+                    val continentId = findCategoryId("RECIPE", traditionalRootId, continentName) ?: return@forEach
+                    regions.forEach { regionName ->
+                        val canonicalRegionId = findCategoryId("RECIPE", continentId, regionName) ?: return@forEach
+                        val misplacedRegionId = findCategoryId("RECIPE", traditionalRootId, regionName)
+                        if (misplacedRegionId != null && misplacedRegionId != canonicalRegionId) {
+                            mergeCategoryTree(misplacedRegionId, canonicalRegionId)
+                            db.execSQL(
+                                "UPDATE archive_category SET parent_id = ?, status = 'ARCHIVED', updated_at = ?, " +
+                                    "revision = revision + 1 WHERE id = ?",
+                                arrayOf(canonicalRegionId, now, misplacedRegionId),
+                            )
+                        }
+                    }
+                }
+            }
 
             // 跨地域传统饮食文化、现代原创料理及历史特殊饮食。
             recipePath("世界菜谱", "传统饮食文化")
@@ -1597,6 +1818,8 @@ class ArchiveCategorySeeder
         private fun <T> Cursor.useRows(block: (Cursor) -> T): T = use(block)
 
         private companion object {
+            const val RECIPE_TREE_VERSION_KEY = "recipe_category_tree_version"
+            const val RECIPE_TREE_VERSION = "2"
             const val INVENTORY_PRESET_KEY = "inventory_category_preset_version"
             const val INVENTORY_PRESET_VERSION = "1"
             const val TEST_BATCH = "UI-CATEGORY-TEST-V1"
