@@ -160,15 +160,20 @@ class PendingStockViewModel @Inject constructor(
         }
     }
 
-    fun confirm() {
+    fun confirm(selectedItemIds: Set<String> = emptySet()) {
         if (_uiState.value.isSaving) return
         val state = _uiState.value
-        val incomplete = state.items.firstOrNull { it.unallocatedQuantity > 1e-9 }
+        val itemsToConfirm = if (selectedItemIds.isEmpty()) state.items else state.items.filter { it.id in selectedItemIds }
+        if (itemsToConfirm.isEmpty()) {
+            _uiState.update { it.copy(error = "请先选择需要入库的商品。") }
+            return
+        }
+        val incomplete = itemsToConfirm.firstOrNull { it.unallocatedQuantity > 1e-9 }
         if (incomplete != null) {
             _uiState.update { it.copy(incompleteItemId = incomplete.id) }
             return
         }
-        val missingLocation = state.items.firstOrNull { item -> item.allocations.any { it.locationId.isNullOrBlank() } }
+        val missingLocation = itemsToConfirm.firstOrNull { item -> item.allocations.any { it.locationId.isNullOrBlank() } }
         if (missingLocation != null) {
             val allocation = missingLocation.allocations.first { it.locationId.isNullOrBlank() }
             _uiState.update {
@@ -181,7 +186,7 @@ class PendingStockViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null) }
-            when (val result = confirmPendingStock()) {
+            when (val result = confirmPendingStock(selectedItemIds.takeIf { it.isNotEmpty() })) {
                 is Outcome.Success -> _uiState.update { it.copy(isSaving = false, completed = true) }
                 is Outcome.Failure -> _uiState.update {
                     it.copy(isSaving = false, error = InventoryErrorMessages.describe(result.error))
@@ -218,7 +223,7 @@ fun PendingStockRoute(
         onConfirmDelete = viewModel::confirmDelete,
         onClear = viewModel::clear,
         onSaveDates = viewModel::saveAllocations,
-        onConfirm = viewModel::confirm,
+        onConfirm = { selectedIds -> viewModel.confirm(selectedIds) },
         onDismissIncomplete = viewModel::dismissIncomplete,
         onDismissMissingLocation = viewModel::dismissMissingLocation,
     )
@@ -234,13 +239,14 @@ private fun PendingStockScreen(
     onConfirmDelete: () -> Unit,
     onClear: () -> Unit,
     onSaveDates: (String, List<PendingStockDateAllocation>) -> Unit,
-    onConfirm: () -> Unit,
+    onConfirm: (Set<String>) -> Unit,
     onDismissIncomplete: () -> Unit,
     onDismissMissingLocation: () -> Unit,
 ) {
     var editingItem by remember { mutableStateOf<PendingStockEntry?>(null) }
     var selectedItemIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showBulkDateSheet by remember { mutableStateOf(false) }
+    var showClearConfirmation by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PageHeader(
@@ -266,6 +272,13 @@ private fun PendingStockScreen(
                     modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal),
                 )
                 CulinaryRule()
+                Text(
+                    if (selectedItemIds.isEmpty()) "长按商品可进入选择模式；未选择时将检查并入库全部商品"
+                    else "已选择 ${selectedItemIds.size} 项；确认入库仅处理所选商品",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal, vertical = CulinarySpacing.xs),
+                )
                 if (selectedItemIds.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(
@@ -356,17 +369,37 @@ private fun PendingStockScreen(
                 ) {
                     CulinaryTextButton(
                         text = "清空清单",
-                        onClick = onClear,
+                        onClick = { showClearConfirmation = true },
                         enabled = state.items.isNotEmpty() && !state.isSaving,
                     )
                     CulinaryTextButton(
-                        text = if (state.isSaving) "正在入库" else "确认入库",
-                        onClick = onConfirm,
+                        text = if (state.isSaving) "正在入库" else if (selectedItemIds.isEmpty()) "全部入库" else "入库所选 ${selectedItemIds.size} 项",
+                        onClick = { onConfirm(selectedItemIds) },
                         enabled = state.items.isNotEmpty() && !state.isSaving,
                     )
                 }
             }
         }
+    }
+
+    if (showClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmation = false },
+            title = { Text("清空待入库清单？") },
+            text = {
+                Text("将移除清单中的全部商品及其生产日期分配信息。此操作不会删除正式库存档案，也不会改变现有库存数量。")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearConfirmation = false
+                    onClear()
+                    selectedItemIds = emptySet()
+                }) { Text("确认清空", color = CulinaryColorScheme.current.danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirmation = false }) { Text("取消") }
+            },
+        )
     }
 
     editingItem?.let { item ->

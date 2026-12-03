@@ -18,9 +18,13 @@ class ConfirmPendingStockUseCase(
     private val archiveRepository: InventoryArchiveRepository,
     private val transactionRunner: TransactionRunner,
 ) {
-    suspend operator fun invoke(): Outcome<List<ReceiptResult>> =
+    suspend operator fun invoke(itemIds: Set<String>? = null): Outcome<List<ReceiptResult>> =
         transactionRunner.write {
-            val items = pending.list()
+            val allItems = pending.list()
+            val items = if (itemIds.isNullOrEmpty()) allItems else allItems.filter { it.id in itemIds }
+            if (items.isEmpty()) {
+                return@write Outcome.failure(CulinaryError.Validation("pending_stock", "没有可入库的商品"))
+            }
             if (items.isEmpty()) {
                 return@write Outcome.failure(CulinaryError.Validation("pending_stock", "待入库清单为空"))
             }
@@ -71,7 +75,7 @@ class ConfirmPendingStockUseCase(
                     }
                 }
             }
-            pending.clear()
+            items.forEach { pending.delete(it.id) }
             Outcome.success(results)
         }.flatMap { it }
 
