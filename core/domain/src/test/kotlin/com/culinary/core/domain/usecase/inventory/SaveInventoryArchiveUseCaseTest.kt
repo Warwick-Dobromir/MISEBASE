@@ -40,6 +40,59 @@ class SaveInventoryArchiveUseCaseTest {
     }
 
     @Test
+    fun `persists third level issue unit configuration`() = runBlocking {
+        val repository = FakeInventoryArchiveRepository()
+        val useCase = SaveInventoryArchiveUseCase(
+            repository = repository,
+            categoryRepository = EmptyArchiveCategoryRepository,
+            idGenerator = IdGenerator { "archive-issue-unit" },
+            clock = TestClock,
+        )
+
+        val result = useCase(
+            InventoryArchive(
+                id = "",
+                name = "药片",
+                stockUnit = Gram,
+                issueUnitId = "unit-piece",
+                issueUnitSymbol = "粒",
+                issueUnitsPerStockUnit = 7.0,
+            ),
+        )
+
+        assertThat(result).isInstanceOf(Outcome.Success::class.java)
+        val saved = repository.archives.getValue("archive-issue-unit")
+        assertThat(saved.issueUnitId).isEqualTo("unit-piece")
+        assertThat(saved.issueUnitSymbol).isEqualTo("粒")
+        assertThat(saved.issueUnitsPerStockUnit).isWithin(1e-9).of(7.0)
+    }
+
+    @Test
+    fun `keeps two level measurement when issue unit is not configured`() = runBlocking {
+        val repository = FakeInventoryArchiveRepository()
+        val useCase = SaveInventoryArchiveUseCase(
+            repository = repository,
+            categoryRepository = EmptyArchiveCategoryRepository,
+            idGenerator = IdGenerator { "archive-two-level" },
+            clock = TestClock,
+        )
+
+        val result = useCase(
+            InventoryArchive(
+                id = "",
+                name = "普通食材",
+                stockUnit = Gram,
+            ),
+        )
+
+        assertThat(result).isInstanceOf(Outcome.Success::class.java)
+        val saved = repository.archives.getValue("archive-two-level")
+        assertThat(saved.issueUnitId).isNull()
+        assertThat(saved.issueUnitSymbol).isNull()
+        assertThat(saved.issueUnitsPerStockUnit).isNull()
+    }
+
+    @Test
     fun `persists default shelf life value and unit`() = runBlocking {
         val repository = FakeInventoryArchiveRepository()
         val useCase = SaveInventoryArchiveUseCase(
