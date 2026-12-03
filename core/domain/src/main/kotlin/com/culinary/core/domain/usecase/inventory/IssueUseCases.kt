@@ -517,11 +517,10 @@ class BuildRecipeIssuePlanUseCase(
         val converted =
             when (
                 val result =
-                    ArchiveQuantityConverter(unitRepository, unitConverter).convert(
+                    ArchiveQuantityConverter(unitRepository, unitConverter).convertForArchive(
                         quantity,
-                        archive.stockUnit,
+                        archive,
                         links,
-                        archiveUnitConversion = archive.unitConversion,
                     )
             ) {
                 is Outcome.Failure -> return result.error
