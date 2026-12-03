@@ -28,7 +28,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Format app and core data Kotlin sources
-        run: ./gradlew :app:ktlintFormat :core:data:ktlintFormat --no-daemon
+        run: ./gradlew :app:ktlintFormat :core:data:ktlintFormat --no-daemon --continue || true
 
       - name: Commit formatting-only changes
         run: |
