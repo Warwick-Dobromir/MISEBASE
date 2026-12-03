@@ -28,6 +28,7 @@ data class SettingsUiState(
     val recycleBinItems: List<RecycleBinItem> = emptyList(),
     val recycleBinMessage: String? = null,
     val failureLogs: List<FailureLogEntry> = emptyList(),
+    val selectedContentPackageName: String? = null,
 )
 
 sealed interface SeedActionState {
