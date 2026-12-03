@@ -389,12 +389,31 @@ private fun RecipeHeroHeader(
         Spacer(modifier = Modifier.height(CulinarySpacing.sm))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md),
         ) {
-            RecipeMetric("标准产量", listOf(yieldAmount, yieldUnit).filter { it.isNotBlank() && it != "—" }.joinToString(" ").ifBlank { "—" }, Modifier.weight(1f))
-            RecipeMetric("最小制作范围", listOf(minRangeAmount, minRangeUnit).filter { it.isNotBlank() && it != "—" }.joinToString(" ").ifBlank { "—" }, Modifier.weight(1f))
-            RecipeMetric("准备时间", recipe.prepMinutes?.let { it.toString() + " 分钟" } ?: "—", Modifier.weight(1f))
-            RecipeMetric("烹饪时间", recipe.cookMinutes?.let { it.toString() + " 分钟" } ?: "—", Modifier.weight(1f))
+            RecipeMetric(
+                "标准产量",
+                listOf(yieldAmount, yieldUnit).filter { it.isNotBlank() && it != "—" }.joinToString(" ").ifBlank { "—" },
+                Modifier.weight(1f),
+            )
+            RecipeMetric(
+                "准备时间",
+                recipe.prepMinutes?.let { it.toString() + " 分钟" } ?: "—",
+                Modifier.weight(1f),
+            )
+            RecipeMetric(
+                "烹饪时间",
+                recipe.cookMinutes?.let { it.toString() + " 分钟" } ?: "—",
+                Modifier.weight(1f),
+            )
+        }
+        if (minRangeAmount != "—") {
+            Spacer(modifier = Modifier.height(CulinarySpacing.xs))
+            Text(
+                text = "最小制作范围 · " + listOf(minRangeAmount, minRangeUnit).filter { it.isNotBlank() && it != "—" }.joinToString(" "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Spacer(modifier = Modifier.height(CulinarySpacing.md))
     }
