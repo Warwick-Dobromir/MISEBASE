@@ -374,7 +374,8 @@ class CookingViewModel
         fun previous() {
             val state = _uiState.value
             if (state.finished || state.blockingStep != null) return
-            val previousIndex = state.index - 1\n            if (previousIndex < 0) return
+            val previousIndex = state.index - 1
+            if (previousIndex < 0) return
             if (state.isRunning) pause()
             goTo(previousIndex)
         }
