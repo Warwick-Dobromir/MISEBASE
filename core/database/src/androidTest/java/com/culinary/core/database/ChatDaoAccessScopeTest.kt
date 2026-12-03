@@ -21,11 +21,13 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ChatDaoAccessScopeTest {
     @Test
-    fun directChatsRemainGlobalAndWorkspaceHistoryIsHiddenAfterMembershipEnds() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val database = Room.inMemoryDatabaseBuilder(context, CulinaryDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
+    fun directChatsRemainGlobalAndWorkspaceHistoryIsHiddenAfterMembershipEnds() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val database =
+                Room.inMemoryDatabaseBuilder(context, CulinaryDatabase::class.java)
+                    .allowMainThreadQueries()
+                    .build()
 
         try {
             val identityDao = database.identityDao()
