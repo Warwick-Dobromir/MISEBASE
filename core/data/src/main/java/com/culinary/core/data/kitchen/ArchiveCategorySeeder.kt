@@ -137,17 +137,24 @@ class ArchiveCategorySeeder
                     }
                     "INGREDIENT" -> {
                         if (raw == "食材") return null
+                        val isDairyOrEgg = raw.contains("乳") || raw.contains("蛋") || raw.contains("奶") || raw.contains("芝士") || raw.contains("黄油")
+                        val isMeatOrSeafood = raw.contains("肉") || raw.contains("禽") || raw.contains("水产") || raw.contains("海鲜")
+                        val isPlant = raw.contains("蔬") || raw.contains("水果") || raw.contains("香草") || raw.contains("菌")
+                        val isBeverage = raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") || raw.contains("茶")
+                        val isDryGoods = listOf("粮", "干货", "调味", "香料", "豆类", "谷物", "淀粉", "面粉", "坚果")
+                            .any(raw::contains)
+                        if (!isDairyOrEgg && !isMeatOrSeafood && !isPlant && !isBeverage && !isDryGoods) return null
                         val root = when {
-                            raw.contains("乳") || raw.contains("蛋") || raw.contains("奶") || raw.contains("芝士") || raw.contains("黄油") || raw.contains("肉") || raw.contains("禽") || raw.contains("水产") || raw.contains("海鲜") -> "动物性食材"
-                            raw.contains("蔬") || raw.contains("水果") || raw.contains("香草") || raw.contains("菌") -> "植物性食材"
-                            raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") || raw.contains("茶") -> "饮品原料"
+                            isDairyOrEgg || isMeatOrSeafood -> "动物性食材"
+                            isPlant -> "植物性食材"
+                            isBeverage -> "饮品原料"
                             else -> "基础干货与调味"
                         }
                         val middle = when {
-                            raw.contains("乳") || raw.contains("蛋") || raw.contains("奶") || raw.contains("芝士") || raw.contains("黄油") -> "乳制品与蛋类"
-                            raw.contains("肉") || raw.contains("禽") || raw.contains("水产") || raw.contains("海鲜") -> "肉类与水产"
-                            raw.contains("蔬") || raw.contains("水果") || raw.contains("香草") || raw.contains("菌") -> "蔬果与香草"
-                            raw.contains("酒") || raw.contains("饮品") || raw.contains("咖啡") || raw.contains("茶") -> "酒水与调饮原料"
+                            isDairyOrEgg -> "乳制品与蛋类"
+                            isMeatOrSeafood -> "肉类与水产"
+                            isPlant -> "蔬果与香草"
+                            isBeverage -> "酒水与调饮原料"
                             else -> "粮食、干货与调味"
                         }
                         val leaf = if (raw == middle && middle == "酒水与调饮原料") "调酒基底与辅料" else if (raw == middle) "其他" else raw
@@ -160,15 +167,27 @@ class ArchiveCategorySeeder
                         "COMPONENT", "组件" -> Path("菜品组成", "组件", "组件档案")
                         "DISH", "菜品" -> Path("完整菜品", "菜品", "菜品档案")
                         "OTHER", "其他" -> Path("其他菜谱", "其他", "其他档案")
-                        else -> Path("其他菜谱", "其他", raw)
+                        else -> null
                     }
                     "COCKTAIL" -> when (raw) {
                         "含酒精饮品", "无酒精饮品" -> null
-                        else -> if (raw.contains("无酒精")) Path("无酒精饮品", "无酒精特调", raw)
-                        else Path("含酒精饮品", "经典与原创", raw)
+                        "经典搅拌酒", "酸味鸡尾酒", "气泡长饮", "咖啡鸡尾酒" ->
+                            Path("含酒精饮品", "经典与原创", raw)
+                        "气泡与果饮", "无酒精特调" -> Path("无酒精饮品", "无酒精特调", raw)
+                        else -> null
                     }
-                    "SEASONAL_MENU" -> if (raw == "当季菜单") null else if (raw.matches(Regex("\\d{4}"))) Path("年度菜单", raw, "季节菜单") else Path("年度菜单", "未指定年份", raw)
-                    "HISTORICAL_MENU" -> if (raw == "历史菜单") null else if (raw.matches(Regex("\\d{4}"))) Path("历史归档", raw, "季节菜单") else Path("历史归档", "未指定年份", raw)
+                    "SEASONAL_MENU" -> when {
+                        raw == "当季菜单" || raw == "年度菜单" -> null
+                        raw.matches(Regex("\\d{4}")) -> Path("年度菜单", raw, "季节菜单")
+                        raw in setOf("春季", "夏季", "秋季", "冬季") -> Path("年度菜单", "未指定年份", raw)
+                        else -> null
+                    }
+                    "HISTORICAL_MENU" -> when {
+                        raw == "历史菜单" || raw == "历史归档" -> null
+                        raw.matches(Regex("\\d{4}")) -> Path("历史归档", raw, "季节菜单")
+                        raw in setOf("春季", "夏季", "秋季", "冬季") -> Path("历史归档", "未指定年份", raw)
+                        else -> null
+                    }
                     else -> null
                 }
             }
