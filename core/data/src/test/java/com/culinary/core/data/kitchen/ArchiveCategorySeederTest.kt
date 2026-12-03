@@ -160,6 +160,29 @@ class ArchiveCategorySeederTest {
         }
 
     @Test
+    fun `seasonal migration matches persisted NFKC normalized names before moving legacy nodes`() =
+        runBlocking {
+            insertLibraryCategory("legacy-seasonal-root", "SEASONAL_MENU", null, "当季菜单")
+            database.openHelper.writableDatabase.execSQL(
+                "INSERT INTO archive_category " +
+                    "(id, library, parent_id, name, normalized_name, english_name, sort_order, status, " +
+                    "test_batch, created_at, updated_at, revision) " +
+                    "VALUES (?, 'SEASONAL_MENU', ?, ?, ?, NULL, 0, 'ACTIVE', NULL, ?, ?, 1)",
+                arrayOf("legacy-seasonal-year", "legacy-seasonal-root", "２０２６", "2026", NOW, NOW),
+            )
+
+            val result = seeder.ensureSeeded()
+
+            assertThat(result).isInstanceOf(Outcome.Success::class.java)
+            val canonicalRoot = categoryId("SEASONAL_MENU", null, "年度菜单")
+            val canonicalYear = categoryId("SEASONAL_MENU", canonicalRoot, "2026")
+            assertThat(canonicalRoot).isNotNull()
+            assertThat(canonicalYear).isNotNull()
+            assertThat(parentOf("legacy-seasonal-year")).isEqualTo(canonicalYear)
+            assertThat(categoryStatus("SEASONAL_MENU", "当季菜单")).isEqualTo("ARCHIVED")
+        }
+
+    @Test
     fun `test batch cleanup deletes duplicate sibling names bottom up`() =
         runBlocking {
             insertTestBatchCategory("batch-root-a", null, "临时根甲")
