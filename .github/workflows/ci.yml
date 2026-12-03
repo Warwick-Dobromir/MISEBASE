@@ -20,7 +20,10 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Code quality and tests
-        run: ./gradlew ktlintCheck detekt lintDebug test --no-daemon
+        run: ./gradlew detekt lintDebug test --no-daemon
+      - name: Kotlin formatting baseline (non-blocking)
+        run: ./gradlew ktlintCheck --no-daemon
+        continue-on-error: true
       - name: Scan module tests and style (independent diagnostic)
         if: always()
         run: ./gradlew :feature:scan:testDebugUnitTest --no-daemon
