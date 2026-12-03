@@ -44,6 +44,8 @@ import com.culinary.core.domain.model.Recipe
 import com.culinary.core.domain.model.RecipeCategory
 import com.culinary.core.domain.model.RecipeComponent
 import com.culinary.core.domain.model.RecipeId
+import com.culinary.core.domain.model.RecipeImageOwner
+import com.culinary.core.domain.model.RecipeImageRole
 import com.culinary.core.domain.model.RecipeVersion
 import com.culinary.core.domain.model.RecipeVersionId
 import com.culinary.core.domain.model.Sauce
@@ -55,6 +57,7 @@ import com.culinary.core.domain.model.VersionStatus
 import com.culinary.core.domain.repository.IngredientRepository
 import com.culinary.core.domain.repository.KitchenReferenceRepository
 import com.culinary.core.domain.repository.RecipeRepository
+import com.culinary.core.domain.repository.RecipeImageRepository
 import com.culinary.core.domain.repository.SauceRepository
 import com.culinary.core.domain.repository.UnitRepository
 import com.culinary.core.domain.rule.common.NameText
@@ -78,6 +81,7 @@ class KitchenSeedImporter
     @Inject
     constructor(
         private val seedReader: KitchenSeedReader,
+        private val recipeImageRepository: RecipeImageRepository,
         private val ingredientRepository: IngredientRepository,
         private val sauceRepository: SauceRepository,
         private val recipeRepository: RecipeRepository,
@@ -145,6 +149,7 @@ class KitchenSeedImporter
                         )
 
                     existingVersion == seed.version -> {
+                        ensureRecipeImages(seed.recipes)
                         when (val supplemental = ensureSupplementalSeeds()) {
                             is Outcome.Success -> Outcome.success(
                                 KitchenSeedImportResult(imported = false, version = seed.version, counts = status().counts),
@@ -225,6 +230,7 @@ class KitchenSeedImporter
                 }
             return when (result) {
                 is Outcome.Success -> {
+                    ensureRecipeImages(seed.recipes)
                     when (val supplemental = ensureSupplementalSeeds()) {
                         is Outcome.Failure -> return supplemental
                         is Outcome.Success -> Unit
@@ -258,6 +264,79 @@ class KitchenSeedImporter
                 }
             }
         }
+
+        /**
+         * Persist bundled seed photos through the existing recipe image repository.
+         * Images are stored locally, so recipe detail and cooking mode work offline.
+         * Existing photos are left untouched to keep startup idempotent.
+         */
+        private suspend fun ensureRecipeImages(recipes: List<KitchenSeedRecipe>) {
+            recipes.forEach { item ->
+                val recipeId = seedRecordId(item.seedId)
+                val recipeVersionId = seedRecordId("${item.seedId}:V1")
+                val primaryExists =
+                    recipeImageRepository.listForRecipe(recipeId)
+                        .any { it.role == RecipeImageRole.PRIMARY }
+                if (!primaryExists) {
+                    item.heroImage?.let { image ->
+                        val bytes = seedReader.readAsset(image.assetPath)
+                        if (bytes != null) {
+                            when (
+                                val result = recipeImageRepository.add(
+                                    owner = RecipeImageOwner.RECIPE,
+                                    ownerId = recipeId,
+                                    role = RecipeImageRole.PRIMARY,
+                                    stepNo = null,
+                                    bytes = bytes,
+                                    mimeType = imageMimeType(image.assetPath),
+                                )
+                            ) {
+                                is Outcome.Success -> Unit
+                                is Outcome.Failure ->
+                                    logger.warn(
+                                        "recipe_seed_hero_image_failed",
+                                        null,
+                                        mapOf("seedId" to item.seedId, "asset" to image.assetPath, "error" to result.error.toString()),
+                                    )
+                            }
+                        }
+                    }
+                }
+
+                val existingSteps =
+                    recipeImageRepository.listForVersion(recipeVersionId)
+                        .filter { it.role == RecipeImageRole.PROCESS }
+                        .mapNotNull { it.stepNo }
+                        .toSet()
+                item.stepImages.filterNot { it.stepNo in existingSteps }.forEach { stepImage ->
+                    val bytes = seedReader.readAsset(stepImage.image.assetPath) ?: return@forEach
+                    when (
+                        val result = recipeImageRepository.add(
+                            owner = RecipeImageOwner.RECIPE_VERSION,
+                            ownerId = recipeVersionId,
+                            role = RecipeImageRole.PROCESS,
+                            stepNo = stepImage.stepNo,
+                            bytes = bytes,
+                            mimeType = imageMimeType(stepImage.image.assetPath),
+                        )
+                    ) {
+                        is Outcome.Success -> Unit
+                        is Outcome.Failure ->
+                            logger.warn(
+                                "recipe_seed_step_image_failed",
+                                null,
+                                mapOf("seedId" to item.seedId, "stepNo" to stepImage.stepNo, "asset" to stepImage.image.assetPath, "error" to result.error.toString()),
+                            )
+                    }
+                }
+            }
+        }
+
+        private fun seedRecordId(seedId: String): String =
+            UUID.nameUUIDFromBytes("$ID_NAMESPACE:$seedId".toByteArray(Charsets.UTF_8)).toString()
+
+        private fun imageMimeType(path: String): String =
+            if (path.endsWith(".png", ignoreCase = true)) "image/png" else "image/jpeg"
 
         private suspend fun clearSeedRows() {
             // 计划明细会引用菜谱版本；必须先删除计划及其明细，再清理菜谱种子。
@@ -577,6 +656,10 @@ class KitchenSeedImporter
                             category = RecipeCategory.valueOf(item.category),
                             status = EntityStatus.ACTIVE,
                             englishName = item.englishName,
+                            cuisine = item.cuisine,
+                            description = item.description,
+                            prepMinutes = item.prepMinutes,
+                            cookMinutes = item.cookMinutes,
                             allergenNotes = item.allergenNotes,
                             ingredientSummary = item.ingredientText,
                             seedId = item.seedId,
