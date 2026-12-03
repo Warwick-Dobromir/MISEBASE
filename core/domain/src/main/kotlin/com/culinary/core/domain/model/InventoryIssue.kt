@@ -99,6 +99,7 @@ data class IssueSlipLine(
     val quantity: Double,
     val unitSymbol: String,
     val enteredQuantity: Double? = null,
+    val enteredUnitId: String? = null,
     val enteredUnitSymbol: String? = null,
     val role: IssueRole = IssueRole.INGREDIENT,
 )
