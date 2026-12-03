@@ -4,6 +4,7 @@ import com.culinary.core.common.CulinaryError
 import com.culinary.core.common.Outcome
 import com.culinary.core.domain.model.ArchiveProductLink
 import com.culinary.core.domain.model.IngredientId
+import com.culinary.core.domain.model.InventoryArchive
 import com.culinary.core.domain.model.Quantity
 import com.culinary.core.domain.model.Unit
 import com.culinary.core.domain.model.UnitId
@@ -150,6 +151,96 @@ class ArchiveQuantityConverter(
                 ?: links.map { it.product.ingredientId }.distinct().singleOrNull()
         val conversions = ingredientId?.let { unitRepository.conversionsFor(it) }.orEmpty()
         return unitConverter.convert(quantity, target, conversions, ingredientId)
+    }
+
+    /**
+     * Converts an archive operation into its persisted stock unit.
+     *
+     * With three-level measurement enabled, the issue unit becomes the conversion
+     * reference: purchase/package quantities are first resolved in issue units, then
+     * converted back to the archive's original stock unit for batch and ledger storage.
+     * Without an issue unit, the legacy stock-unit conversion path is unchanged.
+     */
+    suspend fun convertForArchive(
+        quantity: Quantity,
+        archive: InventoryArchive,
+        links: List<ArchiveProductLink>,
+        sourceProductId: String? = null,
+    ): Outcome<Quantity> {
+        val issueUnitId = archive.issueUnitId
+        if (issueUnitId.isNullOrBlank()) {
+            return convert(
+                quantity = quantity,
+                target = archive.stockUnit,
+                links = links,
+                sourceProductId = sourceProductId,
+                archiveUnitConversion = archive.unitConversion,
+            )
+        }
+
+        val factor = archive.issueUnitsPerStockUnit
+            ?: return Outcome.failure(
+                CulinaryError.Validation(
+                    field = "issueUnitsPerStockUnit",
+                    rule = "三级计量已启用，但领用单位换算未配置",
+                ),
+            )
+        if (!factor.isFinite() || factor <= 0.0) {
+            return Outcome.failure(
+                CulinaryError.Validation(
+                    field = "issueUnitsPerStockUnit",
+                    rule = "领用单位换算必须是大于 0 的有效数字",
+                ),
+            )
+        }
+
+        // A quantity already expressed in the persisted stock unit is unambiguous.
+        // Validate an explicitly selected product link before preserving that quantity.
+        if (quantity.unit.id == archive.stockUnit.id) {
+            if (sourceProductId != null && links.none { it.product.id.value == sourceProductId }) {
+                return Outcome.failure(
+                    CulinaryError.Validation(
+                        field = "sourceProductId",
+                        rule = "所选采购商品未关联当前库存档案，不能使用其包装换算关系",
+                    ),
+                )
+            }
+            return Outcome.success(Quantity(quantity.amount, archive.stockUnit))
+        }
+
+        val issueUnit = unitRepository.find(UnitId(issueUnitId))
+            ?: return Outcome.failure(CulinaryError.NotFound("unit", issueUnitId))
+
+        // Product links express package-to-stock-unit ratios. Scale those ratios into
+        // package-to-issue-unit ratios before resolving the operation.
+        val issueUnitLinks = links.map { link ->
+            link.copy(conversionRatio = link.conversionRatio * factor)
+        }
+        val inIssueUnits = when (
+            val result = convert(
+                quantity = quantity,
+                target = issueUnit,
+                links = issueUnitLinks,
+                sourceProductId = sourceProductId,
+                archiveUnitConversion = archive.unitConversion,
+            )
+        ) {
+            is Outcome.Failure -> return result
+            is Outcome.Success -> result.value
+        }
+        val stockAmount = BigDecimal.valueOf(inIssueUnits.amount)
+            .divide(BigDecimal.valueOf(factor), 12, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toDouble()
+        if (!stockAmount.isFinite() || stockAmount <= 0.0) {
+            return Outcome.failure(
+                CulinaryError.Validation(
+                    field = "quantity",
+                    rule = "三级单位折算为库存单位后的数量无效",
+                ),
+            )
+        }
+        return Outcome.success(Quantity(stockAmount, archive.stockUnit))
     }
 
     private data class ConversionResolution(
