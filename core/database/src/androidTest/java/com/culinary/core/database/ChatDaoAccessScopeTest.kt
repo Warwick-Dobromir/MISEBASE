@@ -29,7 +29,7 @@ class ChatDaoAccessScopeTest {
                     .inMemoryDatabaseBuilder(context, CulinaryDatabase::class.java)
                     .allowMainThreadQueries()
                     .build()
-    
+
             try {
                 val identityDao = database.identityDao()
                 val chatDao = database.chatDao()
@@ -71,7 +71,7 @@ class ChatDaoAccessScopeTest {
                         ),
                     ),
                 )
-    
+
                 val conversations = listOf(
                     ChatConversationEntity("direct", "DIRECT", null, null, null, "account-1", 1, 1, "direct-key"),
                     ChatConversationEntity("org-a-global", "WORKSPACE_GROUP", "Org A", "org-a", null, "account-1", 1, 1, null),
@@ -100,25 +100,25 @@ class ChatDaoAccessScopeTest {
                         failureCode = null,
                     ),
                 )
-    
+
                 val storeAConversationIds = chatDao.observeConversations("account-1", "org-a", "store-a")
                     .first()
                     .map { it.conversation.conversationId }
                     .toSet()
                 assertEquals(setOf("direct", "org-a-global", "org-a-store-a"), storeAConversationIds)
-    
+
                 val storeBConversationIds = chatDao.observeConversations("account-1", "org-a", "store-b")
                     .first()
                     .map { it.conversation.conversationId }
                     .toSet()
                 assertEquals(setOf("direct", "org-a-global"), storeBConversationIds)
-    
+
                 val otherOrganizationIds = chatDao.observeConversations("account-1", "org-b", "store-b2")
                     .first()
                     .map { it.conversation.conversationId }
                     .toSet()
                 assertEquals(setOf("direct"), otherOrganizationIds)
-    
+
                 identityDao.putMemberships(
                     listOf(
                         IdentityMembershipEntity(
@@ -132,13 +132,13 @@ class ChatDaoAccessScopeTest {
                         ),
                     ),
                 )
-    
+
                 val afterLeaving = chatDao.observeConversations("account-1", "org-a", "store-a")
                     .first()
                     .map { it.conversation.conversationId }
                     .toSet()
                 assertEquals(setOf("direct"), afterLeaving)
-    
+
                 val hiddenGroupMessages = chatDao.observeMessages(
                     conversationId = "org-a-global",
                     accountId = "account-1",
