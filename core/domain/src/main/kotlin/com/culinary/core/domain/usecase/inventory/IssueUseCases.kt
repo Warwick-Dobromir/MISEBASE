@@ -42,6 +42,9 @@ data class IssueIntentItem(
     val role: IssueRole,
     val quantity: Double,
     val manualBatchId: String? = null,
+    val enteredQuantity: Double? = null,
+    val enteredUnitId: String? = null,
+    val enteredUnitSymbol: String? = null,
 )
 
 /** 出库意图：确认时在事务内重新按 FIFO 分配，避免使用过期计划。 */
@@ -156,17 +159,29 @@ class BuildManualIssuePlanUseCase(
                 is Outcome.Success -> result.value
             }
         val converted =
-            when (
-                val result =
-                    ArchiveQuantityConverter(unitRepository, unitConverter).convert(
-                        Quantity(quantity, unit),
-                        archive.stockUnit,
-                        links,
+            if (archive.issueUnitId != null) {
+                if (unit.id.value != archive.issueUnitId) {
+                    return Outcome.failure(CulinaryError.Validation(field = "unitId", rule = "该档案必须使用设置的领用单位出库"))
+                }
+                val factor = archive.issueUnitsPerStockUnit
+                    ?: return Outcome.failure(CulinaryError.Validation(field = "issueUnitsPerStockUnit", rule = "领用换算未配置"))
+                val stockAmount = java.math.BigDecimal.valueOf(quantity)
+                    .divide(java.math.BigDecimal.valueOf(factor), 12, java.math.RoundingMode.HALF_UP)
+                    .stripTrailingZeros().toDouble()
+                if (!stockAmount.isFinite() || stockAmount <= 0.0) {
+                    return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "领用数量换算结果无效"))
+                }
+                Quantity(stockAmount, archive.stockUnit)
+            } else {
+                when (
+                    val result = ArchiveQuantityConverter(unitRepository, unitConverter).convert(
+                        Quantity(quantity, unit), archive.stockUnit, links,
                         archiveUnitConversion = archive.unitConversion,
                     )
-            ) {
-                is Outcome.Failure -> return result
-                is Outcome.Success -> result.value
+                ) {
+                    is Outcome.Failure -> return result
+                    is Outcome.Success -> result.value
+                }
             }
         val allocations =
             when (
@@ -193,6 +208,8 @@ class BuildManualIssuePlanUseCase(
                 unit = archive.stockUnit,
                 required = converted.amount,
                 allocations = allocations,
+                enteredQuantity = quantity.takeIf { archive.issueUnitId != null },
+                enteredUnitSymbol = unit.symbol.takeIf { archive.issueUnitId != null },
             )
         return Outcome.success(
             IssuePlan(type = IssueType.MANUAL, lines = listOf(line)),
