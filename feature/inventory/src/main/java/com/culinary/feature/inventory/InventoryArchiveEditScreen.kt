@@ -318,7 +318,7 @@ class ArchiveEditViewModel
                         val legacyGenerated = generateDefaultArchiveConversion(
                             saved.purchaseSpecification.orEmpty(),
                             saved.purchaseUnitId.orEmpty(),
-                            saved.issueUnitId ?: saved.stockUnit.id.value,
+                            saved.stockUnit.id.value,
                             options.units,
                             allowSameDimensionPackageContent = true,
                         )
@@ -330,7 +330,7 @@ class ArchiveEditViewModel
                         val generated = generateDefaultArchiveConversion(
                             saved.purchaseSpecification.orEmpty(),
                             saved.purchaseUnitId.orEmpty(),
-                            saved.stockUnit.id.value,
+                            saved.issueUnitId ?: saved.stockUnit.id.value,
                             options.units,
                         )
                         generated != null &&
