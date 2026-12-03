@@ -63,10 +63,10 @@ class KitchenStudioSeedSeeder
                                 detailsJson = detailsWithCredit.toString(),
                                 updatedAt = photoMigrationAt,
                             )
-                            LEGACY_NEGRONI_IMAGE_URI.takeIf { seed.seedId == "BVC-001" } ->
+                            existingRecord.imageUri?.let { it.startsWith("https://commons.wikimedia.org/") || it.startsWith("https://upload.wikimedia.org/") } == true ->
                                 recordDao.updateSeedImageIfMatches(
                                     id = recordId,
-                                    expectedImageUri = LEGACY_NEGRONI_IMAGE_URI,
+                                    expectedImageUri = requireNotNull(existingRecord.imageUri),
                                     imageUri = photo.uri,
                                     detailsJson = detailsWithCredit.toString(),
                                     updatedAt = photoMigrationAt,
@@ -410,89 +410,88 @@ class KitchenStudioSeedSeeder
             const val SEED_KEY = "kitchen_studio_seed_version"
             const val SEED_VERSION = "studio-library-v1"
             const val PHOTO_SEED_KEY = "kitchen_studio_cocktail_photo_seed_version"
-            const val PHOTO_SEED_VERSION = "commons-cocktail-photos-v2"
-            const val LEGACY_NEGRONI_IMAGE_URI = "https://commons.wikimedia.org/wiki/Special:FilePath/Negroni_served_in_Vancouver_BC.jpg"
+            const val PHOTO_SEED_VERSION = "bundled-cocktail-assets-v3"
             const val ID_NAMESPACE = "MISEBASE-KITCHEN-STUDIO-SEED"
             private val COCKTAIL_PHOTOS = mapOf(
                 "BVC-001" to CocktailPhoto(
-                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Negroni_served_in_Vancouver_BC.jpg/960px-Negroni_served_in_Vancouver_BC.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-001.jpg",
                     "Geoff Peters",
                     "CC BY 2.0",
                     "https://creativecommons.org/licenses/by/2.0/",
                     "https://commons.wikimedia.org/wiki/File:Negroni_served_in_Vancouver_BC.jpg",
                 ),
                 "BVC-002" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Oldfashioned-cocktail.png",
+                    "file:///android_asset/cocktail_seed/BVC-002.jpg",
                     "Edcross",
                     "Public domain",
                     "https://commons.wikimedia.org/wiki/Commons:Copyright_tags#Public_domain",
                     "https://commons.wikimedia.org/wiki/File:Oldfashioned-cocktail.png",
                 ),
                 "BVC-003" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Dry_Martini-2.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-003.jpg",
                     "Hayford Peirce; derivative by Sigmundausfaller",
                     "Public domain",
                     "https://commons.wikimedia.org/wiki/Commons:Copyright_tags#Public_domain",
                     "https://commons.wikimedia.org/wiki/File:Dry_Martini-2.jpg",
                 ),
                 "BVC-004" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Whiskey_Sour_Served_Up.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-004.jpg",
                     "Will Shenton",
                     "CC BY-SA 3.0",
                     "https://creativecommons.org/licenses/by-sa/3.0/",
                     "https://commons.wikimedia.org/wiki/File:Whiskey_Sour_Served_Up.jpg",
                 ),
                 "BVC-005" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Daiquiri%2C_Floridita_bar%2C_Havana%2C_Cuba.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-005.jpg",
                     "Mike Fleming",
                     "CC BY 2.0",
                     "https://creativecommons.org/licenses/by/2.0/",
                     "https://commons.wikimedia.org/wiki/File:Daiquiri,_Floridita_bar,_Havana,_Cuba.jpg",
                 ),
                 "BVC-006" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/MargaritaReal.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-006.jpg",
                     "Akke Monasso",
                     "CC BY-SA 3.0",
                     "https://creativecommons.org/licenses/by-sa/3.0/",
                     "https://commons.wikimedia.org/wiki/File:MargaritaReal.jpg",
                 ),
                 "BVC-007" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Mojito%2C_Mazatl%C3%A1n%2C_30_de_noviembre_de_2022.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-007.jpg",
                     "El Nuevo Doge",
                     "CC0",
                     "https://creativecommons.org/publicdomain/zero/1.0/",
                     "https://commons.wikimedia.org/wiki/File:Mojito,_Mazatl%C3%A1n,_30_de_noviembre_de_2022.jpg",
                 ),
                 "BVC-008" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Aperol_Spritz_-_July_2024_-_Sarah_Stierch.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-008.jpg",
                     "Missvain",
                     "CC0",
                     "https://creativecommons.org/publicdomain/zero/1.0/",
                     "https://commons.wikimedia.org/wiki/File:Aperol_Spritz_-_July_2024_-_Sarah_Stierch.jpg",
                 ),
                 "BVC-009" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Espresso_martini_-_November_2024_-_Sarah_Stierch.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-009.jpg",
                     "Missvain",
                     "CC0",
                     "https://creativecommons.org/publicdomain/zero/1.0/",
                     "https://commons.wikimedia.org/wiki/File:Espresso_martini_-_November_2024_-_Sarah_Stierch.jpg",
                 ),
                 "BVC-010" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/French_75.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-010.jpg",
                     "garyjwood",
                     "CC BY-SA 2.0",
                     "https://creativecommons.org/licenses/by-sa/2.0/",
                     "https://commons.wikimedia.org/wiki/File:French_75.jpg",
                 ),
                 "BVC-011" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Canadia-style_Shirley_Temple.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-011.jpg",
                     "Ryan Forsythe",
                     "CC BY-SA 2.0",
                     "https://creativecommons.org/licenses/by-sa/2.0/",
                     "https://commons.wikimedia.org/wiki/File:Canadia-style_Shirley_Temple.jpg",
                 ),
                 "BVC-012" to CocktailPhoto(
-                    "https://commons.wikimedia.org/wiki/Special:FilePath/Drinks_-_Virgin_Mojito%2C_Orange_Juice.jpg",
+                    "file:///android_asset/cocktail_seed/BVC-012.jpg",
                     "Aditijuneja2023",
                     "CC BY-SA 4.0",
                     "https://creativecommons.org/licenses/by-sa/4.0/",
