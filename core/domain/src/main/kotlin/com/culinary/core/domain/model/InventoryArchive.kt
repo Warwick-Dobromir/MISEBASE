@@ -33,6 +33,10 @@ data class InventoryArchive(
     /** 酱汁现货档案绑定的酱汁；普通食材为 null。 */
     val sauceId: String? = null,
     val stockUnit: Unit,
+    /** 可选的第三级领用单位；为空时档案保持原有两级计量行为。 */
+    val issueUnitId: String? = null,
+    /** 每 1 个库存单位对应的领用单位数量；仅在 issueUnitId 非空时有效。 */
+    val issueUnitsPerStockUnit: Double? = null,
     /** 每一个库存单位占用的容量单位（CU），必须为正数。 */
     val capacityUnitPerStockUnit: Double = 1.0,
     val minimumStock: Double? = null,
@@ -70,6 +74,12 @@ data class InventoryArchive(
     init {
         require(capacityUnitPerStockUnit.isFinite() && capacityUnitPerStockUnit > 0.0) {
             "capacityUnitPerStockUnit must be finite and positive"
+        }
+        require((issueUnitId == null) == (issueUnitsPerStockUnit == null)) {
+            "issueUnitId and issueUnitsPerStockUnit must be configured together"
+        }
+        require(issueUnitsPerStockUnit == null || (issueUnitsPerStockUnit.isFinite() && issueUnitsPerStockUnit > 0.0)) {
+            "issueUnitsPerStockUnit must be finite and positive"
         }
     }
 
