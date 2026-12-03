@@ -76,6 +76,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Download and validate bundled cocktail seed images
+        run: |
+          set -euo pipefail
+          chmod +x scripts/download_cocktail_seed_images.sh
+          scripts/download_cocktail_seed_images.sh
+          test "$(find app/src/main/assets/cocktail_seed -maxdepth 1 -type f -name 'BVC-*.jpg' | wc -l)" -eq 12
+          du -h app/src/main/assets/cocktail_seed/*
+
       - name: Build APK with original MISEBASE release key
         env:
           MISEBASE_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
