@@ -238,12 +238,13 @@ class CulinaryDatabaseMigrationTest {
     fun migratesFullDatabaseHistoryToV23AndCreatesStudioIdentityAndChatSchema() {
         helper.createDatabase(DATABASE_NAME, 1).close()
 
-        val migrated = helper.runMigrationsAndValidate(
-            DATABASE_NAME,
-            22,
-            true,
-            *CulinaryMigrations.ALL,
-        )
+        val migrated =
+            helper.runMigrationsAndValidate(
+                DATABASE_NAME,
+                22,
+                true,
+                *CulinaryMigrations.ALL,
+            )
         migrated.use { db ->
             listOf(
                 "identity_account",
