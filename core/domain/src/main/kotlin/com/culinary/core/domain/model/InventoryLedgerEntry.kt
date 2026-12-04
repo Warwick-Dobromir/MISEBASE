@@ -34,6 +34,10 @@ data class InventoryLedgerEntry(
     val operator: String? = null,
     /** 关联打印任务（v9）。 */
     val printJobId: String? = null,
+    /** 实际操作数量快照；三级领用按领用单位整数记录。 */
+    val operationQuantity: Double? = null,
+    /** 实际操作单位符号快照；为空时沿用库存单位。 */
+    val operationUnitSymbol: String? = null,
 ) {
     init {
         require(idempotencyKey.isNotBlank()) { "idempotencyKey must not be blank" }
