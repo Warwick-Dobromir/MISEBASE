@@ -86,9 +86,9 @@ class StocktakeConfirmTest {
     fun `third-tier stocktake adjustments are recorded in integer issue units`() =
         runBlocking {
             val archive = ingredientArchive("archive-medicine", "药品").copy(
-                stockUnit = Box,
-                issueUnitId = Piece.id.value,
-                issueUnitSymbol = Piece.symbol,
+                stockUnit = box,
+                issueUnitId = piece.id.value,
+                issueUnitSymbol = piece.symbol,
                 issueUnitsPerStockUnit = 7.0,
             )
             repository.seedArchive(archive)
@@ -106,7 +106,7 @@ class StocktakeConfirmTest {
             val inbound = repository.ledger.first { it.batchId.value == "medicine-up" }
             val outbound = repository.ledger.first { it.batchId.value == "medicine-down" }
             assertThat(inbound.operationQuantity).isEqualTo(3.0)
-            assertThat(inbound.operationUnitSymbol).isEqualTo(Piece.symbol)
+            assertThat(inbound.operationUnitSymbol).isEqualTo(piece.symbol)
             assertThat(outbound.operationQuantity).isEqualTo(-3.0)
             assertThat(outbound.operationUnitSymbol).isEqualTo(Piece.symbol)
         }
@@ -128,7 +128,7 @@ class StocktakeConfirmTest {
             assertThat(repository.batches.getValue("batch-1").onHand).isWithin(1e-9).of(12.0)
         }
 
-    private val Box = com.culinary.core.domain.model.Unit(
+    private val box = com.culinary.core.domain.model.Unit(
         id = com.culinary.core.domain.model.UnitId("box"),
         code = "box",
         name = "盒",
@@ -140,7 +140,7 @@ class StocktakeConfirmTest {
         displayPrecision = 0,
     )
 
-    private val Piece = com.culinary.core.domain.model.Unit(
+    private val piece = com.culinary.core.domain.model.Unit(
         id = com.culinary.core.domain.model.UnitId("piece"),
         code = "piece",
         name = "粒",
