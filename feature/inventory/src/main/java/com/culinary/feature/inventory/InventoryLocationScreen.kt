@@ -7,7 +7,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -507,11 +506,37 @@ internal fun LocationScreen(
             }
         }
     }
-    if (state.deleteTargetId != null) AlertDialog(onDismissRequest = onCancelDelete,
-        title = { Text("删除库位") },
-        text = { Text(if (state.deleteBlocked) "该库位下仍存在库存或子库位，请先迁移。" else "当前版本不开放删除库位。") },
-        confirmButton = { TextButton(onClick = onConfirmDelete) { Text("确认") } },
-        dismissButton = { TextButton(onClick = onCancelDelete) { Text("取消") } })
+    if (state.deleteTargetId != null) {
+        ModalBottomSheet(onDismissRequest = onCancelDelete) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CulinarySpacing.pageHorizontal)
+                    .padding(bottom = CulinarySpacing.lg),
+            ) {
+                Text("删除库位", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(CulinarySpacing.sm))
+                Text(
+                    if (state.deleteBlocked) {
+                        "该库位下仍存在库存或子库位，请先迁移。"
+                    } else {
+                        "当前版本不开放删除库位。"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(CulinarySpacing.md))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CulinaryTextButton("取消", onCancelDelete)
+                    CulinaryTextButton("确认", onConfirmDelete, danger = true)
+                }
+            }
+        }
+    }
 }
 
 @Composable
