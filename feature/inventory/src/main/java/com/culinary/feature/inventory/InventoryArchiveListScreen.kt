@@ -358,12 +358,14 @@ private fun ArchiveListRowItem(
                 val issueFactor = row.archive.issueUnitsPerStockUnit
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = formatInventoryStockQuantity(
-                            row.available,
-                            row.archive.stockUnit.symbol,
-                            row.archive.issueUnitSymbol,
-                            issueFactor,
-                        ),
+                        text = if (row.archive.issueUnitId != null && issueFactor != null && issueFactor > 0.0) {
+                            formatInventoryStockQuantity(
+                                row.available,
+                                row.archive.stockUnit.symbol,
+                                row.archive.issueUnitSymbol,
+                                issueFactor,
+                            )
+                        } else formatAmount(row.available),
                         style = CulinaryTextStyles.numeralM,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
