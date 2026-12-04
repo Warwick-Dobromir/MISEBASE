@@ -191,7 +191,7 @@ internal fun LocationScreen(
     }
     val selected = state.rows.firstOrNull { it.location.id.value == selectedId }
     BackHandler(enabled = selectedId != null) {
-        selectedId = selected?.location?.parentId?.value
+        selectedId = null
     }
     val descendants = remember(state.rows, selectedId) {
         val result = linkedSetOf<String>()
