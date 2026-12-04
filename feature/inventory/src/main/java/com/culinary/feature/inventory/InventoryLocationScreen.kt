@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -162,44 +164,121 @@ internal fun LocationScreen(
     onConfirmDelete: () -> Unit, onReload: () -> Unit, onDismissError: () -> Unit,
 ) {
     var selectedId by remember { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
     var parentPicker by remember { mutableStateOf(false) }
-    var more by remember { mutableStateOf(false) }
+    var iconPicker by remember { mutableStateOf(false) }
+    var moreExpanded by remember { mutableStateOf(false) }
+    var managementMenu by remember { mutableStateOf(false) }
+    val byParent = remember(state.rows) { state.rows.groupBy { it.location.parentId?.value } }
+    val ids = remember(state.rows) { state.rows.map { it.location.id.value }.toSet() }
+    val roots = remember(state.rows) {
+        state.rows.filter { it.location.parentId?.value?.let(ids::contains) != true }.sortedBy { it.location.name }
+    }
     val selected = state.rows.firstOrNull { it.location.id.value == selectedId }
     val descendants = remember(state.rows, selectedId) {
         val result = linkedSetOf<String>()
-        fun walk(id: String) { state.rows.filter { it.location.parentId?.value == id }.forEach {
-            if (result.add(it.location.id.value)) walk(it.location.id.value)
-        } }
-        selectedId?.let(::walk); result
+        fun walk(id: String) {
+            byParent[id].orEmpty().forEach { child ->
+                if (result.add(child.location.id.value)) walk(child.location.id.value)
+            }
+        }
+        selectedId?.let(::walk)
+        result
     }
     val subtree = state.rows.filter { it.location.id.value == selectedId || it.location.id.value in descendants }
     val cells = subtree.flatMap { it.capacityCells }.distinctBy { it.id }
     val occupied = cells.fold(BigDecimal.ZERO) { a, c -> a + c.occupiedCu }
     val capacity = cells.fold(BigDecimal.ZERO) { a, c -> a + c.capacityCu }
-    val children = state.rows.filter { it.location.parentId?.value == selectedId }
+    val children = byParent[selectedId].orEmpty().sortedBy { it.location.name }
+    val pathLabel = remember(state.rows, selected) {
+        val names = mutableListOf<String>()
+        var cursor = selected
+        val seen = mutableSetOf<String>()
+        while (cursor != null && seen.add(cursor.location.id.value)) {
+            names.add(0, cursor.location.name)
+            cursor = cursor.location.parentId?.value?.let { id -> state.rows.firstOrNull { it.location.id.value == id } }
+        }
+        names.joinToString("  ›  ")
+    }
+    val parentCandidates = remember(state.rows, state.editingId) {
+        val excluded = linkedSetOf<String>()
+        fun walk(id: String) {
+            byParent[id].orEmpty().forEach { child ->
+                if (excluded.add(child.location.id.value)) walk(child.location.id.value)
+            }
+        }
+        state.editingId?.let { excluded.add(it); walk(it) }
+        state.rows.filter { it.location.id.value !in excluded }.sortedWith(compareBy({ it.depth }, { it.location.name }))
+    }
 
     Column(Modifier.fillMaxSize()) {
         state.error?.let { ErrorBanner(message = it, modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal), onAction = onDismissError) }
         if (state.isLoading) LoadingRows() else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = CulinarySpacing.xl)) {
-            PageHeader(eyebrow = "LOCATION", title = selected?.location?.name ?: "库位",
-                supporting = if (selected == null) "管理储存位置与上下级结构。" else "当前库位及下级库位汇总。",
-                actions = { CulinaryTextButton(if (selected == null) "返回" else "库位列表", { if (selected == null) onBack() else selectedId = null }) })
+            PageHeader(
+                eyebrow = "LOCATION",
+                title = selected?.location?.name ?: "库位",
+                supporting = if (selected == null) "管理储存位置与上下级结构。" else pathLabel,
+                actions = {
+                    if (selected == null) CulinaryTextButton("返回", onBack)
+                    else {
+                        CulinaryTextButton("库位列表", { selectedId = null })
+                        androidx.compose.material3.IconButton(onClick = { managementMenu = true }) {
+                            androidx.compose.material3.Icon(Icons.Outlined.MoreVert, contentDescription = "库位管理")
+                        }
+                    }
+                },
+            )
             Column(Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
                 state.message?.let { StatusBadge(it, StatusTone.Neutral, Modifier.padding(bottom = CulinarySpacing.sm)) }
                 if (selected == null) {
-                    SectionHeader(title = "库位", subtitle = "共 " + state.rows.size + " 个", action = { CulinaryTextButton("新建库位", { onCreate(null) }) })
-                    if (state.rows.isEmpty()) EmptyState(title = "还没有库位", description = "先新建一个库位，入库时才能选择存放位置。", actionLabel = "新建库位", onAction = { onCreate(null) })
-                    else {
-                        state.rows.forEach { row ->
-                            Row(Modifier.fillMaxWidth().clickable { selectedId = row.location.id.value }
-                                .padding(start = (row.depth * 16).dp, top = CulinarySpacing.md, bottom = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
-                                Text(iconGlyph(row.location.iconKey ?: "shelves"), style = MaterialTheme.typography.titleLarge)
-                                Column(Modifier.weight(1f).padding(start = CulinarySpacing.md)) {
-                                    Text(row.location.name, style = MaterialTheme.typography.bodyLarge)
-                                    Text(if (row.hasStock) "有库存" else if (row.childCount > 0) row.childCount.toString() + " 个子库位" else "空库位",
-                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SectionHeader(title = "库位", subtitle = "共 " + state.rows.size + " 个",
+                        action = { CulinaryTextButton("新建库位", { onCreate(null) }) })
+                    if (roots.isEmpty()) {
+                        EmptyState(title = "还没有库位", description = "先新建一个库位，入库时才能选择存放位置。",
+                            actionLabel = "新建库位", onAction = { onCreate(null) })
+                    } else {
+                        roots.forEach { root ->
+                            val id = root.location.id.value
+                            val isExpanded = id in expanded
+                            Row(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Icon(locationIcon(root.location.iconKey), null,
+                                    Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f).padding(start = CulinarySpacing.md).clickable { selectedId = id }
+                                    .padding(vertical = CulinarySpacing.xs)) {
+                                    Text(root.location.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        root.childCount.toString() + " 个子库位" + if (root.hasStock) "  ·  有库存" else "",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                CulinaryTextButton("编辑", { onRename(row.location.id.value) })
+                                androidx.compose.material3.IconButton(onClick = {
+                                    expanded = if (isExpanded) expanded - id else expanded + id
+                                }) {
+                                    androidx.compose.material3.Icon(
+                                        if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                        contentDescription = if (isExpanded) "收起子库位" else "展开子库位",
+                                    )
+                                }
+                            }
+                            if (isExpanded) {
+                                byParent[id].orEmpty().sortedBy { it.location.name }.forEach { child ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { selectedId = child.location.id.value }
+                                            .padding(start = 42.dp, top = CulinarySpacing.sm, bottom = CulinarySpacing.sm),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        androidx.compose.material3.Icon(Icons.Outlined.Inventory2, null,
+                                            Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Column(Modifier.weight(1f).padding(start = CulinarySpacing.md)) {
+                                            Text(child.location.name, style = MaterialTheme.typography.bodyMedium)
+                                            Text(if (child.hasStock) "有库存" else if (child.childCount > 0) child.childCount.toString() + " 个下级库位" else "空库位",
+                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        androidx.compose.material3.Icon(Icons.Outlined.ChevronRight, null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
                             CulinaryRule()
                         }
@@ -207,108 +286,206 @@ internal fun LocationScreen(
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(iconGlyph(selected.location.iconKey ?: "shelves"), style = MaterialTheme.typography.displaySmall)
+                        androidx.compose.material3.Icon(locationIcon(selected.location.iconKey), null,
+                            Modifier.size(38.dp), tint = MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f).padding(start = CulinarySpacing.md)) {
                             Text(selected.location.name, style = MaterialTheme.typography.titleLarge)
-                            Text(if (selected.location.parentId == null) "一级库位" else "子库位", style = MaterialTheme.typography.bodySmall)
+                            Text(locationKindLabel(selected.location.kind) + "  ·  " +
+                                if (selected.location.parentId == null) "一级库位" else "子库位",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        CulinaryTextButton("编辑", { onRename(selected.location.id.value) })
                     }
                     CulinaryRule()
-                    SectionHeader(title = "容量", subtitle = "当前库位及全部下级库位合计")
-                    Text(if (cells.isEmpty()) "尚无容量格记录" else occupied.stripTrailingZeros().toPlainString() + " / " + capacity.stripTrailingZeros().toPlainString() + " CU",
-                        style = MaterialTheme.typography.titleMedium)
-                    if (capacity > BigDecimal.ZERO) Text("容量占用 " +
-                        occupied.multiply(BigDecimal(100)).divide(capacity, 1, java.math.RoundingMode.HALF_UP).toPlainString() + "%",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CulinaryRule()
-                    SectionHeader(title = "库存", subtitle = if (subtree.any { it.hasStock }) "该库位范围内存在库存档案" else "当前没有库存档案")
-                    Text(if (subtree.any { it.hasStock }) "有库存" else "暂无库存", style = MaterialTheme.typography.bodyMedium)
-                    CulinaryRule()
-                    SectionHeader(title = "子库位", subtitle = children.size.toString() + " 个")
-                    children.forEach { child ->
-                        Row(Modifier.fillMaxWidth().clickable { selectedId = child.location.id.value }.padding(vertical = CulinarySpacing.md),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(iconGlyph(child.location.iconKey ?: "shelves"), style = MaterialTheme.typography.titleLarge)
-                            Text(child.location.name, Modifier.weight(1f).padding(start = CulinarySpacing.md))
-                            Text("›")
-                        }; CulinaryRule()
+                    Row(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.lg), horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xl)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (capacity > BigDecimal.ZERO) occupied.stripTrailingZeros().toPlainString() + " / " +
+                                capacity.stripTrailingZeros().toPlainString() + " CU" else "—", style = MaterialTheme.typography.titleLarge)
+                            Text("容量占用", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(subtree.count { it.hasStock }.toString(), style = MaterialTheme.typography.titleLarge)
+                            Text("有库存的库位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    if (children.isEmpty()) Text("暂无子库位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CulinaryTextButton("＋ 新建子库位", { onCreate(selected.location.id.value) })
+                    Text("所属空间", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(pathLabel, style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = CulinarySpacing.xs, bottom = CulinarySpacing.md))
+                    CulinaryRule()
+                    SectionHeader(title = "容量分布", subtitle = "当前库位及下级库位")
+                    Text(if (cells.isEmpty()) "暂无容量记录" else cells.size.toString() + " 个容量格  ·  " +
+                        occupied.stripTrailingZeros().toPlainString() + " / " + capacity.stripTrailingZeros().toPlainString() + " CU",
+                        style = MaterialTheme.typography.bodyMedium)
+                    CulinaryRule()
+                    SectionHeader(title = "子库位", subtitle = children.size.toString() + " 个",
+                        action = { CulinaryTextButton("＋ 新建", { onCreate(selected.location.id.value) }) })
+                    if (children.isEmpty()) {
+                        Text("暂无子库位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        children.forEach { child ->
+                            Row(Modifier.fillMaxWidth().clickable { selectedId = child.location.id.value }
+                                .padding(vertical = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Icon(Icons.Outlined.Inventory2, null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(child.location.name, Modifier.weight(1f).padding(start = CulinarySpacing.md))
+                                Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            CulinaryRule()
+                        }
+                    }
                     CulinaryRule()
                     SectionHeader(title = "NFC 标签", subtitle = "功能预留")
-                    Text("尚未绑定 · 当前不执行写入、读取或扫描", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("尚未绑定 · 当前不执行写入、读取或扫描", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
 
     if (state.dialogOpen) ModalBottomSheet(onDismissRequest = onDismissDialog) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 700.dp).verticalScroll(rememberScrollState())
+        Column(Modifier.fillMaxWidth().heightIn(max = 760.dp).verticalScroll(rememberScrollState())
             .padding(horizontal = CulinarySpacing.pageHorizontal).padding(bottom = CulinarySpacing.xl)) {
             Text(if (state.editingId == null) "新建库位" else "编辑库位", style = MaterialTheme.typography.titleLarge)
+            Text("创建储存空间", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CulinaryRule()
             CulinaryTextField(state.name, onNameChange, "库位名称 *", singleLine = true)
             Text("所属库位", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = CulinarySpacing.md))
-            Row(Modifier.fillMaxWidth().clickable { parentPicker = true }.padding(vertical = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
-                Text(state.parentId?.let { id -> state.rows.firstOrNull { it.location.id.value == id }?.location?.name } ?: "不设置父库位", Modifier.weight(1f))
-                Text("选择 ›", color = MaterialTheme.colorScheme.primary)
-            }; CulinaryRule()
+            Row(Modifier.fillMaxWidth().clickable { parentPicker = true }.padding(vertical = CulinarySpacing.md),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(state.parentId?.let { id -> state.rows.firstOrNull { it.location.id.value == id }?.location?.name } ?: "不设置父库位",
+                    Modifier.weight(1f))
+                androidx.compose.material3.Icon(Icons.Outlined.ExpandMore, contentDescription = "选择所属库位")
+            }
+            CulinaryRule()
             if (state.parentId == null) {
-                Text("库位图标", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = CulinarySpacing.sm))
-                LocationIcons.chunked(4).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.sm)) {
-                        group.forEach { item ->
-                            Column(Modifier.weight(1f).clickable { onIconSelected(item.first) }.padding(vertical = CulinarySpacing.sm),
-                                horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(item.second, style = MaterialTheme.typography.titleLarge)
-                                Text(if (state.iconKey == item.first) "已选" else item.first, style = MaterialTheme.typography.labelSmall,
-                                    color = if (state.iconKey == item.first) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        repeat(4 - group.size) { Spacer(Modifier.weight(1f)) }
+                Row(Modifier.fillMaxWidth().clickable { iconPicker = true }.padding(vertical = CulinarySpacing.md),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(locationIcon(state.iconKey), null, Modifier.size(42.dp),
+                        tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f).padding(start = CulinarySpacing.md)) {
+                        Text("库位图标", style = MaterialTheme.typography.labelMedium)
+                        Text(locationIconLabel(state.iconKey), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    androidx.compose.material3.Icon(Icons.Outlined.ChevronRight, contentDescription = "选择图标")
                 }
+                CulinaryRule()
             }
-            Text("库位类型", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = CulinarySpacing.md, bottom = CulinarySpacing.xs))
+            Text("库位类型", style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(top = CulinarySpacing.md, bottom = CulinarySpacing.xs))
             Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.xxs)) {
-                LocationKinds.forEach { k -> CulinaryFilterPill(locationKindLabel(k), state.kind == k, { onKindSelected(k) }) }
+                LocationKinds.forEach { kind -> CulinaryFilterPill(locationKindLabel(kind), state.kind == kind, { onKindSelected(kind) }) }
             }
-            CulinaryTextButton(if (more) "收起更多设置" else "更多设置", { more = !more })
-            if (more) CulinaryTextField(state.capacityLimitCu, onCapacityLimitChange, "容量上限（CU）", singleLine = true)
+            Row(Modifier.fillMaxWidth().clickable { moreExpanded = !moreExpanded }.padding(vertical = CulinarySpacing.lg),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("更多设置", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.material3.Icon(if (moreExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = if (moreExpanded) "收起更多设置" else "展开更多设置")
+            }
+            if (moreExpanded) {
+                CulinaryRule()
+                Text("容量设置", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = CulinarySpacing.sm))
+                CulinaryTextField(state.capacityLimitCu, onCapacityLimitChange, "单个容量格上限（CU）", singleLine = true)
+            }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Row(Modifier.fillMaxWidth().padding(top = CulinarySpacing.lg), horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md)) {
+            Row(Modifier.fillMaxWidth().padding(top = CulinarySpacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismissDialog) { Text("取消") }
-                CulinaryButton(if (state.isWorking) "正在保存" else "保存", onSave, enabled = !state.isWorking && state.name.isNotBlank(), loading = state.isWorking)
+                Spacer(Modifier.weight(1f))
+                CulinaryButton(if (state.isWorking) "正在保存" else "保存库位", onSave,
+                    enabled = !state.isWorking && state.name.isNotBlank(), loading = state.isWorking)
             }
         }
     }
 
-    if (parentPicker && state.dialogOpen) {
-        val excluded = remember(state.rows, state.editingId) {
-            val ids = linkedSetOf<String>()
-            fun walk(id: String) { state.rows.filter { it.location.parentId?.value == id }.forEach {
-                if (ids.add(it.location.id.value)) walk(it.location.id.value)
-            } }
-            state.editingId?.let { ids.add(it); walk(it) }; ids
-        }
-        ModalBottomSheet(onDismissRequest = { parentPicker = false }) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())
-                .padding(horizontal = CulinarySpacing.pageHorizontal).padding(bottom = CulinarySpacing.xl)) {
-                Text("所属库位", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = { onParentSelected(null); parentPicker = false }) { Text("不设置父库位") }
-                state.rows.filter { it.location.id.value !in excluded }.forEach { row ->
-                    Row(Modifier.fillMaxWidth().clickable { onParentSelected(row.location.id.value); parentPicker = false }
-                        .padding(vertical = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
-                        Text("  ".repeat(row.depth) + row.location.name, Modifier.weight(1f))
-                        if (state.parentId == row.location.id.value) Text("已选", color = MaterialTheme.colorScheme.primary)
-                    }; CulinaryRule()
+    if (parentPicker && state.dialogOpen) ModalBottomSheet(onDismissRequest = { parentPicker = false }) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())
+            .padding(horizontal = CulinarySpacing.pageHorizontal).padding(bottom = CulinarySpacing.xl)) {
+            Text("所属库位", style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = { onParentSelected(null); parentPicker = false }) { Text("不设置父库位") }
+            parentCandidates.forEach { row ->
+                Row(Modifier.fillMaxWidth().clickable { onParentSelected(row.location.id.value); parentPicker = false }
+                    .padding(start = (row.depth * 14).dp, vertical = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
+                    Text(row.location.name, Modifier.weight(1f))
+                    if (state.parentId == row.location.id.value) Text("已选", color = MaterialTheme.colorScheme.primary)
                 }
+                CulinaryRule()
             }
         }
     }
-    if (state.deleteTargetId != null) AlertDialog(onDismissRequest = onCancelDelete, title = { Text("删除库位") },
+
+    if (iconPicker && state.dialogOpen && state.parentId == null) ModalBottomSheet(onDismissRequest = { iconPicker = false }) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 620.dp).verticalScroll(rememberScrollState())
+            .padding(horizontal = CulinarySpacing.pageHorizontal).padding(bottom = CulinarySpacing.xl)) {
+            Text("选择库位图标", style = MaterialTheme.typography.titleLarge)
+            Text("选择一个最能代表该储存空间的图标", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(CulinarySpacing.lg))
+            LocationIconOptions.chunked(4).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.sm)) {
+                    group.forEach { option ->
+                        val chosen = state.iconKey == option.key
+                        Column(Modifier.weight(1f).clickable { onIconSelected(option.key) }.padding(vertical = CulinarySpacing.xs),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            androidx.compose.material3.Surface(
+                                modifier = Modifier.size(58.dp), shape = MaterialTheme.shapes.large,
+                                color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                border = if (chosen) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    androidx.compose.material3.Icon(option.icon, option.label, Modifier.size(29.dp),
+                                        tint = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Text(option.label, style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(top = CulinarySpacing.xs))
+                        }
+                    }
+                    repeat(4 - group.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = CulinarySpacing.lg), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { iconPicker = false }) { Text("确认选择") }
+            }
+        }
+    }
+
+    if (managementMenu && selected != null) ModalBottomSheet(onDismissRequest = { managementMenu = false }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = CulinarySpacing.pageHorizontal).padding(bottom = CulinarySpacing.xl)) {
+            Text(selected.location.name, style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = { managementMenu = false; onRename(selected.location.id.value) }) { Text("编辑库位") }
+            TextButton(onClick = { managementMenu = false; onRequestDelete(selected.location.id.value) }) { Text("删除库位") }
+        }
+    }
+    if (state.deleteTargetId != null) AlertDialog(onDismissRequest = onCancelDelete,
+        title = { Text("删除库位") },
         text = { Text(if (state.deleteBlocked) "该库位下仍存在库存或子库位，请先迁移。" else "当前版本不开放删除库位。") },
         confirmButton = { TextButton(onClick = onConfirmDelete) { Text("确认") } },
         dismissButton = { TextButton(onClick = onCancelDelete) { Text("取消") } })
 }
+
+private data class LocationIconOption(
+    val key: String,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+)
+
+private val LocationIconOptions = listOf(
+    LocationIconOption("warehouse", "仓库", Icons.Outlined.Warehouse),
+    LocationIconOption("fridge", "冰箱", Icons.Outlined.Kitchen),
+    LocationIconOption("freezer", "冷冻", Icons.Outlined.AcUnit),
+    LocationIconOption("cabinet", "储物柜", Icons.Outlined.Inventory2),
+    LocationIconOption("box", "储物箱", Icons.Outlined.AllInbox),
+    LocationIconOption("shelf", "货架", Icons.Outlined.Inventory),
+    LocationIconOption("lab", "实验室", Icons.Outlined.Science),
+    LocationIconOption("wine", "酒柜", Icons.Outlined.WineBar),
+    LocationIconOption("medicine", "药品柜", Icons.Outlined.Medication),
+    LocationIconOption("drawer", "抽屉", Icons.Outlined.Archive),
+    LocationIconOption("pantry", "储藏室", Icons.Outlined.Category),
+    LocationIconOption("other", "其他", Icons.Outlined.Widgets),
+)
+
+private fun locationIcon(key: String?): androidx.compose.ui.graphics.vector.ImageVector =
+    LocationIconOptions.firstOrNull { it.key == key }?.icon ?: Icons.Outlined.Inventory2
+
+private fun locationIconLabel(key: String?): String =
+    LocationIconOptions.firstOrNull { it.key == key }?.label ?: "默认图标"
