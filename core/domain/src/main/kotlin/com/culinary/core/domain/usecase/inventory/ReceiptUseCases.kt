@@ -177,8 +177,15 @@ class RecordArchiveReceiptUseCase(
                 note = input.note?.trim()?.takeIf { it.isNotEmpty() },
                 archiveId = archive.id,
                 operator = input.operator,
-                operationQuantity = input.quantity.takeIf { archive.issueUnitId != null },
-                operationUnitSymbol = unit.symbol.takeIf { archive.issueUnitId != null },
+                operationQuantity = archive.issueUnitsPerStockUnit
+                    ?.takeIf { archive.issueUnitId != null }
+                    ?.let { factor ->
+                        java.math.BigDecimal.valueOf(converted.amount)
+                            .multiply(java.math.BigDecimal.valueOf(factor))
+                            .setScale(0, java.math.RoundingMode.HALF_UP)
+                            .toDouble()
+                    },
+                operationUnitSymbol = archive.issueUnitSymbol.takeIf { archive.issueUnitId != null },
             )
         when (val appended = repository.appendLedger(entry)) {
             is Outcome.Failure -> return appended
