@@ -217,13 +217,13 @@ class LocationViewModel
             return result
         }
 
-        fun openCreate() {
+        fun openCreate(parentId: String? = null) {
             _uiState.update {
                 it.copy(
                     dialogOpen = true,
                     editingId = null,
                     name = "",
-                    parentId = null,
+                    parentId = parentId,
                     kind = "OTHER",
                     capacityLimitCu = "100",
                     error = null,
@@ -373,7 +373,7 @@ class LocationViewModel
 internal fun LocationScreen(
     state: LocationUiState,
     onBack: () -> Unit,
-    onCreate: () -> Unit,
+    onCreate: (String?) -> Unit,
     onRename: (String) -> Unit,
     onNameChange: (String) -> Unit,
     onParentSelected: (String?) -> Unit,
@@ -388,6 +388,7 @@ internal fun LocationScreen(
     onDismissError: () -> Unit,
 ) {
     var parentPickerOpen by remember { mutableStateOf(false) }
+    var selectedLocationId by remember { mutableStateOf<String?>(null) }
     Column(modifier = Modifier.fillMaxSize()) {
         state.error?.let { message ->
             ErrorBanner(
@@ -424,7 +425,7 @@ internal fun LocationScreen(
                         title = "库位树",
                         subtitle = "共 ${state.rows.size} 个库位",
                         action = {
-                            CulinaryTextButton(text = "新建库位", onClick = onCreate)
+                            CulinaryTextButton(text = "新建库位", onClick = { onCreate(null) })
                         },
                     )
                     if (state.rows.isEmpty()) {
@@ -432,7 +433,7 @@ internal fun LocationScreen(
                             title = "还没有库位",
                             description = "先新建一个库位，入库时才能选择存放位置。",
                             actionLabel = "新建库位",
-                            onAction = onCreate,
+                            onAction = { onCreate(null) },
                         )
                     } else {
                         state.rows.forEach { row ->
@@ -441,6 +442,7 @@ internal fun LocationScreen(
                                 enabled = !state.isWorking,
                                 onRename = { onRename(row.location.id.value) },
                                 onDelete = { onRequestDelete(row.location.id.value) },
+                                onDetails = { selectedLocationId = row.location.id.value },
                             )
                             CulinaryRule()
                         }
@@ -460,6 +462,87 @@ internal fun LocationScreen(
                     }
                 }
             }
+        }
+    }
+
+    selectedLocationId?.let { selectedId ->
+        val selected = state.rows.firstOrNull { it.location.id.value == selectedId }
+        if (selected == null) {
+            selectedLocationId = null
+        } else {
+            val pathNames = mutableListOf(selected.location.name)
+            var parentId = selected.location.parentId?.value
+            while (parentId != null) {
+                val parent = state.rows.firstOrNull { it.location.id.value == parentId } ?: break
+                pathNames.add(0, parent.location.name)
+                parentId = parent.location.parentId?.value
+            }
+            val children = state.rows.filter { it.location.parentId?.value == selectedId }
+            AlertDialog(
+                onDismissRequest = { selectedLocationId = null },
+                shape = MaterialTheme.shapes.extraSmall,
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text(selected.location.name, style = MaterialTheme.typography.headlineSmall) },
+                text = {
+                    Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        Text(
+                            pathNames.joinToString(" / "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        CulinaryRule()
+                        Text("库位类型：${locationKindLabel(selected.location.kind.name)}")
+                        Text("直接库存：${if (selected.hasStock) "有在库批次" else "暂无在库批次"}")
+                        Text("下级库位：${children.size}")
+                        if (children.isNotEmpty()) {
+                            CulinaryRule()
+                            Text("子库位", style = MaterialTheme.typography.titleSmall)
+                            children.forEach { child ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(child.location.name, modifier = Modifier.weight(1f))
+                                    Text(
+                                        if (child.hasStock) "有库存" else "暂无库存",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        if (selected.capacityCells.isNotEmpty()) {
+                            CulinaryRule()
+                            Text("容量使用", style = MaterialTheme.typography.titleSmall)
+                            selected.capacityCells.forEach { cell ->
+                                Text(
+                                    "${cell.displayName} · ${cell.occupiedCu.stripTrailingZeros().toPlainString()}/${cell.capacityCu.stripTrailingZeros().toPlainString()} CU",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    CulinaryButton(
+                        text = "新建子库位",
+                        onClick = {
+                            selectedLocationId = null
+                            onCreate(selectedId)
+                        },
+                        variant = CulinaryButtonVariant.Secondary,
+                    )
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            selectedLocationId = null
+                            onRename(selectedId)
+                        }) { Text("编辑") }
+                        TextButton(onClick = { selectedLocationId = null }) { Text("关闭") }
+                    }
+                },
+            )
         }
     }
 
@@ -621,6 +704,7 @@ private fun LocationTreeRow(
     enabled: Boolean,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    onDetails: () -> Unit,
 ) {
     Column(
         modifier =
@@ -634,7 +718,7 @@ private fun LocationTreeRow(
                 text = row.location.name,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).clickable(onClick = onDetails),
             )
             if (row.hasStock) {
                 StatusBadge(text = "有库存", tone = StatusTone.Accent)
@@ -655,6 +739,7 @@ private fun LocationTreeRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
+            CulinaryTextButton(text = "详情", onClick = onDetails, enabled = enabled)
             CulinaryTextButton(text = "重命名", onClick = onRename, enabled = enabled)
             CulinaryTextButton(
                 text = "删除",
