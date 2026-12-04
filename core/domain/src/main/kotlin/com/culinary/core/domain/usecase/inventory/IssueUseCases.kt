@@ -92,24 +92,31 @@ class FifoBatchAllocator(
                 batches
             }
         val allocations = mutableListOf<BatchAllocation>()
+        val issueFactor = archive.issueUnitsPerStockUnit?.takeIf { archive.issueUnitId != null }
+        if (issueFactor != null && (!issueFactor.isFinite() || issueFactor <= 0.0)) {
+            return Outcome.failure(CulinaryError.Validation(field = "issueUnitsPerStockUnit", rule = "三级计量换算必须为正数"))
+        }
+        val factor = issueFactor?.let(java.math.BigDecimal::valueOf)
+        fun toIssueCount(value: Double): java.math.BigDecimal =
+            java.math.BigDecimal.valueOf(value).multiply(factor!!).setScale(0, java.math.RoundingMode.HALF_UP)
+        fun fromIssueCount(value: java.math.BigDecimal): Double =
+            value.divide(factor!!, 12, java.math.RoundingMode.HALF_UP).toDouble()
+        var remainingBase = if (factor == null) null else toIssueCount(required)
         var remaining = required
         for (batch in candidates) {
-            if (remaining <= EPSILON) break
+            if ((remainingBase?.signum() ?: if (remaining > EPSILON) 1 else 0) <= 0) break
             val already = consumed[batch.id] ?: 0.0
             val free = (batch.available - already).coerceAtLeast(0.0)
             if (free <= EPSILON) continue
-            val take = minOf(remaining, free)
-            allocations +=
-                BatchAllocation(
-                    batchId = batch.id,
-                    batchCode = batch.batchCode,
-                    locationId = batch.locationId,
-                    locationName = batch.locationName,
-                    quantity = take,
-                    expiresOn = batch.expiresOn,
-                )
+            val take = if (factor == null) minOf(remaining, free) else {
+                val baseTake = minOf(remainingBase!!, toIssueCount(free))
+                remainingBase = remainingBase!!.subtract(baseTake)
+                fromIssueCount(baseTake)
+            }
+            if (take <= EPSILON) continue
+            allocations += BatchAllocation(batch.id, batch.batchCode, batch.locationId, batch.locationName, take, batch.expiresOn)
             consumed[batch.id] = already + take
-            remaining -= take
+            if (factor == null) remaining -= take
         }
         return Outcome.success(allocations)
     }
@@ -165,6 +172,9 @@ class BuildManualIssuePlanUseCase(
                 }
                 val factor = archive.issueUnitsPerStockUnit
                     ?: return Outcome.failure(CulinaryError.Validation(field = "issueUnitsPerStockUnit", rule = "领用换算未配置"))
+                if (java.math.BigDecimal.valueOf(quantity).stripTrailingZeros().scale() > 0) {
+                    return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "三级领用单位必须使用整数数量"))
+                }
                 val stockAmount = java.math.BigDecimal.valueOf(quantity)
                     .divide(java.math.BigDecimal.valueOf(factor), 12, java.math.RoundingMode.HALF_UP)
                     .stripTrailingZeros().toDouble()
@@ -790,6 +800,13 @@ class ConfirmIssueUseCase(
                         note = intent.note,
                         archiveId = line.archive.id,
                         operator = intent.operator,
+                        operationQuantity = if (line.archive.issueUnitId != null) {
+                            val factor = line.archive.issueUnitsPerStockUnit ?: 1.0
+                            val entered = line.enteredQuantity
+                            if (entered != null) -(entered * allocation.quantity / line.required)
+                            else -java.math.BigDecimal.valueOf(allocation.quantity).multiply(java.math.BigDecimal.valueOf(factor)).setScale(0, java.math.RoundingMode.HALF_UP).toDouble()
+                        } else null,
+                        operationUnitSymbol = line.enteredUnitSymbol ?: line.archive.issueUnitSymbol,
                     )
                 when (val appended = repository.appendLedger(entry)) {
                     is Outcome.Failure -> return appended
