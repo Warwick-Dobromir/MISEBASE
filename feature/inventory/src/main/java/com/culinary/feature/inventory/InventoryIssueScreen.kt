@@ -211,7 +211,8 @@ data class IssueUiState(
                 val issueUnit = archive?.issueUnitId?.let { id -> units.firstOrNull { it.id.value == id } }
                 val factor = archive?.issueUnitsPerStockUnit
                 if (archive?.issueUnitId != null && issueUnit != null && factor != null) {
-                    "$code · 可用 ${formatIssueQuantityPrefill(batch.available, archive.issueUnitId, factor)} ${issueUnit.symbol}"
+                    val available = formatIssueQuantityPrefill(batch.available, archive.issueUnitId, factor)
+                    "$code · 可用 $available ${issueUnit.symbol}"
                 } else {
                     "$code · 可用 ${formatAmount(batch.available)} ${batch.unit.symbol}"
                 }
@@ -322,7 +323,10 @@ class IssueViewModel
                     archives.firstOrNull { it.archive.id == routeArchiveId }
                         ?: batchArchive
                         ?: routeSauceId?.let { sauceId -> archives.firstOrNull { it.archive.sauceId == sauceId } }
-                        ?: if (routeArchiveId == null && routeBatchId == null && routeSauceId == null && routeRecipeVersionId == null) {
+                        ?: if (
+                            routeArchiveId == null && routeBatchId == null &&
+                            routeSauceId == null && routeRecipeVersionId == null
+                        ) {
                             archives.firstOrNull()
                         } else {
                             null
