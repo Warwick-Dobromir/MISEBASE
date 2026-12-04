@@ -318,9 +318,26 @@ internal fun LocationScreen(
                         modifier = Modifier.padding(top = CulinarySpacing.xs, bottom = CulinarySpacing.md))
                     CulinaryRule()
                     SectionHeader(title = "容量分布", subtitle = "当前库位及下级库位")
-                    Text(if (cells.isEmpty()) "暂无容量记录" else cells.size.toString() + " 个容量格  ·  " +
-                        occupied.stripTrailingZeros().toPlainString() + " / " + capacity.stripTrailingZeros().toPlainString() + " CU",
-                        style = MaterialTheme.typography.bodyMedium)
+                    if (cells.isEmpty()) {
+                        Text("暂无容量记录", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        ExpiryCapacityZone.values().forEach { zone ->
+                            val zoneCells = cells.filter { it.expiryZone == zone }
+                            if (zoneCells.isNotEmpty()) {
+                                val zoneOccupied = zoneCells.fold(BigDecimal.ZERO) { total, cell -> total + cell.occupiedCu }
+                                Row(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.xs),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(zone.displayLabel, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                    Text(zoneOccupied.stripTrailingZeros().toPlainString() + " CU",
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        Text(cells.size.toString() + " 个容量格  ·  " +
+                            occupied.stripTrailingZeros().toPlainString() + " / " +
+                            capacity.stripTrailingZeros().toPlainString() + " CU",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     CulinaryRule()
                     SectionHeader(title = "子库位", subtitle = children.size.toString() + " 个",
                         action = { CulinaryTextButton("＋ 新建", { onCreate(selected.location.id.value) }) })
