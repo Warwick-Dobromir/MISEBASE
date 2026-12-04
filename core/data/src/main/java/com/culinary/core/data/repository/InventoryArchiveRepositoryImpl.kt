@@ -986,6 +986,17 @@ class InventoryArchiveRepositoryImpl
             // cannot accumulate binary floating-point residue in the stock ledger.
             val archive = batch.archiveId?.let { archiveDao.findById(it) }
             val issueFactor = archive?.issueUnitsPerStockUnit?.takeIf { archive.issueUnitId != null }
+            if (archive?.issueUnitId != null &&
+                (issueFactor == null || !issueFactor.isFinite() || issueFactor <= 0.0 ||
+                    unitDao.findById(archive.issueUnitId)?.symbol.isNullOrBlank())
+            ) {
+                return Outcome.failure(
+                    CulinaryError.Validation(
+                        field = "issueUnitsPerStockUnit",
+                        rule = "三级档案缺少有效的领用单位或换算比例，禁止执行库存变更",
+                    ),
+                )
+            }
             val newOnHand: Double
             val newReserved: Double
             val operationQuantity = entry.operationQuantity
