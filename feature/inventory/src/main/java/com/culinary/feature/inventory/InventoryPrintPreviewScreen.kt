@@ -390,7 +390,7 @@ class PrintPreviewViewModel
                         lines +=
                             SlipTextBuilder.item(
                                 name = name,
-                                qtyWithUnit = "${formatAmount(entry.onHandAfter)} ${entry.stockUnit.symbol}",
+                                qtyWithUnit = formatLedgerStockBalance(entry.onHandAfter, entry),
                                 detailLines = listOf("批次 ${entry.batchId.value.take(8)}"),
                             )
                     }
