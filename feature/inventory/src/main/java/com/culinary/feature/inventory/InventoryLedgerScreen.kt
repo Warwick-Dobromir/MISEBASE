@@ -166,8 +166,8 @@ private fun LedgerRow(row: InventoryLedgerRow) {
             text =
                 stringResource(
                     R.string.inventory_before_after,
-                    formatAmount(row.entry.onHandAfter - row.entry.onHandDelta),
-                    formatAmount(row.entry.onHandAfter),
+                    formatLedgerStockBalance(row.entry.onHandAfter - row.entry.onHandDelta, row.entry),
+                    formatLedgerStockBalance(row.entry.onHandAfter, row.entry),
                 ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
