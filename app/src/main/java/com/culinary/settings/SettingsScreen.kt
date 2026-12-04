@@ -185,15 +185,15 @@ fun SettingsRoute(
             onOpenBatchHistory = onOpenBatchHistory,
             onOpenInventoryLedger = onOpenInventoryLedger,
             onOpenPlanRecycleBin = onOpenPlanRecycleBin,
-            onBackupClick = { backupLauncher.launch("AVELOR-backup-${fileStamp()}.zip") },
+            onBackupClick = { backupLauncher.launch("MISEBASE-backup-${fileStamp()}.zip") },
             onRestoreClick = { restoreLauncher.launch(RESTORE_MIME_TYPES) },
             onConfirmRestore = viewModel::confirmRestore,
             onCancelRestore = viewModel::cancelRestore,
             onRestart = { restartApplication(context) },
-            onExportDiagnostics = { diagnosticsLauncher.launch("AVELOR-diagnostics-${fileStamp()}.txt") },
+            onExportDiagnostics = { diagnosticsLauncher.launch("MISEBASE-diagnostics-${fileStamp()}.txt") },
             onCopyFailureLogs = { text ->
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("AVELOR 失败记录", text))
+                clipboard.setPrimaryClip(ClipData.newPlainText("MISEBASE 失败记录", text))
             },
             onShowLicenses = viewModel::showLicenses,
             onDismissLicenses = viewModel::dismissLicenses,
@@ -283,7 +283,7 @@ fun SettingsRoute(
                                         ),
                                     ),
                                 )
-                                updateError = "请允许 AVELOR 安装应用，返回后再次点击“安装更新”。"
+                                updateError = "请允许 MISEBASE 安装应用，返回后再次点击“安装更新”。"
                             } else {
                                 val installIntent =
                                     Intent(Intent.ACTION_VIEW).apply {
