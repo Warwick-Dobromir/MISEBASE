@@ -1330,7 +1330,8 @@ class InventoryArchiveRepositoryImpl
             val factor = archive.issueUnitsPerStockUnit
                 ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
                 ?: return entry
-            val issueSymbol = archive.issueUnitId?.let { loadUnit(it)?.symbol }
+            val issueUnitId = archive.issueUnitId ?: return entry
+            val issueSymbol = loadUnit(issueUnitId)?.symbol
                 ?.takeIf { it.isNotBlank() }
                 ?: return entry
 
