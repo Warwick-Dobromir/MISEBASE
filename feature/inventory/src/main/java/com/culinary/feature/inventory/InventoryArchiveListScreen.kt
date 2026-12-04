@@ -358,9 +358,12 @@ private fun ArchiveListRowItem(
                 val issueFactor = row.archive.issueUnitsPerStockUnit
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = if (row.archive.issueUnitId != null && issueFactor != null && issueFactor > 0.0) {
-                            formatThirdTierStock(row.available, row.archive.stockUnit.symbol, row.archive.issueUnitSymbol.orEmpty(), issueFactor)
-                        } else formatAmount(row.available),
+                        text = formatInventoryStockQuantity(
+                            row.available,
+                            row.archive.stockUnit.symbol,
+                            row.archive.issueUnitSymbol,
+                            issueFactor,
+                        ),
                         style = CulinaryTextStyles.numeralM,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -393,16 +396,4 @@ private fun archiveFilterLabel(filter: ArchiveListFilter): String =
         ArchiveListFilter.NO_BARCODE -> "无条码"
     }
 
-private fun formatThirdTierStock(amount: Double, stockSymbol: String, issueSymbol: String, factor: Double): String {
-    if (amount <= 1e-9) return "0$stockSymbol"
-    val whole = kotlin.math.floor(amount + 1e-9)
-    val loose = (amount - whole).coerceAtLeast(0.0) * factor
-    val wholeText = if (whole > 0.0) "${formatAmount(whole)}$stockSymbol" else ""
-    val looseText = if (loose > 1e-7) "${formatAmount(loose)}$issueSymbol" else ""
-    return when {
-        wholeText.isNotEmpty() && looseText.isNotEmpty() -> "$wholeText＋$looseText"
-        wholeText.isNotEmpty() -> wholeText
-        looseText.isNotEmpty() -> looseText
-        else -> "0$stockSymbol"
-    }
-}
+
