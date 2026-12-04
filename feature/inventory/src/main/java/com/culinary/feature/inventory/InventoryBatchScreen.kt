@@ -347,7 +347,7 @@ private fun BatchDetailScreen(
                                 amount = batch.originalQuantity,
                                 unit = if (state.issueUnitsPerStockUnit != null) "" else batch.unit.symbol,
                                 amountText = state.issueUnitsPerStockUnit?.let { factor ->
-                                    formatThirdTierStock(batch.originalQuantity, batch.unit.symbol, state.issueUnitSymbol.orEmpty(), factor)
+                                    formatInventoryStockQuantity(batch.originalQuantity, batch.unit.symbol, state.issueUnitSymbol, factor)
                                 },
                                 modifier = Modifier.weight(1f),
                             )
@@ -356,7 +356,7 @@ private fun BatchDetailScreen(
                                 amount = batch.onHand,
                                 unit = if (state.issueUnitsPerStockUnit != null) "" else batch.unit.symbol,
                                 amountText = state.issueUnitsPerStockUnit?.let { factor ->
-                                    formatThirdTierStock(batch.onHand, batch.unit.symbol, state.issueUnitSymbol.orEmpty(), factor)
+                                    formatInventoryStockQuantity(batch.onHand, batch.unit.symbol, state.issueUnitSymbol, factor)
                                 },
                                 modifier = Modifier.weight(1f),
                             )
@@ -365,7 +365,7 @@ private fun BatchDetailScreen(
                                 amount = batch.outboundQuantity,
                                 unit = if (state.issueUnitsPerStockUnit != null) "" else batch.unit.symbol,
                                 amountText = state.issueUnitsPerStockUnit?.let { factor ->
-                                    formatThirdTierStock(batch.outboundQuantity, batch.unit.symbol, state.issueUnitSymbol.orEmpty(), factor)
+                                    formatInventoryStockQuantity(batch.outboundQuantity, batch.unit.symbol, state.issueUnitSymbol, factor)
                                 },
                                 modifier = Modifier.weight(1f),
                             )
@@ -800,16 +800,4 @@ private fun BatchTransferDialog(
     )
 }
 
-private fun formatThirdTierStock(amount: Double, stockSymbol: String, issueSymbol: String, factor: Double): String {
-    if (amount <= 1e-9) return "0$stockSymbol"
-    val whole = kotlin.math.floor(amount + 1e-9)
-    val loose = (amount - whole).coerceAtLeast(0.0) * factor
-    val wholeText = if (whole > 0.0) "${formatAmount(whole)}$stockSymbol" else ""
-    val looseText = if (loose > 1e-7) "${formatAmount(loose)}$issueSymbol" else ""
-    return when {
-        wholeText.isNotEmpty() && looseText.isNotEmpty() -> "$wholeText＋$looseText"
-        wholeText.isNotEmpty() -> wholeText
-        looseText.isNotEmpty() -> looseText
-        else -> "0$stockSymbol"
-    }
-}
+
