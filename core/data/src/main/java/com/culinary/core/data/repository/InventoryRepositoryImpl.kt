@@ -81,8 +81,7 @@ class InventoryRepositoryImpl
         override suspend fun findByIdempotencyKey(key: String): Outcome<InventoryLedgerEntry?> =
             read {
                 val entity = ledgerDao.findByIdempotencyKey(key) ?: return@read null
-                val unit = loadUnit(entity.stockUnitId) ?: unitNotFound(entity.stockUnitId)
-                InventoryMapper.toDomain(entity, unit)
+                toLedger(entity)
             }
 
         override suspend fun appendIfAbsent(entry: InventoryLedgerEntry): Outcome<Boolean> =
@@ -100,10 +99,7 @@ class InventoryRepositoryImpl
 
         override suspend fun ledger(): Outcome<List<InventoryLedgerEntry>> =
             read {
-                ledgerDao.listAll().map { ledger ->
-                    val unit = loadUnit(ledger.stockUnitId) ?: unitNotFound(ledger.stockUnitId)
-                    InventoryMapper.toDomain(ledger, unit)
-                }
+                ledgerDao.listAll().map { ledger -> toLedger(ledger) }
             }
 
         override suspend fun listProducts(): Outcome<List<Product>> =
@@ -242,10 +238,7 @@ class InventoryRepositoryImpl
 
         override suspend fun ledgerForBatch(batchId: BatchId): Outcome<List<InventoryLedgerEntry>> =
             read {
-                ledgerDao.listByBatch(batchId.value).map { ledger ->
-                    val unit = loadUnit(ledger.stockUnitId) ?: unitNotFound(ledger.stockUnitId)
-                    InventoryMapper.toDomain(ledger, unit)
-                }
+                ledgerDao.listByBatch(batchId.value).map { ledger -> toLedger(ledger) }
             }
 
         @Suppress("ReturnCount") // 余额/预留/并发三类守卫必须显式失败，合并会掩盖原因。
@@ -296,6 +289,30 @@ class InventoryRepositoryImpl
                 ),
             )
             return Outcome.success(true)
+        }
+
+        private suspend fun toLedger(entity: com.culinary.core.database.entity.InventoryLedgerEntity): InventoryLedgerEntry {
+            val unit = loadUnit(entity.stockUnitId) ?: unitNotFound(entity.stockUnitId)
+            val entry = InventoryMapper.toDomain(entity, unit)
+            if (entry.operationQuantity != null && !entry.operationUnitSymbol.isNullOrBlank()) return entry
+            val archiveId = entity.archiveId ?: batchDao.findById(entity.batchId)?.archiveId ?: return entry
+            val archive = archiveDao.findById(archiveId) ?: return entry
+            val factor = archive.issueUnitsPerStockUnit
+                ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                ?: return entry
+            val issueSymbol = archive.issueUnitId?.let { loadUnit(it)?.symbol }
+                ?.takeIf { it.isNotBlank() }
+                ?: return entry
+            if (entry.onHandDelta > -1e-9 && entry.onHandDelta < 1e-9) return entry
+            val rawIssueQuantity = java.math.BigDecimal.valueOf(entry.onHandDelta)
+                .multiply(java.math.BigDecimal.valueOf(factor))
+            val roundedIssueQuantity = rawIssueQuantity.setScale(0, java.math.RoundingMode.HALF_UP)
+            if (rawIssueQuantity.subtract(roundedIssueQuantity).abs() > java.math.BigDecimal("0.000001")) return entry
+            return entry.copy(
+                archiveId = archiveId,
+                operationQuantity = roundedIssueQuantity.toDouble(),
+                operationUnitSymbol = issueSymbol,
+            )
         }
 
         private suspend fun loadUnit(unitId: String): Unit? = unitDao.findById(unitId)?.let(UnitMapper::toDomain)
