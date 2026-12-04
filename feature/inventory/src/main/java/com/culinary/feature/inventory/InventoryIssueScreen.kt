@@ -102,9 +102,14 @@ internal fun formatIssueQuantityPrefill(
     return if (issueUnitId != null && factor != null && factor.isFinite() && factor > 0.0) {
         val raw = java.math.BigDecimal.valueOf(availableStockAmount)
             .multiply(java.math.BigDecimal.valueOf(factor))
-        // The third tier is an indivisible smallest unit. Prefill only the
-        // greatest whole quantity that does not exceed the available stock.
-        raw.setScale(0, java.math.RoundingMode.DOWN).toPlainString()
+        // Correct floating-point noise near an integer, otherwise round down:
+        // never prefill more smallest units than the batch actually contains.
+        val nearestWhole = raw.setScale(0, java.math.RoundingMode.HALF_UP)
+        if (raw.subtract(nearestWhole).abs() <= java.math.BigDecimal("0.000001")) {
+            nearestWhole.toPlainString()
+        } else {
+            raw.setScale(0, java.math.RoundingMode.DOWN).toPlainString()
+        }
     } else {
         formatAmount(availableStockAmount)
     }
