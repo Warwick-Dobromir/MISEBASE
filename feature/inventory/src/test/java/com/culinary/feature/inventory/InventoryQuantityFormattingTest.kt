@@ -41,7 +41,14 @@ class InventoryQuantityFormattingTest {
     fun `issue quantity prefill uses integer issue units without a decimal suffix`() {
         assertThat(formatIssueQuantityPrefill(1.0, "piece", 7.0)).isEqualTo("7")
         assertThat(formatIssueQuantityPrefill(1.428571428571, "piece", 7.0)).isEqualTo("10")
+        assertThat(formatIssueQuantityPrefill(1.5, "piece", 7.0)).isEqualTo("10")
         assertThat(formatIssueQuantityPrefill(1.0, null, null)).isEqualTo(formatAmount(1.0))
+    }
+
+    @Test
+    fun `inventory conversion factor hides redundant decimal zeros`() {
+        assertThat(formatAmount(7.0)).isEqualTo("7")
+        assertThat(formatAmount(7.25)).isEqualTo("7.25")
     }
 
     @Test
