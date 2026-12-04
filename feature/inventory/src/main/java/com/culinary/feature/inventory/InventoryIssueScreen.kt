@@ -102,12 +102,9 @@ internal fun formatIssueQuantityPrefill(
     return if (issueUnitId != null && factor != null && factor.isFinite() && factor > 0.0) {
         val raw = java.math.BigDecimal.valueOf(availableStockAmount)
             .multiply(java.math.BigDecimal.valueOf(factor))
-        val nearestWhole = raw.setScale(0, java.math.RoundingMode.HALF_UP)
-        if (raw.subtract(nearestWhole).abs() <= java.math.BigDecimal("0.000001")) {
-            nearestWhole.toPlainString()
-        } else {
-            raw.stripTrailingZeros().toPlainString()
-        }
+        // The third tier is an indivisible smallest unit. Prefill only the
+        // greatest whole quantity that does not exceed the available stock.
+        raw.setScale(0, java.math.RoundingMode.DOWN).toPlainString()
     } else {
         formatAmount(availableStockAmount)
     }
@@ -205,7 +202,14 @@ data class IssueUiState(
         get() =
             batches.firstOrNull { it.id == manualBatchId }?.let { batch ->
                 val code = batch.batchCode?.takeIf { it.isNotBlank() } ?: batch.id.take(8)
-                "$code · 可用 ${formatAmount(batch.available)} ${batch.unit.symbol}"
+                val archive = archives.firstOrNull { it.archive.id == selectedArchiveId }?.archive
+                val issueUnit = archive?.issueUnitId?.let { id -> units.firstOrNull { it.id.value == id } }
+                val factor = archive?.issueUnitsPerStockUnit
+                if (archive?.issueUnitId != null && issueUnit != null && factor != null) {
+                    "$code · 可用 ${formatIssueQuantityPrefill(batch.available, archive.issueUnitId, factor)} ${issueUnit.symbol}"
+                } else {
+                    "$code · 可用 ${formatAmount(batch.available)} ${batch.unit.symbol}"
+                }
             }
 
     val selectedRecipeName: String?
@@ -293,10 +297,27 @@ class IssueViewModel
                         is Outcome.Success -> result.value.rows
                     }
                 val recipes = runCatching { listRecipes() }.getOrDefault(emptyList())
+                // A batch-only route must resolve the batch's owning archive.
+                // Never silently fall back to the first archive and risk issuing the wrong item.
+                val batchArchive =
+                    if (routeArchiveId == null && routeBatchId != null) {
+                        var match: InventoryArchiveRow? = null
+                        for (candidate in archives) {
+                            val detail = getArchiveDetail(candidate.archive.id)
+                            if (detail is Outcome.Success && detail.value.batches.any { it.id == routeBatchId }) {
+                                match = candidate
+                                break
+                            }
+                        }
+                        match
+                    } else {
+                        null
+                    }
                 val archive =
                     archives.firstOrNull { it.archive.id == routeArchiveId }
+                        ?: batchArchive
                         ?: routeSauceId?.let { sauceId -> archives.firstOrNull { it.archive.sauceId == sauceId } }
-                        ?: if (routeArchiveId == null && routeSauceId == null && routeRecipeVersionId == null) {
+                        ?: if (routeArchiveId == null && routeBatchId == null && routeSauceId == null && routeRecipeVersionId == null) {
                             archives.firstOrNull()
                         } else {
                             null
@@ -319,6 +340,11 @@ class IssueViewModel
                                 ?.servings
                                 ?.toString()
                                 ?: it.servings,
+                        error = if (routeBatchId != null && archive == null) {
+                            "指定批次不属于库存档案，无法使用档案出库流程。"
+                        } else {
+                            it.error
+                        },
                     )
                 }
                 archive?.archive?.id?.let { loadBatches(it) }
@@ -348,6 +374,11 @@ class IssueViewModel
                     batches = batches,
                     manualBatchId = selectedBatch?.id,
                     quantity = prefilledQuantity?.takeIf { it.isNotBlank() } ?: state.quantity,
+                    error = if (routeBatchId != null && selectedBatch == null) {
+                        "指定批次已不存在、已冻结或没有可用库存。"
+                    } else {
+                        state.error
+                    },
                 )
             }
         }
