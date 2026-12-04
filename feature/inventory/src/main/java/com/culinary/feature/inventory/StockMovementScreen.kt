@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -14,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -377,6 +379,7 @@ private fun batchLabel(batch: com.culinary.core.domain.model.InventoryBatchSumma
     return "$code · ${formatAmount(batch.item.available)} ${batch.item.stockUnit.symbol}"
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> SelectionDialog(
     title: String,
@@ -394,7 +397,7 @@ private fun <T> SelectionDialog(
                 .padding(bottom = CulinarySpacing.lg),
         ) {
             Text(text = title, style = MaterialTheme.typography.titleLarge)
-            androidx.compose.foundation.layout.Spacer(Modifier.padding(top = CulinarySpacing.sm))
+            androidx.compose.foundation.layout.Spacer(Modifier.height(CulinarySpacing.sm))
             if (items.isEmpty()) {
                 Text(
                     text = stringResource(R.string.inventory_picker_empty),
