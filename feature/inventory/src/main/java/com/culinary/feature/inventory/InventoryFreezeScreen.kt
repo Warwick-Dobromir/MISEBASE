@@ -335,9 +335,12 @@ private fun FrozenBatchRow(
                             append(" · ")
                             append(batch.locationName ?: "未指定库位")
                             append(" · ")
-                            append(formatAmount(batch.available))
-                            append(" ")
-                            append(batch.unit.symbol)
+                            append(formatInventoryStockQuantity(
+                                batch.available,
+                                batch.unit.symbol,
+                                batch.issueUnitSymbol,
+                                batch.issueUnitsPerStockUnit,
+                            ))
                         },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
