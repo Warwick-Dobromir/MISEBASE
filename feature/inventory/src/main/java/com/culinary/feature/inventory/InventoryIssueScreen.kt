@@ -315,11 +315,24 @@ class IssueViewModel
                             .sortedWith(compareBy({ it.fifoKey }, { it.id }))
                 }
             val selectedBatch = batches.firstOrNull { it.id == routeBatchId }
-            _uiState.update {
-                it.copy(
+            _uiState.update { state ->
+                val archive = state.archives.firstOrNull { it.archive.id == archiveId }?.archive
+                val prefilledQuantity = selectedBatch?.let { batch ->
+                    val factor = archive?.issueUnitsPerStockUnit
+                        ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                    if (factor != null) {
+                        java.math.BigDecimal.valueOf(batch.available)
+                            .multiply(java.math.BigDecimal.valueOf(factor))
+                            .stripTrailingZeros()
+                            .toPlainString()
+                    } else {
+                        formatAmount(batch.available)
+                    }
+                }
+                state.copy(
                     batches = batches,
                     manualBatchId = selectedBatch?.id,
-                    quantity = selectedBatch?.available?.toString().orEmpty().takeIf { value -> value.isNotBlank() } ?: it.quantity,
+                    quantity = prefilledQuantity?.takeIf { it.isNotBlank() } ?: state.quantity,
                 )
             }
         }
