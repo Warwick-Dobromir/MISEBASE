@@ -897,12 +897,31 @@ private fun ReceiptConfirmationContent(
     }
     CulinaryRule()
     val archiveRow = state.archives.firstOrNull { it.archive.id == state.selectedArchiveId }
-    val stockAmount = state.quantity.toDoubleOrNull()
-    if (archiveRow != null && stockAmount != null && state.unitCode == archiveRow.archive.stockUnit.code) {
+    val enteredAmount = state.quantity.toDoubleOrNull()
+    val previewStockAmount = if (archiveRow != null && enteredAmount != null) {
+        val archive = archiveRow.archive
+        val selectedUnit = state.units.firstOrNull { it.code == state.unitCode }
+        when {
+            state.unitCode == archive.stockUnit.code -> enteredAmount
+            archive.issueUnitId != null && selectedUnit?.id?.value == archive.issueUnitId -> {
+                val factor = archive.issueUnitsPerStockUnit
+                if (factor != null && factor.isFinite() && factor > 0.0) enteredAmount / factor else null
+            }
+            else -> null
+        }
+    } else null
+    if (archiveRow != null && previewStockAmount != null) {
+        val archive = archiveRow.archive
+        fun display(amount: Double) = formatInventoryStockQuantity(
+            amount,
+            archive.stockUnit.symbol,
+            archive.issueUnitSymbol,
+            archive.issueUnitsPerStockUnit,
+        )
         SectionHeader(title = "库存变化预览")
-        ReceiptSummaryRow("入库前", "${formatAmount(archiveRow.onHand)} ${archiveRow.archive.stockUnit.symbol}")
-        ReceiptSummaryRow("本次增加", "+${formatAmount(stockAmount)} ${archiveRow.archive.stockUnit.symbol}")
-        ReceiptSummaryRow("入库后", "${formatAmount(archiveRow.onHand + stockAmount)} ${archiveRow.archive.stockUnit.symbol}")
+        ReceiptSummaryRow("入库前", display(archiveRow.onHand))
+        ReceiptSummaryRow("本次增加", "+${display(previewStockAmount)}")
+        ReceiptSummaryRow("入库后", display(archiveRow.onHand + previewStockAmount))
         CulinaryRule()
     }
     SectionHeader(title = "批次信息")
