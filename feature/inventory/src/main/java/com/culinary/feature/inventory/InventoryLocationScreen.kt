@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.common.Outcome
+import com.culinary.feature.inventory.InventoryNfcBridge
 import com.culinary.core.database.dao.InventoryBatchDao
 import com.culinary.core.designsystem.component.CulinaryButton
 import com.culinary.core.designsystem.component.CulinaryButtonVariant
@@ -70,6 +72,10 @@ fun LocationRoute(
     viewModel: LocationViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        InventoryNfcBridge.setListening(true)
+        onDispose { InventoryNfcBridge.setListening(false) }
+    }
     LocationScreen(
         state = state,
         onBack = onBack,
@@ -534,12 +540,22 @@ internal fun LocationScreen(
                     )
                 },
                 dismissButton = {
-                    Row {
-                        TextButton(onClick = {
-                            selectedLocationId = null
-                            onRename(selectedId)
-                        }) { Text("编辑") }
-                        TextButton(onClick = { selectedLocationId = null }) { Text("关闭") }
+                    Column {
+                        TextButton(onClick = { InventoryNfcBridge.requestWrite(selectedId) }) {
+                            Text("绑定 NFC 标签")
+                        }
+                        Text(
+                            "点击后，将手机靠近可写入的 NFC 标签；写入完成会自动校验。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row {
+                            TextButton(onClick = {
+                                selectedLocationId = null
+                                onRename(selectedId)
+                            }) { Text("编辑") }
+                            TextButton(onClick = { selectedLocationId = null }) { Text("关闭") }
+                        }
                     }
                 },
             )
