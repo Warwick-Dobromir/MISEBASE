@@ -113,11 +113,41 @@ data class StocktakeUiState(
                 StocktakeScope.ARCHIVE -> archives.firstOrNull { it.archive.id == scopeRef }?.archive?.name
             }
 
-    fun countedText(line: StocktakeLine): String =
-        counted[line.id] ?: formatAmount(line.countedQty)
+    private fun archiveFor(line: StocktakeLine) =
+        archives.firstOrNull { it.archive.id == line.archiveId }?.archive
 
-    fun countedValue(line: StocktakeLine): Double =
-        counted[line.id]?.trim()?.toDoubleOrNull() ?: line.countedQty
+    fun countedText(line: StocktakeLine): String {
+        val factor = archiveFor(line)?.issueUnitsPerStockUnit
+            ?.takeIf { archiveFor(line)?.issueUnitId != null && it.isFinite() && it > 0.0 }
+        return counted[line.id] ?: formatAmount(if (factor != null) line.countedQty * factor else line.countedQty)
+    }
+
+    fun countedValue(line: StocktakeLine): Double {
+        val entered = counted[line.id]?.trim()?.toDoubleOrNull() ?: return line.countedQty
+        val factor = archiveFor(line)?.issueUnitsPerStockUnit
+            ?.takeIf { archiveFor(line)?.issueUnitId != null && it.isFinite() && it > 0.0 }
+        return if (factor != null) entered / factor else entered
+    }
+
+    fun countUnitSymbol(line: StocktakeLine): String =
+        archiveFor(line)?.issueUnitSymbol?.takeIf { archiveFor(line)?.issueUnitId != null } ?: line.unitSymbol
+
+    fun bookQuantityText(line: StocktakeLine): String {
+        val archive = archiveFor(line)
+        return formatInventoryStockQuantity(
+            line.bookQty,
+            line.unitSymbol,
+            archive?.issueUnitSymbol,
+            archive?.issueUnitsPerStockUnit,
+        )
+    }
+
+    fun displayDiff(line: StocktakeLine): Double {
+        val factor = archiveFor(line)?.issueUnitsPerStockUnit
+            ?.takeIf { archiveFor(line)?.issueUnitId != null && it.isFinite() && it > 0.0 }
+        val difference = diffOf(line)
+        return if (factor != null) difference * factor else difference
+    }
 
     fun diffOf(line: StocktakeLine): Double = countedValue(line) - line.bookQty
 }
@@ -218,7 +248,7 @@ class StocktakeViewModel
                             it.copy(
                                 isWorking = false,
                                 stocktake = result.value,
-                                counted = result.value.lines.associate { line -> line.id to formatAmount(line.countedQty) },
+                                counted = result.value.lines.associate { line -> line.id to state.countedText(line) },
                                 message = "盘点报告已生成，共 ${result.value.lines.size} 行。",
                             )
                         }
@@ -238,12 +268,19 @@ class StocktakeViewModel
             val parsed =
                 stocktake.lines.associate { line ->
                     val raw = state.countedText(line).trim()
-                    val value = raw.toDoubleOrNull()
-                    if (value == null || !value.isFinite() || value < 0.0) {
+                    val entered = raw.toDoubleOrNull()
+                    val archive = state.archives.firstOrNull { it.archive.id == line.archiveId }?.archive
+                    val factor = archive?.issueUnitsPerStockUnit
+                        ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                    if (entered == null || !entered.isFinite() || entered < 0.0) {
                         _uiState.update { it.copy(error = "「${line.archiveName}」的实盘数量必须是非负数字。") }
                         return
                     }
-                    line.id to value
+                    if (factor != null && java.math.BigDecimal.valueOf(entered).stripTrailingZeros().scale() > 0) {
+                        _uiState.update { it.copy(error = "「${line.archiveName}」启用了三级计量，实盘数量必须填写整数 ${archive.issueUnitSymbol}。") }
+                        return
+                    }
+                    line.id to state.countedValue(line)
                 }
             viewModelScope.launch {
                 _uiState.update { it.copy(isWorking = true, error = null, message = null) }
@@ -404,7 +441,9 @@ internal fun StocktakeScreen(
                             StocktakeLineRow(
                                 line = line,
                                 countedText = state.countedText(line),
-                                diff = state.diffOf(line),
+                                bookQuantityText = state.bookQuantityText(line),
+                                unitSymbol = state.countUnitSymbol(line),
+                                diff = state.displayDiff(line),
                                 enabled = !state.isConfirmed,
                                 onCountedChange = { onCountedChange(line.id, it) },
                             )
@@ -476,6 +515,8 @@ private fun scopeRefPlaceholder(scope: StocktakeScope): String =
 private fun StocktakeLineRow(
     line: StocktakeLine,
     countedText: String,
+    bookQuantityText: String,
+    unitSymbol: String,
     diff: Double,
     enabled: Boolean,
     onCountedChange: (String) -> Unit,
@@ -498,7 +539,7 @@ private fun StocktakeLineRow(
             text =
                 (line.batchCode?.takeIf { it.isNotBlank() } ?: line.batchId.take(8)) +
                     " · " + (line.locationName ?: "未指定库位") +
-                    " · 账面 ${formatAmount(line.bookQty)} ${line.unitSymbol}",
+                    " · 账面 $bookQuantityText",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -517,7 +558,7 @@ private fun StocktakeLineRow(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${line.unitSymbol}",
+                text = unitSymbol,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = CulinarySpacing.xs),
