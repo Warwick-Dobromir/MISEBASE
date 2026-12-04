@@ -97,4 +97,8 @@ data class InventoryLedgerEntity(
     val occurredAt: Long,
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
+    @ColumnInfo(name = "operation_quantity")
+    val operationQuantity: Double? = null,
+    @ColumnInfo(name = "operation_unit_symbol")
+    val operationUnitSymbol: String? = null,
 )
