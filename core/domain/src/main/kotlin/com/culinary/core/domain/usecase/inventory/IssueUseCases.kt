@@ -699,6 +699,9 @@ class ConfirmIssueUseCase(
                     }
                     val factor = archive.issueUnitsPerStockUnit
                         ?: return Outcome.failure(CulinaryError.Validation(field = "issueUnitsPerStockUnit", rule = "领用换算未配置"))
+                    if (java.math.BigDecimal.valueOf(item.enteredQuantity).stripTrailingZeros().scale() > 0) {
+                        return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "三级领用单位必须使用整数数量"))
+                    }
                     java.math.BigDecimal.valueOf(item.enteredQuantity)
                         .divide(java.math.BigDecimal.valueOf(factor), 12, java.math.RoundingMode.HALF_UP)
                         .stripTrailingZeros().toDouble()
