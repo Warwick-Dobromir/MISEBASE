@@ -330,6 +330,41 @@ class IssuePlanningTest {
         }
 
     @Test
+    fun `third-tier issue split across batches records integer operation quantities per batch`() =
+        runBlocking {
+            val archive =
+                ingredientArchive(BUTTER_ARCHIVE, "药品")
+                    .copy(issueUnitId = Gram.id.value, issueUnitsPerStockUnit = 7.0)
+            repository.seedArchive(archive)
+            repository.seedBatch("medicine-early", archive, onHand = 1.0, receivedAt = Instant.ofEpochMilli(1_000))
+            repository.seedBatch("medicine-late", archive, onHand = 1.0, receivedAt = Instant.ofEpochMilli(2_000))
+
+            val plan = buildManualPlan(archive.id, quantity = 10.0, unitId = Gram.id.value).successValue()
+            val line = plan.lines.single()
+            val result = confirmIssue(
+                IssueIntent(
+                    type = IssueType.MANUAL,
+                    items = listOf(
+                        IssueIntentItem(
+                            archiveId = archive.id,
+                            role = IssueRole.INGREDIENT,
+                            quantity = line.required,
+                            enteredQuantity = 10.0,
+                            enteredUnitId = Gram.id.value,
+                            enteredUnitSymbol = Gram.symbol,
+                        ),
+                    ),
+                    idempotencyKey = "third-tier-split-issue",
+                ),
+            ).successValue()
+
+            assertThat(result.ledgerEntries).isEqualTo(2)
+            assertThat(repository.ledger.map { it.operationQuantity }).containsExactly(-7.0, -3.0).inOrder()
+            assertThat(repository.ledger.map { it.operationUnitSymbol }).containsExactly(Gram.symbol, Gram.symbol).inOrder()
+            assertThat(repository.lastSavedSlip!!.lines.map { it.enteredQuantity }).containsExactly(7.0, 3.0).inOrder()
+        }
+
+    @Test
     fun `third-tier issue rejects fractional smallest-unit quantities`() =
         runBlocking {
             val archive = ingredientArchive(BUTTER_ARCHIVE, "药品").copy(issueUnitId = Gram.id.value, issueUnitsPerStockUnit = 7.0)
