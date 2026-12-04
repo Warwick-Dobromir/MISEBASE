@@ -119,7 +119,14 @@ data class StocktakeUiState(
     fun countedText(line: StocktakeLine): String {
         val factor = archiveFor(line)?.issueUnitsPerStockUnit
             ?.takeIf { archiveFor(line)?.issueUnitId != null && it.isFinite() && it > 0.0 }
-        return counted[line.id] ?: formatAmount(if (factor != null) line.countedQty * factor else line.countedQty)
+        val defaultCount = if (factor != null) {
+            val raw = line.countedQty * factor
+            val nearestWhole = kotlin.math.round(raw)
+            if (kotlin.math.abs(raw - nearestWhole) <= 1e-5) nearestWhole else raw
+        } else {
+            line.countedQty
+        }
+        return counted[line.id] ?: formatAmount(defaultCount)
     }
 
     fun countedValue(line: StocktakeLine): Double {
@@ -146,7 +153,10 @@ data class StocktakeUiState(
         val factor = archiveFor(line)?.issueUnitsPerStockUnit
             ?.takeIf { archiveFor(line)?.issueUnitId != null && it.isFinite() && it > 0.0 }
         val difference = diffOf(line)
-        return if (factor != null) difference * factor else difference
+        if (factor == null) return difference
+        val raw = difference * factor
+        val nearestWhole = kotlin.math.round(raw)
+        return if (kotlin.math.abs(raw - nearestWhole) <= 1e-5) nearestWhole else raw
     }
 
     fun diffOf(line: StocktakeLine): Double = countedValue(line) - line.bookQty
