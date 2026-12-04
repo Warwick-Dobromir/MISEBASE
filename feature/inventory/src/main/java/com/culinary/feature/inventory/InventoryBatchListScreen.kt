@@ -254,12 +254,14 @@ private fun BatchTableRow(
             BatchBodyCell(text = shortBatchDate(batch.productionDate), weight = 1f)
             BatchBodyCell(text = shortBatchDate(expiryInfo.expiryDate), weight = 1f)
             BatchBodyCell(
-                text = formatInventoryStockQuantity(
-                    batch.onHand,
-                    batch.unit.symbol,
-                    issueUnitSymbol,
-                    issueUnitsPerStockUnit,
-                ),
+                text = if (issueUnitsPerStockUnit != null && issueUnitSymbol != null) {
+                    formatInventoryStockQuantity(
+                        batch.onHand,
+                        batch.unit.symbol,
+                        issueUnitSymbol,
+                        issueUnitsPerStockUnit,
+                    )
+                } else formatAmount(batch.onHand),
                 weight = 0.9f,
             )
             BatchBodyCell(text = batch.locationName ?: "—", weight = 1.1f)
