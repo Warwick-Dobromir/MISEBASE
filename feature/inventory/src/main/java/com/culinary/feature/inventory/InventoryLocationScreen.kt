@@ -13,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -425,7 +424,7 @@ internal fun LocationScreen(
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(Modifier.fillMaxWidth().padding(top = CulinarySpacing.lg),
                 horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onDismissDialog) { Text("取消") }
+                CulinaryTextButton("取消", onDismissDialog)
                 Spacer(Modifier.weight(1f))
                 CulinaryButton(if (state.isWorking) "正在保存" else "保存库位", onSave,
                     enabled = !state.isWorking && state.name.isNotBlank(), loading = state.isWorking)
@@ -437,7 +436,7 @@ internal fun LocationScreen(
         Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())
             .padding(horizontal = CulinarySpacing.pageHorizontal).padding(bottom = CulinarySpacing.xl)) {
             Text("所属库位", style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = { onParentSelected(null); parentPicker = false }) { Text("不设置父库位") }
+            CulinaryTextButton("不设置父库位", { onParentSelected(null); parentPicker = false })
             parentCandidates.forEach { row ->
                 Row(
                     Modifier.fillMaxWidth()
@@ -485,7 +484,7 @@ internal fun LocationScreen(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = CulinarySpacing.lg), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { iconPicker = false }) { Text("确认选择") }
+                CulinaryTextButton("确认选择", { iconPicker = false })
             }
         }
     }
