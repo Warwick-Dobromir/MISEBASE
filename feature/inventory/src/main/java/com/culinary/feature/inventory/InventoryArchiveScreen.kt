@@ -845,17 +845,12 @@ private fun formatArchiveStockQuantity(
 ): String {
     val issueFactor = archive.issueUnitsPerStockUnit
     if (archive.issueUnitId != null && issueFactor != null && issueFactor > 0.0) {
-        if (amount <= 1e-9) return "0${archive.stockUnit.symbol}"
-        val wholePackages = kotlin.math.floor(amount + 1e-9)
-        val remainderUnits = (amount - wholePackages).coerceAtLeast(0.0) * issueFactor
-        val wholeText = if (wholePackages > 0.0) "${formatAmount(wholePackages)}${archive.stockUnit.symbol}" else ""
-        val remainderText = if (remainderUnits > 1e-7) "${formatAmount(remainderUnits)}${archive.issueUnitSymbol.orEmpty()}" else ""
-        return when {
-            wholeText.isNotEmpty() && remainderText.isNotEmpty() -> "$wholeText＋$remainderText"
-            wholeText.isNotEmpty() -> wholeText
-            remainderText.isNotEmpty() -> remainderText
-            else -> "0${archive.stockUnit.symbol}"
-        }
+        return formatInventoryStockQuantity(
+            amount,
+            archive.stockUnit.symbol,
+            archive.issueUnitSymbol,
+            issueFactor,
+        )
     }
     val link = links.firstOrNull { it.isDefault } ?: links.firstOrNull()
     if (link != null) {
