@@ -2,8 +2,8 @@ package com.culinary.core.database
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import java.security.SecureRandom
 import com.culinary.core.database.schema.CulinarySchemaExtras
+import java.security.SecureRandom
 
 /**
  * 数据库迁移。
