@@ -754,7 +754,12 @@ class ConfirmIssueUseCase(
                         quantity = allocation.quantity,
                         unitId = line.archive.stockUnit.id.value,
                         unitSymbol = line.archive.stockUnit.symbol,
-                        enteredQuantity = line.enteredQuantity?.let { entered -> entered * allocation.quantity / line.required },
+                        enteredQuantity = line.archive.issueUnitId?.let {
+                            java.math.BigDecimal.valueOf(allocation.quantity)
+                                .multiply(java.math.BigDecimal.valueOf(line.archive.issueUnitsPerStockUnit ?: 1.0))
+                                .setScale(0, java.math.RoundingMode.HALF_UP)
+                                .toDouble()
+                        } ?: line.enteredQuantity?.let { entered -> entered * allocation.quantity / line.required },
                         enteredUnitId = line.enteredUnitId,
                         enteredUnitSymbol = line.enteredUnitSymbol,
                         role = line.role,
@@ -812,12 +817,12 @@ class ConfirmIssueUseCase(
                         note = intent.note,
                         archiveId = line.archive.id,
                         operator = intent.operator,
-                        operationQuantity = if (line.archive.issueUnitId != null) {
-                            val factor = line.archive.issueUnitsPerStockUnit ?: 1.0
-                            val entered = line.enteredQuantity
-                            if (entered != null) -(entered * allocation.quantity / line.required)
-                            else -java.math.BigDecimal.valueOf(allocation.quantity).multiply(java.math.BigDecimal.valueOf(factor)).setScale(0, java.math.RoundingMode.HALF_UP).toDouble()
-                        } else null,
+                        operationQuantity = line.archive.issueUnitId?.let {
+                            -java.math.BigDecimal.valueOf(allocation.quantity)
+                                .multiply(java.math.BigDecimal.valueOf(line.archive.issueUnitsPerStockUnit ?: 1.0))
+                                .setScale(0, java.math.RoundingMode.HALF_UP)
+                                .toDouble()
+                        },
                         operationUnitSymbol = line.enteredUnitSymbol ?: line.archive.issueUnitSymbol,
                     )
                 when (val appended = repository.appendLedger(entry)) {
