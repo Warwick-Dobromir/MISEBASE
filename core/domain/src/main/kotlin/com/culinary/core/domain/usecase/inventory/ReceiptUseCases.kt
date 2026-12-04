@@ -122,6 +122,24 @@ class RecordArchiveReceiptUseCase(
                 is Outcome.Success -> result.value
             }
         if (converted.amount <= 0.0) return invalid("quantity", "must be positive after conversion")
+        val operationQuantity =
+            if (archive.issueUnitId != null) {
+                val factor = archive.issueUnitsPerStockUnit
+                    ?.takeIf { it.isFinite() && it > 0.0 }
+                    ?: return invalid("issueUnitsPerStockUnit", "三级入库必须配置有效的领用换算比例")
+                if (archive.issueUnitSymbol.isNullOrBlank()) {
+                    return invalid("issueUnitSymbol", "三级入库缺少领用单位")
+                }
+                val rawIssueQuantity = java.math.BigDecimal.valueOf(converted.amount)
+                    .multiply(java.math.BigDecimal.valueOf(factor))
+                val roundedIssueQuantity = rawIssueQuantity.setScale(0, java.math.RoundingMode.HALF_UP)
+                if (rawIssueQuantity.subtract(roundedIssueQuantity).abs() > java.math.BigDecimal("0.000001")) {
+                    return invalid("quantity", "三级入库数量必须能换算为整数领用单位")
+                }
+                roundedIssueQuantity.toDouble()
+            } else {
+                null
+            }
         val location =
             when (val result = resolveLocation(input.locationId ?: archive.defaultLocationId)) {
                 is Outcome.Failure -> return result
@@ -177,14 +195,7 @@ class RecordArchiveReceiptUseCase(
                 note = input.note?.trim()?.takeIf { it.isNotEmpty() },
                 archiveId = archive.id,
                 operator = input.operator,
-                operationQuantity = archive.issueUnitsPerStockUnit
-                    ?.takeIf { archive.issueUnitId != null }
-                    ?.let { factor ->
-                        java.math.BigDecimal.valueOf(converted.amount)
-                            .multiply(java.math.BigDecimal.valueOf(factor))
-                            .setScale(0, java.math.RoundingMode.HALF_UP)
-                            .toDouble()
-                    },
+                operationQuantity = operationQuantity,
                 operationUnitSymbol = archive.issueUnitSymbol.takeIf { archive.issueUnitId != null },
             )
         when (val appended = repository.appendLedger(entry)) {
