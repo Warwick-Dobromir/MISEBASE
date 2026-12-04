@@ -379,7 +379,7 @@ private fun LedgerCompactRow(
                 color = deltaColor,
             )
             Text(
-                text = entry.stockUnit.symbol,
+                text = entry.operationUnitSymbol ?: entry.stockUnit.symbol,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = CulinarySpacing.xxs),
@@ -471,7 +471,13 @@ private fun LedgerDetail(
 }
 
 private fun deltaText(entry: InventoryLedgerEntry): String =
-    when {
+    entry.operationQuantity?.let { quantity ->
+        when {
+            quantity > 0.0 -> "+${formatAmount(quantity)}"
+            quantity < 0.0 -> formatAmount(quantity)
+            else -> "0"
+        }
+    } ?: when {
         entry.onHandDelta > 0.0 -> "+${formatAmount(entry.onHandDelta)}"
         entry.onHandDelta < 0.0 -> formatAmount(entry.onHandDelta)
         else -> "0"
