@@ -984,9 +984,26 @@ class InventoryArchiveRepositoryImpl
                     )
             // Normalize every persisted balance so repeated package/content-unit issues
             // cannot accumulate binary floating-point residue in the stock ledger.
-            val newOnHand = normalizeStockAmount(batch.quantityOnHand + entry.onHandDelta)
+            val archive = batch.archiveId?.let { archiveDao.findById(it) }
+            val issueFactor = archive?.issueUnitsPerStockUnit?.takeIf { archive.issueUnitId != null }
+            val newOnHand: Double
+            val newReserved: Double
+            if (issueFactor != null && issueFactor.isFinite() && issueFactor > 0.0) {
+                // Tier-three archives calculate balances in whole issue units (e.g. tablets),
+                // then project the exact result back to the archive stock unit for legacy storage.
+                val factor = BigDecimal.valueOf(issueFactor)
+                fun wholeUnits(value: Double): BigDecimal =
+                    BigDecimal.valueOf(value).multiply(factor).setScale(0, java.math.RoundingMode.HALF_UP)
+                fun stockUnits(value: BigDecimal): Double =
+                    value.divide(factor, STOCK_AMOUNT_SCALE, java.math.RoundingMode.HALF_UP).toDouble()
+                newOnHand = normalizeStockAmount(stockUnits(wholeUnits(batch.quantityOnHand).add(wholeUnits(entry.onHandDelta))))
+                newReserved = normalizeStockAmount(stockUnits(wholeUnits(batch.quantityReserved).add(wholeUnits(entry.reservedDelta))))
+            } else {
+                // Two-level archives retain the original stock-unit arithmetic unchanged.
+                newOnHand = normalizeStockAmount(batch.quantityOnHand + entry.onHandDelta)
+                newReserved = normalizeStockAmount(batch.quantityReserved + entry.reservedDelta)
+            }
             val normalizedOnHandDelta = newOnHand - batch.quantityOnHand
-            val newReserved = normalizeStockAmount(batch.quantityReserved + entry.reservedDelta)
             val normalizedReservedDelta = newReserved - batch.quantityReserved
             if (normalizedOnHandDelta < 0 && newOnHand < -EPSILON) {
                 return insufficient(entry, requested = -normalizedOnHandDelta, available = batch.quantityOnHand)
