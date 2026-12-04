@@ -40,6 +40,8 @@ data class StorageLocationEntity(
     val kind: StorageLocationKindDb = StorageLocationKindDb.OTHER,
     @ColumnInfo(name = "notes")
     val notes: String? = null,
+    @ColumnInfo(name = "icon_key")
+    val iconKey: String? = null,
     @ColumnInfo(name = "sort_order")
     val sortOrder: Int = 0,
     @ColumnInfo(name = "status")

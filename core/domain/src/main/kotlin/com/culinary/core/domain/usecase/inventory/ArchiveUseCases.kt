@@ -466,6 +466,7 @@ class SaveStorageLocationUseCase(
         parentId: LocationId?,
         kind: String?,
         sortOrder: Int,
+        iconKey: String? = null,
     ): Outcome<LocationId> {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {
@@ -482,6 +483,7 @@ class SaveStorageLocationUseCase(
                 name = trimmed,
                 parentId = parentId,
                 status = EntityStatus.ACTIVE,
+                iconKey = iconKey,
             )
         return repository.saveLocation(location, kind, sortOrder)
     }

@@ -48,6 +48,7 @@ internal object CulinaryMigrations {
     val MIGRATION_21_22: Migration = CHAT_MIGRATION_21_22
     val MIGRATION_22_23: Migration = KITCHEN_STUDIO_MIGRATION_22_23
     val MIGRATION_23_24: Migration = ISSUE_UNIT_MIGRATION_23_24
+    val MIGRATION_24_25: Migration = STORAGE_LOCATION_ICON_MIGRATION_24_25
 
     val ALL: Array<Migration> =
         arrayOf(
@@ -74,6 +75,7 @@ internal object CulinaryMigrations {
             MIGRATION_21_22,
             MIGRATION_22_23,
             MIGRATION_23_24,
+            MIGRATION_24_25,
         )
 }
 
@@ -1288,5 +1290,14 @@ private val ISSUE_UNIT_MIGRATION_23_24 =
             db.execSQL("ALTER TABLE `inventory_issue_slip_line` ADD COLUMN `entered_quantity` REAL")
             db.execSQL("ALTER TABLE `inventory_issue_slip_line` ADD COLUMN `entered_unit_id` TEXT")
             db.execSQL("ALTER TABLE `inventory_issue_slip_line` ADD COLUMN `entered_unit_symbol` TEXT")
+        }
+    }
+
+/** v25: persist the selected root-location icon independently of notes. */
+private val STORAGE_LOCATION_ICON_MIGRATION_24_25 =
+    object : Migration(24, 25) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            CulinarySchemaExtras.dropPartialIndexes(db)
+            db.execSQL("ALTER TABLE `storage_location` ADD COLUMN `icon_key` TEXT")
         }
     }

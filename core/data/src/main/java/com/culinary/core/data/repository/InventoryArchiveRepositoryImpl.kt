@@ -811,6 +811,7 @@ class InventoryArchiveRepositoryImpl
                             kind = toLocationKind(kind),
                             sortOrder = sortOrder.coerceAtLeast(0),
                             notes = existing?.notes,
+                            iconKey = location.iconKey,
                             revision = (existing?.revision ?: 0) + 1,
                         )
                 if (existing == null) {
