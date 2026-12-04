@@ -1019,10 +1019,11 @@ class InventoryArchiveRepositoryImpl
                 )
             val archive = archiveDao.findById(archiveId)
                 ?: return Outcome.failure(CulinaryError.NotFound("inventory_archive", archiveId))
-            val issueFactor = archive.issueUnitsPerStockUnit.takeIf { archive.issueUnitId != null }
-            if (archive.issueUnitId != null &&
+            val issueUnitId = archive.issueUnitId
+            val issueFactor = archive.issueUnitsPerStockUnit.takeIf { issueUnitId != null }
+            if (issueUnitId != null &&
                 (issueFactor == null || !issueFactor.isFinite() || issueFactor <= 0.0 ||
-                    unitDao.findById(archive.issueUnitId)?.symbol.isNullOrBlank())
+                    unitDao.findById(issueUnitId)?.symbol.isNullOrBlank())
             ) {
                 return Outcome.failure(
                     CulinaryError.Validation(
