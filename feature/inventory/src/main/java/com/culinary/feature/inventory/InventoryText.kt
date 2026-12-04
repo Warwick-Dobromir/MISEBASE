@@ -113,6 +113,33 @@ fun formatInventoryStockQuantity(
     }
 }
 
+/** 通过流水的最小单位快照，将账面余额显示为整包装 + 零散领用单位。 */
+fun formatLedgerStockBalance(
+    amount: Double,
+    entry: com.culinary.core.domain.model.InventoryLedgerEntry,
+): String {
+    val operation = entry.operationQuantity
+    val operationUnit = entry.operationUnitSymbol
+    val stockDelta = entry.onHandDelta
+    if (operation == null || operationUnit.isNullOrBlank() ||
+        kotlin.math.abs(stockDelta) <= 1e-12 || kotlin.math.abs(operation) <= 1e-12
+    ) {
+        return "${formatAmount(amount)} ${entry.stockUnit.symbol}"
+    }
+    val factor = kotlin.math.abs(operation / stockDelta)
+    if (!factor.isFinite() || factor <= 0.0) return "${formatAmount(amount)} ${entry.stockUnit.symbol}"
+    val rawIssueUnits = amount * factor
+    val nearestWhole = kotlin.math.round(rawIssueUnits)
+    val totalIssueUnits = if (kotlin.math.abs(rawIssueUnits - nearestWhole) <= 1e-5) nearestWhole else rawIssueUnits
+    val wholeStockUnits = kotlin.math.floor(totalIssueUnits / factor + 1e-9)
+    val remainder = totalIssueUnits - wholeStockUnits * factor
+    return when {
+        kotlin.math.abs(remainder) <= 1e-6 -> "${formatAmount(wholeStockUnits)} ${entry.stockUnit.symbol}"
+        wholeStockUnits <= 0.0 -> "${formatAmount(totalIssueUnits)} $operationUnit"
+        else -> "${formatAmount(wholeStockUnits)} ${entry.stockUnit.symbol} + ${formatAmount(remainder)} $operationUnit"
+    }
+}
+
 /** 流水的操作量/单位优先于库存基准量/单位。 */
 fun formatLedgerOperationQuantity(entry: com.culinary.core.domain.model.InventoryLedgerEntry): String {
     val quantity = entry.operationQuantity ?: entry.onHandDelta
