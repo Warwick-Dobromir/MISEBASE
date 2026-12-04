@@ -988,8 +988,18 @@ class InventoryArchiveRepositoryImpl
             val issueFactor = archive?.issueUnitsPerStockUnit?.takeIf { archive.issueUnitId != null }
             val newOnHand: Double
             val newReserved: Double
-            var operationQuantity = entry.operationQuantity
-            var operationUnitSymbol = entry.operationUnitSymbol
+            val operationQuantity = entry.operationQuantity
+            val operationUnitSymbol = entry.operationUnitSymbol
+            if ((operationQuantity == null) != operationUnitSymbol.isNullOrBlank() ||
+                operationQuantity?.isFinite() == false
+            ) {
+                return Outcome.failure(
+                    CulinaryError.Validation(
+                        field = "operationQuantity",
+                        rule = "操作数量与操作单位必须同时提供，且数量必须是有效数字",
+                    ),
+                )
+            }
             if (issueFactor != null && issueFactor.isFinite() && issueFactor > 0.0) {
                 // Tier-three balances are calculated as integer issue units. Reject fractional
                 // pieces rather than rounding 0.1 box into a fraction of a tablet.
@@ -1034,9 +1044,6 @@ class InventoryArchiveRepositoryImpl
                 val nextReserved = currentReserved.add(deltaReserved)
                 newOnHand = normalizeStockAmount(stockUnits(nextOnHand))
                 newReserved = normalizeStockAmount(stockUnits(nextReserved))
-                operationQuantity = operationQuantity ?: deltaOnHand.toDouble()
-                operationUnitSymbol =
-                    operationUnitSymbol ?: archive.issueUnitId?.let { unitDao.findById(it)?.symbol }
             } else {
                 // Two-level archives retain the original stock-unit arithmetic unchanged.
                 newOnHand = normalizeStockAmount(batch.quantityOnHand + entry.onHandDelta)
