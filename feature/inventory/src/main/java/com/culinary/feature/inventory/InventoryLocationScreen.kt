@@ -497,7 +497,6 @@ internal fun LocationScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         CulinaryRule()
-                        Text("库位类型：${locationKindLabel(selected.location.kind.name)}")
                         Text("直接库存：${if (selected.hasStock) "有在库批次" else "暂无在库批次"}")
                         Text("下级库位：${children.size}")
                         if (children.isNotEmpty()) {
