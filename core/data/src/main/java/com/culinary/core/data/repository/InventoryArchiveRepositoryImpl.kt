@@ -1243,8 +1243,13 @@ class InventoryArchiveRepositoryImpl
             if (entities.isEmpty()) return emptyList()
             val sums = ledgerDao.ledgerSumsByBatch().associateBy { it.batchId }
             val archiveNames = mutableMapOf<String, String>()
+            val archiveUnitSettings = mutableMapOf<String, Pair<String?, Double?>>()
             entities.mapNotNull { it.archiveId }.distinct().forEach { archiveId ->
-                archiveDao.findById(archiveId)?.let { archiveNames[archiveId] = it.name }
+                archiveDao.findById(archiveId)?.let { archive ->
+                    archiveNames[archiveId] = archive.name
+                    val issueSymbol = archive.issueUnitId?.let { loadUnit(it)?.symbol }
+                    archiveUnitSettings[archiveId] = issueSymbol to archive.issueUnitsPerStockUnit
+                }
             }
             val productNames = mutableMapOf<String, String>()
             entities.mapNotNull { it.productId }.distinct().forEach { productId ->
@@ -1268,6 +1273,8 @@ class InventoryArchiveRepositoryImpl
                     locationName = locationNames[entity.locationId],
                     inboundQuantity = sum?.inbound,
                     outboundQuantity = sum?.outbound,
+                    issueUnitSymbol = entity.archiveId?.let { archiveUnitSettings[it]?.first },
+                    issueUnitsPerStockUnit = entity.archiveId?.let { archiveUnitSettings[it]?.second },
                 )
             }
         }
