@@ -322,9 +322,25 @@ class IssuePlanningTest {
                 ).successValue()
 
             assertThat(repository.ledger.single().onHandDelta).isWithin(1e-12).of(-2.0 / 7.0)
+            assertThat(repository.ledger.single().operationQuantity).isEqualTo(-2.0)
+            assertThat(repository.ledger.single().operationUnitSymbol).isEqualTo(Gram.symbol)
             assertThat(repository.lastSavedSlip!!.lines.single().enteredQuantity!!).isWithin(1e-12).of(2.0)
             assertThat(repository.lastSavedSlip!!.lines.single().enteredUnitSymbol).isEqualTo(Gram.symbol)
             assertThat(result.slip.lines.single().enteredQuantity!!).isWithin(1e-12).of(2.0)
+        }
+
+    @Test
+    fun `third-tier issue rejects fractional smallest-unit quantities`() =
+        runBlocking {
+            val archive = ingredientArchive(BUTTER_ARCHIVE, "药品").copy(issueUnitId = Gram.id.value, issueUnitsPerStockUnit = 7.0)
+            repository.seedArchive(archive)
+            repository.seedBatch("medicine-batch", archive, onHand = 2.0)
+
+            val error = buildManualPlan(archive.id, quantity = 0.5, unitId = Gram.id.value).failureError()
+
+            assertThat(error).isInstanceOf(CulinaryError.Validation::class.java)
+            assertThat((error as CulinaryError.Validation).field).isEqualTo("quantity")
+            assertThat(repository.ledger).isEmpty()
         }
 
     // ---- 7. 确认出库 ----
