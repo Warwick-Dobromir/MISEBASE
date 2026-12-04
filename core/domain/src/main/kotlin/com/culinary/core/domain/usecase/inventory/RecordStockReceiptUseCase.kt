@@ -34,8 +34,8 @@ class RecordStockReceiptUseCase(
     private val transactionRunner: TransactionRunner,
     private val idGenerator: IdGenerator,
     private val clock: Clock,
-    private val archiveRepository: com.culinary.core.domain.repository.InventoryArchiveRepository? = null,
     private val unitConverter: UnitConverter = UnitConverter(),
+    private val archiveRepository: com.culinary.core.domain.repository.InventoryArchiveRepository? = null,
 ) {
     suspend operator fun invoke(input: StockReceiptInput): Outcome<StockMovementResult> =
         transactionRunner
