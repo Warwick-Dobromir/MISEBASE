@@ -369,8 +369,17 @@ class StocktakeUseCases(
                             is Outcome.Success -> result.value
                         }
                     }
-                    val issueFactor = archive?.issueUnitsPerStockUnit
-                        ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                    val issueFactor = archive?.takeIf { it.issueUnitId != null }
+                        ?.issueUnitsPerStockUnit
+                        ?.takeIf { it.isFinite() && it > 0.0 }
+                    if (issueFactor != null && archive?.issueUnitSymbol.isNullOrBlank()) {
+                        return@write Outcome.failure(
+                            CulinaryError.Validation(
+                                field = "issueUnitSymbol",
+                                rule = "三级档案缺少领用单位符号，不能确认盘点流水",
+                            ),
+                        )
+                    }
                     val operationQuantity = issueFactor?.let {
                         java.math.BigDecimal.valueOf(delta)
                             .multiply(java.math.BigDecimal.valueOf(it))
