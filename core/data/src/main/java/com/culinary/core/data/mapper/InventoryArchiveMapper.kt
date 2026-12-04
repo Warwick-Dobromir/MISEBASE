@@ -182,6 +182,8 @@ object InventoryArchiveMapper {
         locationName: String?,
         inboundQuantity: Double?,
         outboundQuantity: Double?,
+        issueUnitSymbol: String? = null,
+        issueUnitsPerStockUnit: Double? = null,
     ): InventoryBatchRecord =
         InventoryBatchRecord(
             id = entity.id,
@@ -201,6 +203,8 @@ object InventoryArchiveMapper {
             originalQuantity = inboundQuantity ?: entity.quantityOnHand,
             outboundQuantity = outboundQuantity ?: 0.0,
             unit = stockUnit,
+            issueUnitSymbol = issueUnitSymbol,
+            issueUnitsPerStockUnit = issueUnitsPerStockUnit,
             status = toDomain(entity.status),
             frozenAt = entity.frozenAt?.let(Instant::ofEpochMilli),
             frozenReason = entity.frozenReason,
