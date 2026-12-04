@@ -49,6 +49,8 @@ internal object CulinaryMigrations {
     val MIGRATION_22_23: Migration = KITCHEN_STUDIO_MIGRATION_22_23
     val MIGRATION_23_24: Migration = ISSUE_UNIT_MIGRATION_23_24
     val MIGRATION_24_25: Migration = STORAGE_LOCATION_ICON_MIGRATION_24_25
+    /** v25 → v26：增加实际操作数量与单位快照，不改写历史流水。 */
+    val MIGRATION_25_26: Migration = INVENTORY_LEDGER_OPERATION_SNAPSHOT_25_26
     /** v26 → v25：回退到旧版时重建流水表，保留 v25 全部字段与记录。 */
     val MIGRATION_26_25: Migration = INVENTORY_LEDGER_SNAPSHOT_DOWNGRADE_26_25
 
@@ -78,6 +80,7 @@ internal object CulinaryMigrations {
             MIGRATION_22_23,
             MIGRATION_23_24,
             MIGRATION_24_25,
+            MIGRATION_25_26,
             MIGRATION_26_25,
         )
 }
@@ -1296,6 +1299,16 @@ private val ISSUE_UNIT_MIGRATION_23_24 =
         }
     }
 
+
+/** v26：记录库存操作当时的数量与单位，避免三级领用流水被库存单位小数化。 */
+private val INVENTORY_LEDGER_OPERATION_SNAPSHOT_25_26 =
+    object : Migration(25, 26) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            CulinarySchemaExtras.dropPartialIndexes(db)
+            db.execSQL("ALTER TABLE `inventory_ledger` ADD COLUMN `operation_quantity` REAL")
+            db.execSQL("ALTER TABLE `inventory_ledger` ADD COLUMN `operation_unit_symbol` TEXT")
+        }
+    }
 
 /**
  * v26 → v25：旧版客户端无法读取领用操作快照列。
