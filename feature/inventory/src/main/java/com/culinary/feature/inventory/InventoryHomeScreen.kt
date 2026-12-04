@@ -479,7 +479,7 @@ private fun HomeRecentSection(
                         maxLines = 1,
                     )
                     Text(
-                        text = entry.stockUnit.symbol,
+                        text = ledgerOperationUnit(entry),
                         style = CulinaryTextStyles.unit,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -491,11 +491,7 @@ private fun HomeRecentSection(
 }
 
 private fun homeDeltaText(entry: InventoryLedgerEntry): String =
-    when {
-        entry.onHandDelta > 0.0 -> "+${formatAmount(entry.onHandDelta)}"
-        entry.onHandDelta < 0.0 -> formatAmount(entry.onHandDelta)
-        else -> "±0"
-    }
+    formatLedgerOperationQuantity(entry).ifBlank { "±0" }
 
 @Composable
 private fun homeDeltaColor(entry: InventoryLedgerEntry): Color =
