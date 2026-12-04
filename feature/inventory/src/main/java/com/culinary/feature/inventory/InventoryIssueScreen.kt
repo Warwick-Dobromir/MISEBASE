@@ -318,8 +318,9 @@ class IssueViewModel
             _uiState.update { state ->
                 val archive = state.archives.firstOrNull { it.archive.id == archiveId }?.archive
                 val prefilledQuantity = selectedBatch?.let { batch ->
-                    val factor = archive?.issueUnitsPerStockUnit
-                        ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                    val factor = archive?.takeIf { it.issueUnitId != null }
+                        ?.issueUnitsPerStockUnit
+                        ?.takeIf { it.isFinite() && it > 0.0 }
                     if (factor != null) {
                         java.math.BigDecimal.valueOf(batch.available)
                             .multiply(java.math.BigDecimal.valueOf(factor))
