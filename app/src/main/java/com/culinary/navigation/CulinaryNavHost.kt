@@ -418,6 +418,19 @@ internal fun AppTopBar(
                 }
             },
             navigationIcon = navigationContent,
+            actions = {
+                if (isLocationRoute) {
+                    if (locationActionIsDetail) {
+                        androidx.compose.material3.IconButton(onClick = onLocationAction) {
+                            androidx.compose.material3.Icon(Icons.Outlined.Settings, contentDescription = "库位管理")
+                        }
+                    } else {
+                        androidx.compose.material3.TextButton(onClick = onLocationAction) {
+                            Text("＋ 新建库位", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            },
             colors =
                 TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
