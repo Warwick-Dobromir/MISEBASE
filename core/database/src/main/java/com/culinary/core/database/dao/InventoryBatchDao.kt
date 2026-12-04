@@ -30,11 +30,11 @@ interface InventoryBatchDao {
     suspend fun listActive(): List<InventoryBatchEntity>
 
     /** 在库批次：正常与冻结都算"还在库里"，回收站除外。 */
-    @Query("SELECT * FROM inventory_batch WHERE status IN ('ACTIVE', 'FROZEN') ORDER BY archive_id, received_at, id")
+    @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND status IN ('ACTIVE', 'FROZEN') ORDER BY archive_id, received_at, id")
     suspend fun listLive(): List<InventoryBatchEntity>
 
     /** 完整批次历史：包含在库、冻结、耗尽、回收及已处置批次；只读，不删除历史。 */
-    @Query("SELECT * FROM inventory_batch ORDER BY received_at DESC, id DESC")
+    @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL ORDER BY received_at DESC, id DESC")
     suspend fun listAllHistory(): List<InventoryBatchEntity>
 
     @Query("SELECT * FROM inventory_batch WHERE archive_id = :archiveId AND status IN ('ACTIVE', 'FROZEN') ORDER BY received_at, id")
@@ -47,13 +47,13 @@ interface InventoryBatchDao {
     )
     suspend fun listFifoAvailable(archiveId: String): List<InventoryBatchEntity>
 
-    @Query("SELECT * FROM inventory_batch WHERE status = :status ORDER BY received_at DESC")
+    @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND status = :status ORDER BY received_at DESC")
     suspend fun listByStatus(status: BatchStatusDb): List<InventoryBatchEntity>
 
-    @Query("SELECT * FROM inventory_batch WHERE status = 'RECYCLED' ORDER BY recycled_at DESC")
+    @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND status = 'RECYCLED' ORDER BY recycled_at DESC")
     suspend fun listRecycled(): List<InventoryBatchEntity>
 
-    @Query("SELECT * FROM inventory_batch WHERE is_temporary = 1 AND status IN ('ACTIVE', 'FROZEN') ORDER BY temporary_since")
+    @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND is_temporary = 1 AND status IN ('ACTIVE', 'FROZEN') ORDER BY temporary_since")
     suspend fun listTemporary(): List<InventoryBatchEntity>
 
     @Query("SELECT COUNT(*) FROM inventory_batch WHERE archive_id = :archiveId AND status IN ('ACTIVE', 'FROZEN')")
