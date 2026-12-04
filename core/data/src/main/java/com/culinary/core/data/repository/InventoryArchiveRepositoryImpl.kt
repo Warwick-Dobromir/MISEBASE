@@ -1274,7 +1274,25 @@ class InventoryArchiveRepositoryImpl
 
         private suspend fun toLedger(entity: InventoryLedgerEntity): InventoryLedgerEntry {
             val unit = loadUnit(entity.stockUnitId) ?: unitNotFound(entity.stockUnitId)
-            return InventoryMapper.toDomain(entity, unit)
+            val entry = InventoryMapper.toDomain(entity, unit)
+            if (entry.operationQuantity != null) return entry
+            val archiveId = entity.archiveId ?: batchDao.findById(entity.batchId)?.archiveId ?: return entry
+            val archive = archiveDao.findById(archiveId) ?: return entry
+            val factor = archive.issueUnitsPerStockUnit
+                ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                ?: return entry
+            val issueSymbol = archive.issueUnitId?.let { loadUnit(it)?.symbol }
+                ?.takeIf { it.isNotBlank() }
+                ?: return entry
+            if (entry.onHandDelta > -EPSILON && entry.onHandDelta < EPSILON) return entry
+            val rawIssueQuantity = BigDecimal.valueOf(entry.onHandDelta).multiply(BigDecimal.valueOf(factor))
+            val roundedIssueQuantity = rawIssueQuantity.setScale(0, java.math.RoundingMode.HALF_UP)
+            if (rawIssueQuantity.subtract(roundedIssueQuantity).abs() > BigDecimal("0.000001")) return entry
+            return entry.copy(
+                archiveId = archiveId,
+                operationQuantity = roundedIssueQuantity.toDouble(),
+                operationUnitSymbol = issueSymbol,
+            )
         }
 
         private suspend fun toBatchRecords(entities: List<InventoryBatchEntity>): List<InventoryBatchRecord> {
