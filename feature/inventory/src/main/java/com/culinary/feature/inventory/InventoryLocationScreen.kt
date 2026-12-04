@@ -27,6 +27,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.math.BigDecimal
 import javax.inject.Inject
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun LocationRoute(onBack: () -> Unit, viewModel: LocationViewModel = hiltViewModel()) {
@@ -191,7 +192,7 @@ internal fun LocationScreen(
                     else {
                         state.rows.forEach { row ->
                             Row(Modifier.fillMaxWidth().clickable { selectedId = row.location.id.value }
-                                .padding(start = (row.depth * 16).dp, vertical = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
+                                .padding(start = (row.depth * 16).dp, top = CulinarySpacing.md, bottom = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
                                 Text(iconGlyph(row.location.iconKey ?: "shelves"), style = MaterialTheme.typography.titleLarge)
                                 Column(Modifier.weight(1f).padding(start = CulinarySpacing.md)) {
                                     Text(row.location.name, style = MaterialTheme.typography.bodyLarge)
