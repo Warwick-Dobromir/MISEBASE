@@ -825,7 +825,7 @@ class ConfirmIssueUseCase(
                                 .setScale(0, java.math.RoundingMode.HALF_UP)
                                 .toDouble()
                         },
-                        operationUnitSymbol = line.enteredUnitSymbol ?: line.archive.issueUnitSymbol,
+                        operationUnitSymbol = line.archive.issueUnitSymbol.takeIf { line.archive.issueUnitId != null },
                     )
                 when (val appended = repository.appendLedger(entry)) {
                     is Outcome.Failure -> return appended
