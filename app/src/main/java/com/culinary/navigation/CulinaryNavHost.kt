@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -205,6 +207,8 @@ fun CulinaryNavHost(
     val frontOfficeWorkspace = rememberSaveable { mutableStateOf(false) }
     val archiveSorting = remember { mutableStateOf(false) }
     val archiveBackLabel = remember { mutableStateOf("厨房") }
+    var locationActionIsDetail by remember { mutableStateOf(false) }
+    var locationActionClick by remember { mutableStateOf<() -> Unit>({}) }
     LaunchedEffect(currentRoute) {
         when {
             isFrontOffice -> frontOfficeWorkspace.value = true
@@ -297,6 +301,9 @@ fun CulinaryNavHost(
                                 detailContext
                             },
                         onOpenHome = { navController.openHome() },
+                        isLocationRoute = currentRoute == InventoryRoutes.LOCATIONS,
+                        locationActionIsDetail = locationActionIsDetail,
+                        onLocationAction = { locationActionClick() },
                         onBack = {
                             if (currentRoute == InventoryRoutes.LOCATIONS && activity != null) {
                                 activity.onBackPressedDispatcher.onBackPressed()
@@ -331,6 +338,10 @@ fun CulinaryNavHost(
                     .imePadding(),
             onArchiveSortingChanged = { archiveSorting.value = it },
             onArchiveBackLabelChanged = { archiveBackLabel.value = it },
+            onLocationTopBarActionChanged = { isDetail, action ->
+                locationActionIsDetail = isDetail
+                locationActionClick = action
+            },
         )
     }
 }
@@ -343,6 +354,9 @@ internal fun AppTopBar(
     onOpenHome: () -> Unit,
     onBack: () -> Unit,
     title: String? = null,
+    isLocationRoute: Boolean = false,
+    locationActionIsDetail: Boolean = false,
+    onLocationAction: () -> Unit = {},
 ) {
     val titleContent: @Composable () -> Unit = {
         if (!title.isNullOrBlank()) {
@@ -374,6 +388,19 @@ internal fun AppTopBar(
         CenterAlignedTopAppBar(
             title = titleContent,
             navigationIcon = navigationContent,
+            actions = {
+                if (isLocationRoute) {
+                    if (locationActionIsDetail) {
+                        androidx.compose.material3.IconButton(onClick = onLocationAction) {
+                            androidx.compose.material3.Icon(Icons.Outlined.Settings, contentDescription = "库位管理")
+                        }
+                    } else {
+                        androidx.compose.material3.TextButton(onClick = onLocationAction) {
+                            Text("＋ 新建库位", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            },
             colors =
                 TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -405,6 +432,7 @@ private fun AppNavGraph(
     modifier: Modifier = Modifier,
     onArchiveSortingChanged: (Boolean) -> Unit,
     onArchiveBackLabelChanged: (String) -> Unit,
+    onLocationTopBarActionChanged: (Boolean, () -> Unit) -> Unit,
 ) {
     NavHost(
         navController = navController,
@@ -451,7 +479,7 @@ private fun AppNavGraph(
         ingredientGraph(navController)
         recipeGraph(navController)
         cookingGraph(navController)
-        inventoryGraph(navController)
+        inventoryGraph(navController, onLocationTopBarActionChanged)
         scanGraph(navController)
         settingsGraph(navController)
     }
@@ -858,7 +886,10 @@ private fun NavGraphBuilder.cookingGraph(navController: NavHostController) {
     }
 }
 
-private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
+private fun NavGraphBuilder.inventoryGraph(
+    navController: NavHostController,
+    onLocationTopBarActionChanged: (Boolean, () -> Unit) -> Unit,
+) {
     composable(InventoryRoutes.EXPIRY_ACTION) {
         ExpiryActionRoute(
             onBack = { navController.popBackStack() },
@@ -1082,7 +1113,10 @@ private fun NavGraphBuilder.inventoryGraph(navController: NavHostController) {
         BarcodePoolRoute(onBack = { navController.popBackStack() })
     }
     composable(InventoryRoutes.LOCATIONS) {
-        LocationRoute(onBack = { navController.popBackStack() })
+        LocationRoute(
+            onBack = { navController.popBackStack() },
+            onTopBarActionChanged = onLocationTopBarActionChanged,
+        )
     }
     composable(InventoryRoutes.LEDGER_V9) {
         LedgerV9Route(onBack = { navController.popBackStack() })
