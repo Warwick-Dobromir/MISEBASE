@@ -387,6 +387,36 @@ internal fun LocationScreen(
                 CulinaryRule()
                 Text("容量设置", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = CulinarySpacing.sm))
                 CulinaryTextField(state.capacityLimitCu, onCapacityLimitChange, "单个容量格上限（CU）", singleLine = true)
+                CulinaryRule()
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Icon(
+                        Icons.Outlined.Nfc,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Column(Modifier.weight(1f).padding(start = CulinarySpacing.md)) {
+                        Text("NFC 标签", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "创建后可在库位详情中绑定",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        "暂未绑定",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    androidx.compose.material3.Icon(
+                        Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(Modifier.fillMaxWidth().padding(top = CulinarySpacing.lg),
