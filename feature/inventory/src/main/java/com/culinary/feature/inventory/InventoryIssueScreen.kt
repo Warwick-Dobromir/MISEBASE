@@ -92,6 +92,23 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------
+/** 三级档案按整数领用单位预填；两级档案继续按库存单位预填。 */
+internal fun formatIssueQuantityPrefill(
+    availableStockAmount: Double,
+    issueUnitId: String?,
+    issueUnitsPerStockUnit: Double?,
+): String {
+    val factor = issueUnitsPerStockUnit
+    return if (issueUnitId != null && factor != null && factor.isFinite() && factor > 0.0) {
+        java.math.BigDecimal.valueOf(availableStockAmount)
+            .multiply(java.math.BigDecimal.valueOf(factor))
+            .stripTrailingZeros()
+            .toPlainString()
+    } else {
+        formatAmount(availableStockAmount)
+    }
+}
+
 // 路由
 // ---------------------------------------------------------------------------
 
@@ -317,18 +334,11 @@ class IssueViewModel
             val selectedBatch = batches.firstOrNull { it.id == routeBatchId }
             _uiState.update { state ->
                 val archive = state.archives.firstOrNull { it.archive.id == archiveId }?.archive
+                val factor = archive?.takeIf { it.issueUnitId != null }
+                    ?.issueUnitsPerStockUnit
+                    ?.takeIf { it.isFinite() && it > 0.0 }
                 val prefilledQuantity = selectedBatch?.let { batch ->
-                    val factor = archive?.takeIf { it.issueUnitId != null }
-                        ?.issueUnitsPerStockUnit
-                        ?.takeIf { it.isFinite() && it > 0.0 }
-                    if (factor != null) {
-                        java.math.BigDecimal.valueOf(batch.available)
-                            .multiply(java.math.BigDecimal.valueOf(factor))
-                            .stripTrailingZeros()
-                            .toPlainString()
-                    } else {
-                        formatAmount(batch.available)
-                    }
+                    formatIssueQuantityPrefill(batch.available, archive?.issueUnitId, factor)
                 }
                 state.copy(
                     batches = batches,
