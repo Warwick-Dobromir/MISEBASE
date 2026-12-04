@@ -227,7 +227,7 @@ private fun TemporaryRow(
         }
         Text(
             text =
-                "${formatAmount(batch.available)} ${batch.unit.symbol} · " +
+                "${formatInventoryStockQuantity(batch.available, batch.unit.symbol, batch.issueUnitSymbol, batch.issueUnitsPerStockUnit)} · " +
                     "创建 ${temporaryDate(batch.temporarySince ?: batch.receivedAt)} · " +
                     "已存在 ${row.days} 天",
             style = MaterialTheme.typography.bodySmall,
