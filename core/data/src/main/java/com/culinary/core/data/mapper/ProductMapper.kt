@@ -86,6 +86,7 @@ object StorageLocationMapper {
             name = entity.name,
             parentId = entity.parentId?.let(::LocationId),
             iconKey = entity.iconKey,
+            kind = entity.kind.name,
             status =
                 when (entity.status) {
                     EntityStatusDb.ACTIVE -> EntityStatus.ACTIVE

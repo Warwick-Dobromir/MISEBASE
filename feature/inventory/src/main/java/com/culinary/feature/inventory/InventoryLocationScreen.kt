@@ -106,7 +106,7 @@ class LocationViewModel @Inject constructor(
     fun openRename(id: String) {
         val row = _uiState.value.rows.firstOrNull { it.location.id.value == id } ?: return
         _uiState.update { it.copy(dialogOpen = true, editingId = id, name = row.location.name,
-            parentId = row.location.parentId?.value, iconKey = row.location.iconKey ?: "shelves", kind = "OTHER", error = null) }
+            parentId = row.location.parentId?.value, iconKey = row.location.iconKey ?: "shelves", kind = row.location.kind, error = null) }
         viewModelScope.launch { when (val r = getCapacityLimit(id)) {
             is Outcome.Success -> _uiState.update { it.copy(capacityLimitCu = r.value.toString()) }
             is Outcome.Failure -> _uiState.update { it.copy(error = InventoryErrorMessages.describe(r.error)) }

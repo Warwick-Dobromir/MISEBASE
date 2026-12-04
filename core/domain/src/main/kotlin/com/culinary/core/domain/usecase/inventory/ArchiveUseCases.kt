@@ -484,6 +484,7 @@ class SaveStorageLocationUseCase(
                 parentId = parentId,
                 status = EntityStatus.ACTIVE,
                 iconKey = iconKey,
+                kind = kind ?: "OTHER",
             )
         return repository.saveLocation(location, kind, sortOrder)
     }

@@ -57,6 +57,7 @@ data class StorageLocation(
     val parentId: LocationId? = null,
     val status: EntityStatus = EntityStatus.ACTIVE,
     val iconKey: String? = null,
+    val kind: String = "OTHER",
 ) {
     init {
         require(name.isNotBlank()) { "storage location name must not be blank" }
