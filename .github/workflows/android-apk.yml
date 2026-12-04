@@ -100,23 +100,23 @@ jobs:
           MISEBASE_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
         run: ./gradlew :app:assembleDebug -PdebugWithReleaseSigning=true --no-daemon --stacktrace --console=plain
 
-      - name: Regenerate Room v25 schema outside the Gradle build cache
+      - name: Regenerate Room v26 schema outside the Gradle build cache
         run: |
           set -euo pipefail
           ./gradlew :core:database:kspDebugKotlin --rerun-tasks --no-daemon --stacktrace --console=plain
-          SCHEMA="core/database/schemas/com.culinary.core.database.CulinaryDatabase/25.json"
+          SCHEMA="core/database/schemas/com.culinary.core.database.CulinaryDatabase/26.json"
           if [ ! -s "$SCHEMA" ]; then
-            echo "Room v25 schema was not generated at $SCHEMA"
+            echo "Room v26 schema was not generated at $SCHEMA"
             find core/database/schemas -maxdepth 5 -type f -print | sort || true
             exit 1
           fi
           ls -lh "$SCHEMA"
 
-      - name: Export Room v25 schema for migration review
+      - name: Export Room v26 schema for migration review
         uses: actions/upload-artifact@v4
         with:
-          name: AVELOR-room-schema-v25
-          path: core/database/schemas/com.culinary.core.database.CulinaryDatabase/25.json
+          name: AVELOR-room-schema-v26
+          path: core/database/schemas/com.culinary.core.database.CulinaryDatabase/26.json
           if-no-files-found: error
           retention-days: 30
 
@@ -188,10 +188,10 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add core/database/schemas/com.culinary.core.database.CulinaryDatabase/25.json
+          git add core/database/schemas/com.culinary.core.database.CulinaryDatabase/26.json
           if git diff --cached --quiet; then
-            echo "Room v25 schema is already committed."
+            echo "Room v26 schema is already committed."
           else
-            git commit -m "chore(database): export Room schema v25"
+            git commit -m "chore(database): export Room schema v26"
             git push origin HEAD:main
           fi
