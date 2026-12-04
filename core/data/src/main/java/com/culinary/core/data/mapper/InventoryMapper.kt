@@ -32,6 +32,7 @@ object InventoryMapper {
             expiresOn = entity.expiryDate?.let(LocalDate::parse),
             batchCode = entity.batchCode,
             receivedAt = Instant.ofEpochMilli(entity.receivedAt),
+            archiveId = entity.archiveId,
         )
     }
 
