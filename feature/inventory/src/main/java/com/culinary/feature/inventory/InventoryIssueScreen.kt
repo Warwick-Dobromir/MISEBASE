@@ -64,6 +64,7 @@ import com.culinary.core.designsystem.theme.CulinaryColorScheme
 import com.culinary.core.designsystem.theme.CulinarySpacing
 import com.culinary.core.domain.model.InventoryArchiveRow
 import com.culinary.core.domain.model.InventoryBatchRecord
+import com.culinary.core.domain.repository.InventoryArchiveRepository
 import com.culinary.core.domain.model.IssuePlan
 import com.culinary.core.domain.model.IssuePlanLine
 import com.culinary.core.domain.model.IssueType
@@ -241,6 +242,7 @@ class IssueViewModel
         private val listArchives: ListInventoryArchivesUseCase,
         private val listFormOptions: ListArchiveFormOptionsUseCase,
         private val getArchiveDetail: GetInventoryArchiveDetailUseCase,
+        private val archiveRepository: InventoryArchiveRepository,
         private val listRecipes: ListRecipeOptionsUseCase,
         private val buildManualPlan: BuildManualIssuePlanUseCase,
         private val buildRecipePlan: BuildRecipeIssuePlanUseCase,
@@ -303,25 +305,26 @@ class IssueViewModel
                         is Outcome.Success -> result.value.rows
                     }
                 val recipes = runCatching { listRecipes() }.getOrDefault(emptyList())
-                // A batch-only route must resolve the batch's owning archive.
+                // A batch-only route must resolve its owning archive directly.
                 // Never silently fall back to the first archive and risk issuing the wrong item.
-                val batchArchive =
+                val batchArchiveId =
                     if (routeArchiveId == null && routeBatchId != null) {
-                        var match: InventoryArchiveRow? = null
-                        for (candidate in archives) {
-                            val detail = getArchiveDetail(candidate.archive.id)
-                            if (detail is Outcome.Success && detail.value.batches.any { it.id == routeBatchId }) {
-                                match = candidate
-                                break
+                        when (val result = archiveRepository.findBatch(routeBatchId)) {
+                            is Outcome.Failure -> {
+                                _uiState.update {
+                                    it.copy(isLoading = false, error = InventoryErrorMessages.describe(result.error))
+                                }
+                                return@launch
                             }
+                            is Outcome.Success -> result.value?.archiveId
                         }
-                        match
                     } else {
                         null
                     }
                 val archive =
-                    archives.firstOrNull { it.archive.id == routeArchiveId }
-                        ?: batchArchive
+                    archives.firstOrNull {
+                        it.archive.id == routeArchiveId || it.archive.id == batchArchiveId
+                    }
                         ?: routeSauceId?.let { sauceId -> archives.firstOrNull { it.archive.sauceId == sauceId } }
                         ?: if (
                             routeArchiveId == null && routeBatchId == null &&
