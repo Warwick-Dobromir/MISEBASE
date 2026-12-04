@@ -754,12 +754,14 @@ class ConfirmIssueUseCase(
                         quantity = allocation.quantity,
                         unitId = line.archive.stockUnit.id.value,
                         unitSymbol = line.archive.stockUnit.symbol,
-                        enteredQuantity = line.archive.issueUnitId?.let {
+                        enteredQuantity = if (line.enteredQuantity != null && line.archive.issueUnitId != null) {
                             java.math.BigDecimal.valueOf(allocation.quantity)
                                 .multiply(java.math.BigDecimal.valueOf(line.archive.issueUnitsPerStockUnit ?: 1.0))
                                 .setScale(0, java.math.RoundingMode.HALF_UP)
                                 .toDouble()
-                        } ?: line.enteredQuantity?.let { entered -> entered * allocation.quantity / line.required },
+                        } else {
+                            line.enteredQuantity?.let { entered -> entered * allocation.quantity / line.required }
+                        },
                         enteredUnitId = line.enteredUnitId,
                         enteredUnitSymbol = line.enteredUnitSymbol,
                         role = line.role,
