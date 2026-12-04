@@ -93,7 +93,7 @@ object InventoryUseCaseModule {
             transactionRunner,
             idGenerator,
             clock,
-            archiveRepository,
+            archiveRepository = archiveRepository,
         )
 
     @Provides
