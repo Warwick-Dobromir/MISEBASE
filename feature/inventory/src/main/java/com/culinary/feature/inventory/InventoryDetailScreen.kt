@@ -211,7 +211,7 @@ private fun LedgerDetailRow(entry: InventoryLedgerEntry) {
                 modifier = Modifier.padding(start = CulinarySpacing.xs),
             )
             Text(
-                text = signedAmount(entry.onHandDelta) + " " + entry.stockUnit.symbol,
+                text = formatLedgerOperationQuantity(entry) + " " + ledgerOperationUnit(entry),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f).padding(start = CulinarySpacing.xs),
