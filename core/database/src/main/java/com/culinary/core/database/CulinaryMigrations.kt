@@ -49,6 +49,8 @@ internal object CulinaryMigrations {
     val MIGRATION_22_23: Migration = KITCHEN_STUDIO_MIGRATION_22_23
     val MIGRATION_23_24: Migration = ISSUE_UNIT_MIGRATION_23_24
     val MIGRATION_24_25: Migration = STORAGE_LOCATION_ICON_MIGRATION_24_25
+    /** v26 → v25：回退到旧版时重建流水表，保留 v25 全部字段与记录。 */
+    val MIGRATION_26_25: Migration = INVENTORY_LEDGER_SNAPSHOT_DOWNGRADE_26_25
 
     val ALL: Array<Migration> =
         arrayOf(
@@ -76,6 +78,7 @@ internal object CulinaryMigrations {
             MIGRATION_22_23,
             MIGRATION_23_24,
             MIGRATION_24_25,
+            MIGRATION_26_25,
         )
 }
 
@@ -1292,6 +1295,85 @@ private val ISSUE_UNIT_MIGRATION_23_24 =
             db.execSQL("ALTER TABLE `inventory_issue_slip_line` ADD COLUMN `entered_unit_symbol` TEXT")
         }
     }
+
+
+/**
+ * v26 → v25：旧版客户端无法读取领用操作快照列。
+ *
+ * 只重建 inventory_ledger 为 v25 的精确结构；所有 v25 字段、流水行、
+ * 外键和索引均保留。仅丢弃 v26 新增的 operationQuantity /
+ * operationUnitSymbol 快照列，不触碰批次余额、库存档案或其他业务表。
+ */
+private val INVENTORY_LEDGER_SNAPSHOT_DOWNGRADE_26_25 =
+    object : Migration(26, 25) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            CulinarySchemaExtras.dropPartialIndexes(db)
+            db.execSQL("PRAGMA defer_foreign_keys = 1")
+            db.execSQL(
+                """
+                CREATE TABLE `inventory_ledger_v25` (
+                    `id` TEXT NOT NULL,
+                    `batch_id` TEXT NOT NULL,
+                    `product_id` TEXT,
+                    `location_id` TEXT NOT NULL,
+                    `type` TEXT NOT NULL,
+                    `archive_id` TEXT,
+                    `on_hand_delta` REAL NOT NULL,
+                    `reserved_delta` REAL NOT NULL,
+                    `stock_unit_id` TEXT NOT NULL,
+                    `on_hand_after` REAL NOT NULL,
+                    `reserved_after` REAL NOT NULL,
+                    `from_location_id` TEXT,
+                    `to_location_id` TEXT,
+                    `reference_type` TEXT,
+                    `reference_id` TEXT,
+                    `idempotency_key` TEXT NOT NULL,
+                    `note` TEXT,
+                    `operator` TEXT,
+                    `print_job_id` TEXT,
+                    `occurred_at` INTEGER NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`batch_id`) REFERENCES `inventory_batch`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`product_id`) REFERENCES `product`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`location_id`) REFERENCES `storage_location`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`stock_unit_id`) REFERENCES `unit`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO `inventory_ledger_v25` (
+                    `id`, `batch_id`, `product_id`, `location_id`, `type`,
+                    `archive_id`, `on_hand_delta`, `reserved_delta`, `stock_unit_id`,
+                    `on_hand_after`, `reserved_after`, `from_location_id`,
+                    `to_location_id`, `reference_type`, `reference_id`,
+                    `idempotency_key`, `note`, `operator`, `print_job_id`,
+                    `occurred_at`, `created_at`
+                )
+                SELECT
+                    `id`, `batch_id`, `product_id`, `location_id`, `type`,
+                    `archive_id`, `on_hand_delta`, `reserved_delta`, `stock_unit_id`,
+                    `on_hand_after`, `reserved_after`, `from_location_id`,
+                    `to_location_id`, `reference_type`, `reference_id`,
+                    `idempotency_key`, `note`, `operator`, `print_job_id`,
+                    `occurred_at`, `created_at`
+                FROM `inventory_ledger`
+                """.trimIndent(),
+            )
+            db.execSQL("DROP TABLE `inventory_ledger`")
+            db.execSQL("ALTER TABLE `inventory_ledger_v25` RENAME TO `inventory_ledger`")
+            listOf(
+                "CREATE INDEX IF NOT EXISTS `index_inventory_ledger_batch_id_occurred_at` ON `inventory_ledger` (`batch_id`, `occurred_at`)",
+                "CREATE INDEX IF NOT EXISTS `index_inventory_ledger_product_id_occurred_at` ON `inventory_ledger` (`product_id`, `occurred_at`)",
+                "CREATE INDEX IF NOT EXISTS `index_inventory_ledger_reference_type_reference_id` ON `inventory_ledger` (`reference_type`, `reference_id`)",
+                "CREATE INDEX IF NOT EXISTS `index_inventory_ledger_location_id` ON `inventory_ledger` (`location_id`)",
+                "CREATE INDEX IF NOT EXISTS `index_inventory_ledger_stock_unit_id` ON `inventory_ledger` (`stock_unit_id`)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_ledger_idempotency_key` ON `inventory_ledger` (`idempotency_key`)",
+            ).forEach(db::execSQL)
+        }
+    }
+
 
 /** v25: persist the selected root-location icon independently of notes. */
 private val STORAGE_LOCATION_ICON_MIGRATION_24_25 =
