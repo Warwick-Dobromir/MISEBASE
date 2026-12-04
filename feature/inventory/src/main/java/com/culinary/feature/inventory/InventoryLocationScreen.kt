@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.culinary.core.common.Outcome
+import com.culinary.core.database.dao.InventoryBatchDao
 import com.culinary.core.designsystem.component.CulinaryButton
 import com.culinary.core.designsystem.component.CulinaryButtonVariant
 import com.culinary.core.designsystem.component.CulinaryFilterPill
@@ -46,7 +47,6 @@ import com.culinary.core.domain.model.CapacityCellSummary
 import com.culinary.core.domain.model.LocationId
 import com.culinary.core.domain.model.StorageLocation
 import com.culinary.core.domain.usecase.inventory.GetLocationCapacityLimitUseCase
-import com.culinary.core.domain.usecase.inventory.ListInventoryArchivesUseCase
 import com.culinary.core.domain.usecase.inventory.ListInventoryCapacityCellsUseCase
 import com.culinary.core.domain.usecase.inventory.ListStorageLocationsUseCase
 import com.culinary.core.domain.usecase.inventory.SaveStorageLocationUseCase
@@ -139,11 +139,11 @@ class LocationViewModel
     @Inject
     constructor(
         private val listLocations: ListStorageLocationsUseCase,
-        private val listArchives: ListInventoryArchivesUseCase,
         private val saveLocation: SaveStorageLocationUseCase,
         private val getCapacityLimit: GetLocationCapacityLimitUseCase,
         private val setCapacityLimit: SetLocationCapacityLimitUseCase,
         private val listCapacityCells: ListInventoryCapacityCellsUseCase,
+        private val inventoryBatchDao: InventoryBatchDao,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(LocationUiState())
         val uiState: StateFlow<LocationUiState> = _uiState.asStateFlow()
@@ -166,11 +166,11 @@ class LocationViewModel
 
                         is Outcome.Success -> result.value
                     }
-                val stockedLocationNames =
-                    when (val result = listArchives()) {
-                        is Outcome.Failure -> emptySet()
-                        is Outcome.Success -> result.value.rows.flatMap { it.locationNames }.toSet()
-                    }
+                // 库位库存归属必须按稳定 ID 判断，不能按名称；不同父级允许出现同名抽屉。
+                val stockedLocationIds = locations
+                    .filter { inventoryBatchDao.countAtLocation(it.id.value) > 0 }
+                    .map { it.id.value }
+                    .toSet()
                 val capacityCells = when (val result = listCapacityCells()) {
                     is Outcome.Success -> result.value
                     is Outcome.Failure -> emptyList()
@@ -178,7 +178,7 @@ class LocationViewModel
                 _uiState.update {
                     it.copy(
                         capacityCells = capacityCells,
-                        rows = buildTree(locations, stockedLocationNames, capacityCells),
+                        rows = buildTree(locations, stockedLocationIds, capacityCells),
                         isLoading = false,
                     )
                 }
@@ -188,7 +188,7 @@ class LocationViewModel
         /** 按父子关系展开为带缩进的扁平行；父节点缺失时按根节点处理。 */
         private fun buildTree(
             locations: List<StorageLocation>,
-            stockedNames: Set<String>,
+            stockedLocationIds: Set<String>,
             capacityCells: List<CapacityCellSummary>,
         ): List<LocationRow> {
             val byParent = locations.groupBy { it.parentId?.value }
@@ -207,7 +207,7 @@ class LocationViewModel
                         location = location,
                         depth = depth,
                         childCount = children.size,
-                        hasStock = location.name in stockedNames,
+                        hasStock = location.id.value in stockedLocationIds,
                         capacityCells = capacityCells.filter { it.baseLocationId == location.id },
                     )
                 children.forEach { visit(it, depth + 1) }
