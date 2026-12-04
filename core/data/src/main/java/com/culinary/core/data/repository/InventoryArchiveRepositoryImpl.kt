@@ -1325,7 +1325,6 @@ class InventoryArchiveRepositoryImpl
         private suspend fun toLedger(entity: InventoryLedgerEntity): InventoryLedgerEntry {
             val unit = loadUnit(entity.stockUnitId) ?: unitNotFound(entity.stockUnitId)
             val entry = InventoryMapper.toDomain(entity, unit)
-            if (entry.operationQuantity != null && !entry.operationUnitSymbol.isNullOrBlank()) return entry
             val archiveId = entity.archiveId ?: batchDao.findById(entity.batchId)?.archiveId ?: return entry
             val archive = archiveDao.findById(archiveId) ?: return entry
             val factor = archive.issueUnitsPerStockUnit
@@ -1334,13 +1333,32 @@ class InventoryArchiveRepositoryImpl
             val issueSymbol = archive.issueUnitId?.let { loadUnit(it)?.symbol }
                 ?.takeIf { it.isNotBlank() }
                 ?: return entry
+
+            // Older rows may have no operation snapshot, or may have stored the stock-unit
+            // symbol as the operation unit. In a third-tier archive, both cases must be
+            // reconstructed from the immutable stock delta and the archive conversion.
+            val hasWrongStockUnitSnapshot =
+                entry.operationQuantity != null &&
+                    !entry.operationUnitSymbol.isNullOrBlank() &&
+                    entry.operationUnitSymbol == entry.stockUnit.symbol &&
+                    issueSymbol != entry.stockUnit.symbol
+            if (entry.operationQuantity != null &&
+                !entry.operationUnitSymbol.isNullOrBlank() &&
+                !hasWrongStockUnitSnapshot
+            ) {
+                return entry
+            }
             if (entry.onHandDelta > -EPSILON && entry.onHandDelta < EPSILON) return entry
-            val rawIssueQuantity = BigDecimal.valueOf(entry.onHandDelta).multiply(BigDecimal.valueOf(factor))
-            val roundedIssueQuantity = rawIssueQuantity.setScale(0, java.math.RoundingMode.HALF_UP)
-            if (rawIssueQuantity.subtract(roundedIssueQuantity).abs() > BigDecimal("0.000001")) return entry
+
+            // Preserve historical fractional values faithfully for display. New writes are
+            // validated as whole issue units by applyLedger; do not relabel an old fractional
+            // movement as stock-unit quantity merely because it predates that invariant.
+            val issueQuantity = BigDecimal.valueOf(entry.onHandDelta)
+                .multiply(BigDecimal.valueOf(factor))
+                .stripTrailingZeros()
             return entry.copy(
                 archiveId = archiveId,
-                operationQuantity = roundedIssueQuantity.toDouble(),
+                operationQuantity = issueQuantity.toDouble(),
                 operationUnitSymbol = issueSymbol,
             )
         }
