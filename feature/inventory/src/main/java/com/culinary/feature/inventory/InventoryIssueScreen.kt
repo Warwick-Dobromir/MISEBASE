@@ -100,10 +100,14 @@ internal fun formatIssueQuantityPrefill(
 ): String {
     val factor = issueUnitsPerStockUnit
     return if (issueUnitId != null && factor != null && factor.isFinite() && factor > 0.0) {
-        java.math.BigDecimal.valueOf(availableStockAmount)
+        val raw = java.math.BigDecimal.valueOf(availableStockAmount)
             .multiply(java.math.BigDecimal.valueOf(factor))
-            .stripTrailingZeros()
-            .toPlainString()
+        val nearestWhole = raw.setScale(0, java.math.RoundingMode.HALF_UP)
+        if (raw.subtract(nearestWhole).abs() <= java.math.BigDecimal("0.000001")) {
+            nearestWhole.toPlainString()
+        } else {
+            raw.stripTrailingZeros().toPlainString()
+        }
     } else {
         formatAmount(availableStockAmount)
     }
