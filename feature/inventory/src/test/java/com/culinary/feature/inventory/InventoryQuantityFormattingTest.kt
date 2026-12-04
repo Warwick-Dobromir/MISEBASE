@@ -67,5 +67,6 @@ class InventoryQuantityFormattingTest {
 
         assertThat(formatLedgerOperationQuantity(entry)).isEqualTo("-2")
         assertThat(ledgerOperationUnit(entry)).isEqualTo("粒")
+        assertThat(formatLedgerStockBalance(1.428571428571, entry)).isEqualTo("1 盒 + 3 粒")
     }
 }
