@@ -5,6 +5,7 @@ import com.culinary.core.common.IdGenerator
 import com.culinary.core.domain.repository.CalculationRecordRepository
 import com.culinary.core.domain.repository.IngredientRepository
 import com.culinary.core.domain.repository.InventoryRepository
+import com.culinary.core.domain.repository.InventoryArchiveRepository
 import com.culinary.core.domain.repository.RecipeRepository
 import com.culinary.core.domain.repository.UnitRepository
 import com.culinary.core.domain.transaction.TransactionRunner
@@ -83,6 +84,7 @@ object InventoryUseCaseModule {
         transactionRunner: TransactionRunner,
         idGenerator: IdGenerator,
         clock: Clock,
+        archiveRepository: InventoryArchiveRepository,
     ): RecordStockReceiptUseCase =
         RecordStockReceiptUseCase(
             inventoryRepository,
@@ -91,6 +93,7 @@ object InventoryUseCaseModule {
             transactionRunner,
             idGenerator,
             clock,
+            archiveRepository,
         )
 
     @Provides
