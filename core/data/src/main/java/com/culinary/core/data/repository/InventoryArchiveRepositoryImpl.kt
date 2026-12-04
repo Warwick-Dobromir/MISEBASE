@@ -314,7 +314,11 @@ class InventoryArchiveRepositoryImpl
             read { toBatchRecords(batchDao.listLive()) }
 
         override suspend fun findBatch(batchId: String): Outcome<InventoryBatchRecord?> =
-            read { batchDao.findById(batchId)?.let { toBatchRecords(listOf(it)).first() } }
+            read {
+                batchDao.findById(batchId)
+                    ?.takeIf { it.archiveId != null }
+                    ?.let { toBatchRecords(listOf(it)).first() }
+            }
 
         override suspend fun listFifoBatches(archiveId: String): Outcome<List<InventoryBatchRecord>> =
             read { toBatchRecords(batchDao.listFifoAvailable(archiveId)) }
