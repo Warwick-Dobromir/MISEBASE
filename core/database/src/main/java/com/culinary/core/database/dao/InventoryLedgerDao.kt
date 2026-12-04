@@ -31,7 +31,11 @@ interface InventoryLedgerDao {
     @Query("SELECT * FROM inventory_ledger WHERE batch_id = :batchId ORDER BY occurred_at")
     suspend fun listByBatch(batchId: String): List<InventoryLedgerEntity>
 
-    @Query("SELECT * FROM inventory_ledger WHERE archive_id = :archiveId ORDER BY occurred_at DESC")
+    @Query(
+        "SELECT * FROM inventory_ledger WHERE archive_id = :archiveId " +
+            "OR batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId) " +
+            "ORDER BY occurred_at DESC",
+    )
     suspend fun listByArchive(archiveId: String): List<InventoryLedgerEntity>
 
     @Query("SELECT * FROM inventory_ledger WHERE idempotency_key = :key")
@@ -68,12 +72,18 @@ interface InventoryLedgerDao {
     )
     suspend fun ledgerSumsByBatch(): List<InventoryBatchLedgerSum>
 
-    @Query("DELETE FROM inventory_ledger WHERE archive_id = :archiveId")
+    @Query(
+        "DELETE FROM inventory_ledger WHERE archive_id = :archiveId " +
+            "OR batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)",
+    )
     suspend fun deleteByArchive(archiveId: String): Int
 
-    @Query("DELETE FROM inventory_ledger WHERE archive_id IS NULL OR NOT EXISTS (" +
-        "SELECT 1 FROM inventory_archive WHERE inventory_archive.id = inventory_ledger.archive_id " +
-        "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL)")
+    @Query(
+        "DELETE FROM inventory_ledger WHERE NOT EXISTS (" +
+            "SELECT 1 FROM inventory_archive WHERE inventory_archive.id = COALESCE(" +
+            "inventory_ledger.archive_id, (SELECT archive_id FROM inventory_batch WHERE id = inventory_ledger.batch_id)) " +
+            "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL)",
+    )
     suspend fun deleteOrphaned(): Int
 
     @Query("SELECT COUNT(*) FROM inventory_ledger")
