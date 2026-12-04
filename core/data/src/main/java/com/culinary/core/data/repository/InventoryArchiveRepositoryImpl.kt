@@ -417,6 +417,10 @@ class InventoryArchiveRepositoryImpl
             at: Instant,
         ): Outcome<Unit> =
             guard {
+                when (val batch = requireArchiveBatch(batchId)) {
+                    is Outcome.Failure -> return@guard batch
+                    is Outcome.Success -> Unit
+                }
                 val stamp = at.toEpochMilli()
                 val rows = batchDao.freeze(batchId, stamp, reason)
                 if (rows != 1) {
@@ -444,6 +448,10 @@ class InventoryArchiveRepositoryImpl
             at: Instant,
         ): Outcome<Unit> =
             guard {
+                when (val batch = requireArchiveBatch(batchId)) {
+                    is Outcome.Failure -> return@guard batch
+                    is Outcome.Success -> Unit
+                }
                 val stamp = at.toEpochMilli()
                 val rows = batchDao.unfreeze(batchId, stamp)
                 if (rows != 1) {
@@ -474,8 +482,10 @@ class InventoryArchiveRepositoryImpl
             at: Instant,
         ): Outcome<Unit> {
             val batch =
-                batchDao.findById(batchId)
-                    ?: return Outcome.failure(CulinaryError.NotFound(entity = "inventory_batch", id = batchId))
+                when (val result = requireArchiveBatch(batchId)) {
+                    is Outcome.Failure -> return result
+                    is Outcome.Success -> result.value
+                }
             val stamp = at.toEpochMilli()
             if (batch.quantityOnHand > EPSILON) releaseCapacity(batch, batch.quantityOnHand)
             check(batchDao.updateLocation(batchId, toLocationId, stamp) == 1) {
@@ -514,6 +524,10 @@ class InventoryArchiveRepositoryImpl
             at: Instant,
         ): Outcome<Unit> =
             guard {
+                when (val batch = requireArchiveBatch(batchId)) {
+                    is Outcome.Failure -> return@guard batch
+                    is Outcome.Success -> Unit
+                }
                 val rows = batchDao.restore(batchId, at.toEpochMilli())
                 if (rows != 1) {
                     return@guard Outcome.failure(
@@ -528,6 +542,10 @@ class InventoryArchiveRepositoryImpl
             at: Instant,
         ): Outcome<Unit> =
             guard {
+                when (val batch = requireArchiveBatch(batchId)) {
+                    is Outcome.Failure -> return@guard batch
+                    is Outcome.Success -> Unit
+                }
                 val rows = batchDao.updateStatus(batchId, BatchStatusDb.DISCARDED, at.toEpochMilli())
                 if (rows != 1) {
                     return@guard Outcome.failure(
@@ -543,6 +561,10 @@ class InventoryArchiveRepositoryImpl
             at: Instant,
         ): Outcome<Unit> =
             guard {
+                when (val batch = requireArchiveBatch(batchId)) {
+                    is Outcome.Failure -> return@guard batch
+                    is Outcome.Success -> Unit
+                }
                 val stamp = at.toEpochMilli()
                 val rows =
                     batchDao.setTemporary(
@@ -1282,6 +1304,22 @@ class InventoryArchiveRepositoryImpl
             val unit = loadUnit(entity.stockUnitId) ?: unitNotFound(entity.stockUnitId)
             val issueUnitSymbol = entity.issueUnitId?.let { loadUnit(it)?.symbol }
             return InventoryArchiveMapper.toDomain(entity, unit, issueUnitSymbol)
+        }
+
+        private suspend fun requireArchiveBatch(
+            batchId: String,
+        ): Outcome<com.culinary.core.database.entity.InventoryBatchEntity> {
+            val batch = batchDao.findById(batchId)
+                ?: return Outcome.failure(CulinaryError.NotFound("inventory_batch", batchId))
+            if (batch.archiveId == null) {
+                return Outcome.failure(
+                    CulinaryError.Validation(
+                        field = "batchId",
+                        rule = "库存档案批次操作不能修改旧商品库存批次",
+                    ),
+                )
+            }
+            return Outcome.success(batch)
         }
 
         private suspend fun toLedger(entity: InventoryLedgerEntity): InventoryLedgerEntry {
