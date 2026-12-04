@@ -61,6 +61,8 @@ class StockMovementUseCasesTest {
             val value = (result as Outcome.Success).value
             assertThat(value.entry.type).isEqualTo(LedgerEntryType.PURCHASE_RECEIPT)
             assertThat(value.entry.onHandDelta).isWithin(1e-9).of(2.0)
+            assertThat(value.entry.operationQuantity).isNull()
+            assertThat(value.entry.operationUnitSymbol).isNull()
             assertThat(value.item.onHand).isWithin(1e-9).of(2.0)
             assertThat(value.item.batchCode).isEqualTo("B-001")
             assertThat(inventory.ledger).hasSize(1)
@@ -113,6 +115,8 @@ class StockMovementUseCasesTest {
             val value = (result as Outcome.Success).value
             assertThat(value.entry.type).isEqualTo(LedgerEntryType.WASTE)
             assertThat(value.entry.onHandDelta).isWithin(1e-9).of(-3.0)
+            assertThat(value.entry.operationQuantity).isNull()
+            assertThat(value.entry.operationUnitSymbol).isNull()
             assertThat(value.item.onHand).isWithin(1e-9).of(7.0)
             assertThat(inventory.ledger).hasSize(1)
         }
