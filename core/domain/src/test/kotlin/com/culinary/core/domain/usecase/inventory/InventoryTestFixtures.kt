@@ -224,6 +224,8 @@ internal class FakeInventoryArchiveRepository : InventoryArchiveRepository {
     override suspend fun listCapacityCells(): Outcome<List<com.culinary.core.domain.model.CapacityCellSummary>> =
         Outcome.success(emptyList())
 
+    override suspend fun recalculateInventoryCapacity(): Outcome<Unit> = Outcome.success(Unit)
+
     override suspend fun archiveLinks(archiveId: String): Outcome<List<ArchiveProductLink>> = error("unused")
 
     override suspend fun linkProduct(
