@@ -244,7 +244,6 @@ internal fun LocationScreen(
                         roots.forEach { root ->
                             LocationTreeRow(
                                 row = root,
-                                rows = state.rows,
                                 byParent = byParent,
                                 expandedIds = expanded,
                                 onToggle = { id ->
@@ -461,7 +460,6 @@ internal fun LocationScreen(
 @Composable
 private fun LocationTreeRow(
     row: LocationRow,
-    rows: List<LocationRow>,
     byParent: Map<String?, List<LocationRow>>,
     expandedIds: Set<String>,
     onToggle: (String) -> Unit,
@@ -520,7 +518,6 @@ private fun LocationTreeRow(
         children.forEach { child ->
             LocationTreeRow(
                 row = child,
-                rows = rows,
                 byParent = byParent,
                 expandedIds = expandedIds,
                 onToggle = onToggle,
