@@ -4,8 +4,8 @@ import com.culinary.core.common.Clock
 import com.culinary.core.common.IdGenerator
 import com.culinary.core.domain.repository.CalculationRecordRepository
 import com.culinary.core.domain.repository.IngredientRepository
-import com.culinary.core.domain.repository.InventoryRepository
 import com.culinary.core.domain.repository.InventoryArchiveRepository
+import com.culinary.core.domain.repository.InventoryRepository
 import com.culinary.core.domain.repository.RecipeRepository
 import com.culinary.core.domain.repository.UnitRepository
 import com.culinary.core.domain.transaction.TransactionRunner
