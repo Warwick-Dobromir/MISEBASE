@@ -422,18 +422,18 @@ private fun ArchiveDetailScreen(
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("最低库存 ${detail.archive.minimumStock?.let(::formatAmount) ?: "未设置"} ${detail.archive.stockUnit.symbol}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                        Text("目标库存 ${detail.archive.targetStock?.let(::formatAmount) ?: "未设置"} ${detail.archive.stockUnit.symbol}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("最低库存 ${detail.archive.minimumStock?.let { formatArchiveStockQuantity(it, detail.archive, detail.links) } ?: "未设置"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text("目标库存 ${detail.archive.targetStock?.let { formatArchiveStockQuantity(it, detail.archive, detail.links) } ?: "未设置"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(modifier = Modifier.height(CulinarySpacing.md))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md)) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("可用库存", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            QuantityText(amount = formatAmount(detail.row.available), unit = detail.archive.stockUnit.symbol, amountStyle = MaterialTheme.typography.titleLarge)
+                            QuantityText(amount = formatArchiveStockQuantity(detail.row.available, detail.archive, detail.links), unit = "", amountStyle = MaterialTheme.typography.titleLarge)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text("冻结 / 预留", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            QuantityText(amount = formatAmount(detail.row.reserved), unit = detail.archive.stockUnit.symbol, amountStyle = MaterialTheme.typography.titleLarge)
+                            QuantityText(amount = formatArchiveStockQuantity(detail.row.reserved, detail.archive, detail.links), unit = "", amountStyle = MaterialTheme.typography.titleLarge)
                         }
                     }
                     InventoryArchiveValueRow("有效批次", detail.row.batchCount.toString())
@@ -613,7 +613,7 @@ private fun ArchiveDetailScreen(
                 Spacer(modifier = Modifier.height(CulinarySpacing.sm))
                 Text(
                     if (detail.row.onHand > 0.0000001) {
-                        "该档案当前还有 ${formatAmount(detail.row.onHand)} ${detail.archive.stockUnit.symbol} 库存，必须先全部出库，库存归零后才能删除。"
+                        "该档案当前还有 ${formatArchiveStockQuantity(detail.row.onHand, detail.archive, detail.links)} 库存，必须先全部出库，库存归零后才能删除。"
                     } else {
                         "确认删除「${detail.archive.name}」？档案及其关联的历史批次与库存流水将永久清除，且无法恢复。"
                     },
@@ -805,13 +805,13 @@ private fun ArchiveLedgerRow(entry: InventoryLedgerEntry) {
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = archiveDeltaText(entry),
+                text = formatLedgerOperationQuantity(entry),
                 style = CulinaryTextStyles.numeralS,
                 color = archiveDeltaColor(entry),
             )
             Spacer(modifier = Modifier.width(CulinarySpacing.xxs))
             Text(
-                text = entry.stockUnit.symbol,
+                text = ledgerOperationUnit(entry),
                 style = CulinaryTextStyles.unit,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -827,12 +827,7 @@ private fun ArchiveLedgerRow(entry: InventoryLedgerEntry) {
     }
 }
 
-private fun archiveDeltaText(entry: InventoryLedgerEntry): String =
-    when {
-        entry.onHandDelta > 0.0 -> "+${formatAmount(entry.onHandDelta)}"
-        entry.onHandDelta < 0.0 -> formatAmount(entry.onHandDelta)
-        else -> "0"
-    }
+private fun archiveDeltaText(entry: InventoryLedgerEntry): String = formatLedgerOperationQuantity(entry)
 
 @Composable
 private fun archiveDeltaColor(entry: InventoryLedgerEntry) =
