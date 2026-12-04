@@ -102,6 +102,8 @@ class RecordStockReceiptUseCase(
                 referenceType = REFERENCE_TYPE,
                 referenceId = batchId.value,
                 note = input.note?.trim()?.takeIf { it.isNotEmpty() },
+                operationQuantity = input.quantity.amount,
+                operationUnitSymbol = input.quantity.unit.symbol,
             )
         when (val appended = inventoryRepository.appendIfAbsent(entry)) {
             is Outcome.Failure -> return appended
