@@ -162,7 +162,7 @@ class LocationViewModel @Inject constructor(
         _uiState.update { it.copy(isWorking = true, error = null, message = null) }
         when (val result = recalculateCapacityUseCase()) {
             is Outcome.Failure -> _uiState.update { it.copy(isWorking = false, error = InventoryErrorMessages.describe(result.error)) }
-            is Outcome.Success -> { _uiState.update { it.copy(isWorking = false, message = "容量已按当前在库批次重新计算。") }; load() }
+            is Outcome.Success -> { _uiState.update { it.copy(isWorking = false, message = "已重新计算全部库位的容量占用。") }; load() }
         }
     } }
     fun clearError() { _uiState.update { it.copy(error = null) } }
