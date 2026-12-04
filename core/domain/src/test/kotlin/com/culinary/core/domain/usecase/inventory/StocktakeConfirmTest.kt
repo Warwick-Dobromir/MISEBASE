@@ -87,8 +87,8 @@ class StocktakeConfirmTest {
         runBlocking {
             val archive = ingredientArchive("archive-medicine", "药品").copy(
                 stockUnit = Box,
-                issueUnitId = Gram.id.value,
-                issueUnitSymbol = Gram.symbol,
+                issueUnitId = Piece.id.value,
+                issueUnitSymbol = Piece.symbol,
                 issueUnitsPerStockUnit = 7.0,
             )
             repository.seedArchive(archive)
@@ -106,9 +106,9 @@ class StocktakeConfirmTest {
             val inbound = repository.ledger.first { it.batchId.value == "medicine-up" }
             val outbound = repository.ledger.first { it.batchId.value == "medicine-down" }
             assertThat(inbound.operationQuantity).isEqualTo(3.0)
-            assertThat(inbound.operationUnitSymbol).isEqualTo(Gram.symbol)
+            assertThat(inbound.operationUnitSymbol).isEqualTo(Piece.symbol)
             assertThat(outbound.operationQuantity).isEqualTo(-3.0)
-            assertThat(outbound.operationUnitSymbol).isEqualTo(Gram.symbol)
+            assertThat(outbound.operationUnitSymbol).isEqualTo(Piece.symbol)
         }
 
     @Test
@@ -136,6 +136,18 @@ class StocktakeConfirmTest {
         dimension = com.culinary.core.domain.model.UnitDimension.COUNT,
         baseFactor = 1.0,
         isBase = false,
+        isApproximate = false,
+        displayPrecision = 0,
+    )
+
+    private val Piece = com.culinary.core.domain.model.Unit(
+        id = com.culinary.core.domain.model.UnitId("piece"),
+        code = "piece",
+        name = "粒",
+        symbol = "粒",
+        dimension = com.culinary.core.domain.model.UnitDimension.COUNT,
+        baseFactor = 1.0,
+        isBase = true,
         isApproximate = false,
         displayPrecision = 0,
     )
