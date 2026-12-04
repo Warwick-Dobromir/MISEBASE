@@ -41,7 +41,7 @@ fun LocationRoute(onBack: () -> Unit, viewModel: LocationViewModel = hiltViewMod
 }
 
 data class LocationRow(val location: StorageLocation, val depth: Int, val childCount: Int, val hasStock: Boolean,
-    val capacityCells: List<CapacityCellSummary> = emptyList())
+    val capacityCells: List<CapacityCellSummary> = emptyList(), val stockArchiveIds: Set<String> = emptySet())
 
 data class LocationUiState(
     val rows: List<LocationRow> = emptyList(), val isLoading: Boolean = true, val isWorking: Boolean = false,
@@ -81,9 +81,12 @@ class LocationViewModel @Inject constructor(
             is Outcome.Failure -> { _uiState.update { it.copy(isLoading = false, error = InventoryErrorMessages.describe(r.error)) }; return@launch }
             is Outcome.Success -> r.value
         }
-        val stocked = when (val r = listArchives()) {
-            is Outcome.Success -> r.value.rows.flatMap { it.locationNames }.toSet()
-            is Outcome.Failure -> emptySet()
+        val stockByLocation = when (val r = listArchives()) {
+            is Outcome.Success -> r.value.rows
+                .flatMap { archiveRow -> archiveRow.locationNames.map { locationName -> locationName to archiveRow.archive.id } }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { it.value.toSet() }
+            is Outcome.Failure -> emptyMap()
         }
         val cells = when (val r = listCapacityCells()) {
             is Outcome.Success -> r.value
@@ -97,7 +100,8 @@ class LocationViewModel @Inject constructor(
         fun visit(location: StorageLocation, depth: Int) {
             if (!seen.add(location.id.value)) return
             val children = byParent[location.id.value].orEmpty().sortedBy { it.name }
-            rows += LocationRow(location, depth, children.size, location.name in stocked, cells.filter { it.baseLocationId == location.id })
+            rows += LocationRow(location, depth, children.size, stockByLocation[location.name].orEmpty().isNotEmpty(),
+                cells.filter { it.baseLocationId == location.id }, stockByLocation[location.name].orEmpty())
             children.forEach { visit(it, depth + 1) }
         }
         roots.sortedBy { it.name }.forEach { visit(it, 0) }
@@ -247,7 +251,7 @@ internal fun LocationScreen(
                                     .padding(vertical = CulinarySpacing.xs)) {
                                     Text(root.location.name, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        root.childCount.toString() + " 个子库位" + if (root.hasStock) "  ·  有库存" else "",
+                                        root.childCount.toString() + " 个子库位" + if (root.stockArchiveIds.isNotEmpty()) "  ·  " + root.stockArchiveIds.size + " 项档案" else "",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -303,8 +307,8 @@ internal fun LocationScreen(
                             Text("容量占用", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(subtree.count { it.hasStock }.toString(), style = MaterialTheme.typography.titleLarge)
-                            Text("有库存的库位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(subtree.flatMap { it.stockArchiveIds }.toSet().size.toString(), style = MaterialTheme.typography.titleLarge)
+                            Text("在库物品档案", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Text("所属空间", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -484,8 +488,15 @@ private val LocationIconOptions = listOf(
     LocationIconOption("other", "其他", Icons.Outlined.Widgets),
 )
 
+private fun normalizedLocationIconKey(key: String?): String = when (key) {
+    null, "", "shelves" -> "warehouse"
+    "box" -> "box"
+    "shelf" -> "shelf"
+    else -> key
+}
+
 private fun locationIcon(key: String?): androidx.compose.ui.graphics.vector.ImageVector =
-    LocationIconOptions.firstOrNull { it.key == key }?.icon ?: Icons.Outlined.Inventory2
+    LocationIconOptions.firstOrNull { it.key == normalizedLocationIconKey(key) }?.icon ?: Icons.Outlined.Inventory2
 
 private fun locationIconLabel(key: String?): String =
-    LocationIconOptions.firstOrNull { it.key == key }?.label ?: "默认图标"
+    LocationIconOptions.firstOrNull { it.key == normalizedLocationIconKey(key) }?.label ?: "默认图标"
