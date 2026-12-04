@@ -244,10 +244,17 @@ internal fun LocationScreen(
                         roots.forEach { root ->
                             val id = root.location.id.value
                             val isExpanded = id in expanded
-                            Row(Modifier.fillMaxWidth().padding(vertical = CulinarySpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().clickable {
+                                expanded = if (isExpanded) expanded - id else expanded + id
+                            }.padding(vertical = CulinarySpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Icon(
+                                    if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = if (isExpanded) "收起子库位" else "展开子库位",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                                 androidx.compose.material3.Icon(locationIcon(root.location.iconKey), null,
-                                    Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f).padding(start = CulinarySpacing.md).clickable { selectedId = id }
+                                    Modifier.padding(start = CulinarySpacing.sm).size(30.dp), tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f).padding(start = CulinarySpacing.md)
                                     .padding(vertical = CulinarySpacing.xs)) {
                                     Text(root.location.name, style = MaterialTheme.typography.bodyLarge)
                                     Text(
@@ -256,13 +263,8 @@ internal fun LocationScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                androidx.compose.material3.IconButton(onClick = {
-                                    expanded = if (isExpanded) expanded - id else expanded + id
-                                }) {
-                                    androidx.compose.material3.Icon(
-                                        if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                        contentDescription = if (isExpanded) "收起子库位" else "展开子库位",
-                                    )
+                                androidx.compose.material3.IconButton(onClick = { selectedId = id }) {
+                                    androidx.compose.material3.Icon(Icons.Outlined.ChevronRight, contentDescription = "查看库位详情")
                                 }
                             }
                             if (isExpanded) {
