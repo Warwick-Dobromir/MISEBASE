@@ -83,6 +83,35 @@ class StocktakeConfirmTest {
         }
 
     @Test
+    fun `third-tier stocktake adjustments are recorded in integer issue units`() =
+        runBlocking {
+            val archive = ingredientArchive("archive-medicine", "药品").copy(
+                stockUnit = Box,
+                issueUnitId = Gram.id.value,
+                issueUnitSymbol = Gram.symbol,
+                issueUnitsPerStockUnit = 7.0,
+            )
+            repository.seedArchive(archive)
+            repository.seedBatch("medicine-up", archive, onHand = 1.0, receivedAt = Instant.ofEpochMilli(1_000))
+            repository.seedBatch("medicine-down", archive, onHand = 1.0, receivedAt = Instant.ofEpochMilli(2_000))
+
+            val created = stocktakes.create(StocktakeScope.ALL).successValue()
+            val up = created.lines.first { it.batchId == "medicine-up" }
+            val down = created.lines.first { it.batchId == "medicine-down" }
+            stocktakes.counted(created.id, up.id, 10.0 / 7.0).successValue()
+            stocktakes.counted(created.id, down.id, 4.0 / 7.0).successValue()
+
+            stocktakes.confirm(created.id).successValue()
+
+            val inbound = repository.ledger.first { it.batchId.value == "medicine-up" }
+            val outbound = repository.ledger.first { it.batchId.value == "medicine-down" }
+            assertThat(inbound.operationQuantity).isEqualTo(3.0)
+            assertThat(inbound.operationUnitSymbol).isEqualTo(Gram.symbol)
+            assertThat(outbound.operationQuantity).isEqualTo(-3.0)
+            assertThat(outbound.operationUnitSymbol).isEqualTo(Gram.symbol)
+        }
+
+    @Test
     fun `confirming twice does not post duplicate adjustments`() =
         runBlocking {
             seedBatches()
@@ -98,6 +127,18 @@ class StocktakeConfirmTest {
             assertThat(repository.appendLedgerAttempts).isEqualTo(1)
             assertThat(repository.batches.getValue("batch-1").onHand).isWithin(1e-9).of(12.0)
         }
+
+    private val Box = com.culinary.core.domain.model.Unit(
+        id = com.culinary.core.domain.model.UnitId("box"),
+        code = "box",
+        name = "盒",
+        symbol = "盒",
+        dimension = com.culinary.core.domain.model.UnitDimension.COUNT,
+        baseFactor = 1.0,
+        isBase = false,
+        isApproximate = false,
+        displayPrecision = 0,
+    )
 
     private fun seedBatches() {
         val archive = ingredientArchive("archive-butter", "冷黄油")
