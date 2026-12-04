@@ -254,9 +254,12 @@ private fun BatchTableRow(
             BatchBodyCell(text = shortBatchDate(batch.productionDate), weight = 1f)
             BatchBodyCell(text = shortBatchDate(expiryInfo.expiryDate), weight = 1f)
             BatchBodyCell(
-                text = if (issueUnitsPerStockUnit != null && issueUnitSymbol != null) {
-                    formatThirdTierStock(batch.onHand, batch.unit.symbol, issueUnitSymbol, issueUnitsPerStockUnit)
-                } else formatAmount(batch.onHand),
+                text = formatInventoryStockQuantity(
+                    batch.onHand,
+                    batch.unit.symbol,
+                    issueUnitSymbol,
+                    issueUnitsPerStockUnit,
+                ),
                 weight = 0.9f,
             )
             BatchBodyCell(text = batch.locationName ?: "—", weight = 1.1f)
@@ -345,16 +348,4 @@ private fun shortBatchDate(value: LocalDate?): String =
 private fun java.time.Instant.toLocalDate(): LocalDate =
     atZone(java.time.ZoneId.systemDefault()).toLocalDate()
 
-private fun formatThirdTierStock(amount: Double, stockSymbol: String, issueSymbol: String, factor: Double): String {
-    if (amount <= 1e-9) return "0$stockSymbol"
-    val whole = kotlin.math.floor(amount + 1e-9)
-    val loose = (amount - whole).coerceAtLeast(0.0) * factor
-    val wholeText = if (whole > 0.0) "${formatAmount(whole)}$stockSymbol" else ""
-    val looseText = if (loose > 1e-7) "${formatAmount(loose)}$issueSymbol" else ""
-    return when {
-        wholeText.isNotEmpty() && looseText.isNotEmpty() -> "$wholeText＋$looseText"
-        wholeText.isNotEmpty() -> wholeText
-        looseText.isNotEmpty() -> looseText
-        else -> "0$stockSymbol"
-    }
-}
+
