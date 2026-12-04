@@ -199,7 +199,7 @@ private fun ExpiryActionItem(
         ) {
             Text(row.archiveName, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                "批次 ${row.batch.batchCode ?: row.batch.id.take(8)}  ·  剩余 ${formatAmount(row.batch.available)} ${row.batch.unit.symbol}",
+                "批次 ${row.batch.batchCode ?: row.batch.id.take(8)}  ·  剩余 ${formatInventoryStockQuantity(row.batch.available, row.batch.unit.symbol, row.batch.issueUnitSymbol, row.batch.issueUnitsPerStockUnit)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
