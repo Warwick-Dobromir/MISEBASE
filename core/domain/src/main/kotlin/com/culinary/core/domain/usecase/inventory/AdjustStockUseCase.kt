@@ -88,8 +88,6 @@ class AdjustStockUseCase(
                 referenceType = REFERENCE_TYPE,
                 referenceId = item.batchId.value,
                 note = input.note?.trim()?.takeIf { it.isNotEmpty() },
-                operationQuantity = delta,
-                operationUnitSymbol = item.stockUnit.symbol,
             )
         when (val appended = inventoryRepository.appendIfAbsent(entry)) {
             is Outcome.Failure -> return appended
