@@ -363,6 +363,20 @@ class StocktakeUseCases(
                                     )
                         }
                     val delta = line.countedQty - line.bookQty
+                    val archive = batch.archiveId?.let { archiveId ->
+                        when (val result = repository.findArchive(archiveId)) {
+                            is Outcome.Failure -> return@write result
+                            is Outcome.Success -> result.value
+                        }
+                    }
+                    val issueFactor = archive?.issueUnitsPerStockUnit
+                        ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                    val operationQuantity = issueFactor?.let {
+                        java.math.BigDecimal.valueOf(delta)
+                            .multiply(java.math.BigDecimal.valueOf(it))
+                            .setScale(0, java.math.RoundingMode.HALF_UP)
+                            .toDouble()
+                    }
                     val entry =
                         InventoryLedgerEntry(
                             id = LedgerEntryId(idGenerator.newId()),
@@ -383,6 +397,8 @@ class StocktakeUseCases(
                             referenceId = stocktakeId,
                             note = "盘点调整",
                             archiveId = batch.archiveId,
+                            operationQuantity = operationQuantity,
+                            operationUnitSymbol = if (operationQuantity != null) archive?.issueUnitSymbol else null,
                         )
                     when (val appended = repository.appendLedger(entry)) {
                         is Outcome.Failure -> return@write appended
