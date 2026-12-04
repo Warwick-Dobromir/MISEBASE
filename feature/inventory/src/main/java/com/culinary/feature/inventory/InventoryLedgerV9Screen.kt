@@ -47,9 +47,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.floor
-import kotlin.math.roundToLong
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -473,24 +470,8 @@ private fun LedgerDetail(
     }
 }
 
-private fun formatLedgerBalance(amount: Double, entry: InventoryLedgerEntry): String {
-    val operation = entry.operationQuantity
-    val operationUnit = entry.operationUnitSymbol
-    val stockDelta = entry.onHandDelta
-    if (operation == null || operationUnit.isNullOrBlank() || abs(stockDelta) <= 1e-12 || abs(operation) <= 1e-12) {
-        return "${formatAmount(amount)} ${entry.stockUnit.symbol}"
-    }
-    val factor = abs(operation / stockDelta)
-    if (!factor.isFinite() || factor <= 0.0) return "${formatAmount(amount)} ${entry.stockUnit.symbol}"
-    val totalIssueUnits = (amount * factor).roundToLong().toDouble()
-    val wholeStockUnits = floor(totalIssueUnits / factor + 1e-9)
-    val remainder = totalIssueUnits - wholeStockUnits * factor
-    return when {
-        abs(remainder) <= 1e-6 -> "${formatAmount(wholeStockUnits)} ${entry.stockUnit.symbol}"
-        wholeStockUnits <= 0.0 -> "${formatAmount(totalIssueUnits)} $operationUnit"
-        else -> "${formatAmount(wholeStockUnits)} ${entry.stockUnit.symbol} + ${formatAmount(remainder)} $operationUnit"
-    }
-}
+private fun formatLedgerBalance(amount: Double, entry: InventoryLedgerEntry): String =
+    formatLedgerStockBalance(amount, entry)
 
 private fun deltaText(entry: InventoryLedgerEntry): String =
     entry.operationQuantity?.let { quantity ->
