@@ -1049,7 +1049,19 @@ private fun InventoryStockArchiveRow(row: InventoryArchiveRow, onClick: () -> Un
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            QuantityText(amount = formatAmount(row.available), unit = row.archive.stockUnit.symbol)
+            if (row.archive.issueUnitId != null && row.archive.issueUnitsPerStockUnit != null) {
+                QuantityText(
+                    amount = formatInventoryStockQuantity(
+                        row.available,
+                        row.archive.stockUnit.symbol,
+                        row.archive.issueUnitSymbol,
+                        row.archive.issueUnitsPerStockUnit,
+                    ),
+                    unit = "",
+                )
+            } else {
+                QuantityText(amount = formatAmount(row.available), unit = row.archive.stockUnit.symbol)
+            }
             Spacer(Modifier.height(2.dp))
             StatusBadge(text = InventoryText.stockStatus(row.status), tone = InventoryText.stockTone(row.status))
         }
