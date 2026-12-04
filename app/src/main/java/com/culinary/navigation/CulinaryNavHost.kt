@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -207,8 +205,8 @@ fun CulinaryNavHost(
     val frontOfficeWorkspace = rememberSaveable { mutableStateOf(false) }
     val archiveSorting = remember { mutableStateOf(false) }
     val archiveBackLabel = remember { mutableStateOf("厨房") }
-    var locationActionIsDetail by remember { mutableStateOf(false) }
-    var locationActionClick by remember { mutableStateOf<() -> Unit>({}) }
+    val locationActionIsDetail = remember { mutableStateOf(false) }
+    val locationActionClick = remember { mutableStateOf<() -> Unit>({}) }
     LaunchedEffect(currentRoute) {
         when {
             isFrontOffice -> frontOfficeWorkspace.value = true
@@ -302,8 +300,8 @@ fun CulinaryNavHost(
                             },
                         onOpenHome = { navController.openHome() },
                         isLocationRoute = currentRoute == InventoryRoutes.LOCATIONS,
-                        locationActionIsDetail = locationActionIsDetail,
-                        onLocationAction = { locationActionClick() },
+                        locationActionIsDetail = locationActionIsDetail.value,
+                        onLocationAction = { locationActionClick.value() },
                         onBack = {
                             if (currentRoute == InventoryRoutes.LOCATIONS && activity != null) {
                                 activity.onBackPressedDispatcher.onBackPressed()
@@ -339,8 +337,8 @@ fun CulinaryNavHost(
             onArchiveSortingChanged = { archiveSorting.value = it },
             onArchiveBackLabelChanged = { archiveBackLabel.value = it },
             onLocationTopBarActionChanged = { isDetail, action ->
-                locationActionIsDetail = isDetail
-                locationActionClick = action
+                locationActionIsDetail.value = isDetail
+                locationActionClick.value = action
             },
         )
     }
@@ -392,7 +390,7 @@ internal fun AppTopBar(
                 if (isLocationRoute) {
                     if (locationActionIsDetail) {
                         androidx.compose.material3.IconButton(onClick = onLocationAction) {
-                            androidx.compose.material3.Icon(Icons.Outlined.Settings, contentDescription = "库位管理")
+                            androidx.compose.material3.Icon(com.culinary.core.designsystem.icon.CulinaryIcons.Settings, contentDescription = "库位管理")
                         }
                     } else {
                         androidx.compose.material3.TextButton(onClick = onLocationAction) {
