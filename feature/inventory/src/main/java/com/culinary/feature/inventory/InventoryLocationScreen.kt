@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -150,6 +151,7 @@ class LocationViewModel @Inject constructor(
     fun clearError() { _uiState.update { it.copy(error = null) } }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LocationScreen(
     state: LocationUiState, onBack: () -> Unit, onCreate: (String?) -> Unit, onRename: (String) -> Unit,
