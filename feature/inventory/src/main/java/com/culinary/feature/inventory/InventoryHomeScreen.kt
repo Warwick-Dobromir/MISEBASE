@@ -491,7 +491,7 @@ private fun HomeRecentSection(
 }
 
 private fun homeDeltaText(entry: InventoryLedgerEntry): String =
-    formatLedgerOperationQuantity(entry).ifBlank { "±0" }
+    if (entry.onHandDelta == 0.0) "±0" else formatLedgerOperationQuantity(entry)
 
 @Composable
 private fun homeDeltaColor(entry: InventoryLedgerEntry): Color =
