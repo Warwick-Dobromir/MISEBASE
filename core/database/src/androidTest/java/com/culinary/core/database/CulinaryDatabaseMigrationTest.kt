@@ -268,6 +268,25 @@ class CulinaryDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migratesV25ToV26AndAddsNullableOperationSnapshots() {
+        helper.createDatabase(DATABASE_NAME, 25).close()
+        val migrated =
+            helper.runMigrationsAndValidate(
+                DATABASE_NAME,
+                26,
+                true,
+                CulinaryMigrations.MIGRATION_25_26,
+            )
+        migrated.use { db ->
+            assertEquals("REAL", columnInfo(db, "inventory_ledger", "operation_quantity").type)
+            assertTrue(columnInfo(db, "inventory_ledger", "operation_quantity").notNull.not())
+            assertEquals("TEXT", columnInfo(db, "inventory_ledger", "operation_unit_symbol").type)
+            assertTrue(columnInfo(db, "inventory_ledger", "operation_unit_symbol").notNull.not())
+            assertIntegrity(db)
+        }
+    }
+
     private fun seedV1(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL(
             "INSERT INTO unit (id, code, name, symbol, dimension, base_factor, is_base, " +
