@@ -1,6 +1,8 @@
 package com.culinary.feature.inventory
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +39,7 @@ fun LocationRoute(onBack: () -> Unit, viewModel: LocationViewModel = hiltViewMod
     LocationScreen(state, onBack, viewModel::openCreate, viewModel::openRename, viewModel::onNameChange,
         viewModel::onParentSelected, viewModel::onKindSelected, viewModel::onIconSelected,
         viewModel::onCapacityLimitChange, viewModel::save, viewModel::closeDialog,
-        viewModel::requestDelete, viewModel::cancelDelete, viewModel::confirmDelete, viewModel::load, viewModel::clearError)
+        viewModel::requestDelete, viewModel::cancelDelete, viewModel::confirmDelete, viewModel::load, viewModel::clearError, viewModel::recalculateCapacity)
 }
 
 data class LocationRow(val location: StorageLocation, val depth: Int, val childCount: Int, val hasStock: Boolean,
@@ -70,6 +72,7 @@ class LocationViewModel @Inject constructor(
     private val getCapacityLimit: GetLocationCapacityLimitUseCase,
     private val setCapacityLimit: SetLocationCapacityLimitUseCase,
     private val listCapacityCells: ListInventoryCapacityCellsUseCase,
+    private val recalculateCapacityUseCase: RecalculateInventoryCapacityUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LocationUiState())
     val uiState: StateFlow<LocationUiState> = _uiState.asStateFlow()
@@ -155,6 +158,13 @@ class LocationViewModel @Inject constructor(
     fun confirmDelete() { val s = _uiState.value; val n = s.deleteTargetName ?: return
         _uiState.update { it.copy(message = if (s.deleteBlocked) "「" + n + "」下仍有库存或子库位，请先迁移。" else "当前版本不开放删除库位。",
             deleteTargetId = null, deleteTargetName = null, deleteBlocked = false) } }
+    fun recalculateCapacity(locationId: String) { viewModelScope.launch {
+        _uiState.update { it.copy(isWorking = true, error = null, message = null) }
+        when (val result = recalculateCapacityUseCase()) {
+            is Outcome.Failure -> _uiState.update { it.copy(isWorking = false, error = InventoryErrorMessages.describe(result.error)) }
+            is Outcome.Success -> { _uiState.update { it.copy(isWorking = false, message = "容量已按当前在库批次重新计算。") }; load() }
+        }
+    } }
     fun clearError() { _uiState.update { it.copy(error = null) } }
 }
 
@@ -165,7 +175,7 @@ internal fun LocationScreen(
     onNameChange: (String) -> Unit, onParentSelected: (String?) -> Unit, onKindSelected: (String) -> Unit,
     onIconSelected: (String) -> Unit, onCapacityLimitChange: (String) -> Unit, onSave: () -> Unit,
     onDismissDialog: () -> Unit, onRequestDelete: (String) -> Unit, onCancelDelete: () -> Unit,
-    onConfirmDelete: () -> Unit, onReload: () -> Unit, onDismissError: () -> Unit,
+    onConfirmDelete: () -> Unit, onReload: () -> Unit, onDismissError: () -> Unit, onRecalculateCapacity: (String) -> Unit,
 ) {
     var selectedId by remember { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -226,9 +236,8 @@ internal fun LocationScreen(
                     if (selected == null) {
                         CulinaryTextButton("＋ 新建库位", { onCreate(null) })
                     } else {
-                        CulinaryTextButton("库位列表", { selectedId = null })
                         androidx.compose.material3.IconButton(onClick = { managementMenu = true }) {
-                            androidx.compose.material3.Icon(Icons.Outlined.MoreVert, contentDescription = "库位管理")
+                            androidx.compose.material3.Icon(Icons.Outlined.Settings, contentDescription = "库位管理")
                         }
                     }
                 },
@@ -446,8 +455,17 @@ internal fun LocationScreen(
     if (managementMenu && selected != null) ModalBottomSheet(onDismissRequest = { managementMenu = false }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = CulinarySpacing.pageHorizontal).padding(bottom = CulinarySpacing.xl)) {
             Text(selected.location.name, style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = { managementMenu = false; onRename(selected.location.id.value) }) { Text("编辑库位") }
-            TextButton(onClick = { managementMenu = false; onRequestDelete(selected.location.id.value) }) { Text("删除库位") }
+            ManagementActionRow(Icons.Outlined.Edit, "编辑库位", "修改名称、层级与库位属性") {
+                managementMenu = false; onRename(selected.location.id.value)
+            }
+            CulinaryRule()
+            ManagementActionRow(Icons.Outlined.Calculate, "重新计算容量", "按当前在库批次重建容量占用") {
+                managementMenu = false; onRecalculateCapacity(selected.location.id.value)
+            }
+            CulinaryRule()
+            ManagementActionRow(Icons.Outlined.DeleteOutline, "删除库位", "沿用现有删除限制", danger = true) {
+                managementMenu = false; onRequestDelete(selected.location.id.value)
+            }
         }
     }
     if (state.deleteTargetId != null) AlertDialog(onDismissRequest = onCancelDelete,
@@ -455,6 +473,18 @@ internal fun LocationScreen(
         text = { Text(if (state.deleteBlocked) "该库位下仍存在库存或子库位，请先迁移。" else "当前版本不开放删除库位。") },
         confirmButton = { TextButton(onClick = onConfirmDelete) { Text("确认") } },
         dismissButton = { TextButton(onClick = onCancelDelete) { Text("取消") } })
+}
+
+@Composable
+private fun ManagementActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, danger: Boolean = false, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(icon, null, tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = CulinarySpacing.md)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -473,7 +503,12 @@ private fun LocationTreeRow(
 
     Row(
         Modifier.fillMaxWidth()
-            .clickable { onOpen(id) }
+            .pointerInput(id, hasChildren, isExpanded) {
+                detectTapGestures(
+                    onTap = { if (hasChildren) onToggle(id) else onOpen(id) },
+                    onDoubleTap = { onOpen(id) },
+                )
+            }
             .padding(start = (depth * 28).dp)
             .padding(vertical = CulinarySpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -505,13 +540,8 @@ private fun LocationTreeRow(
             )
         }
         if (hasChildren) {
-            androidx.compose.material3.IconButton(onClick = { onToggle(id) }) {
-                androidx.compose.material3.Icon(
-                    if (isExpanded) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight,
-                    contentDescription = if (isExpanded) "收起子库位" else "展开子库位",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(if (isExpanded) "已展开" else "${row.childCount} 个下级",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 

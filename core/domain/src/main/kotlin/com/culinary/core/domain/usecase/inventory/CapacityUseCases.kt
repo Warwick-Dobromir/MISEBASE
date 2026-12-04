@@ -22,3 +22,7 @@ class GetLocationCapacityLimitUseCase(private val repository: InventoryArchiveRe
     suspend operator fun invoke(locationId: String): Outcome<Double> =
         repository.getLocationCapacityLimit(locationId)
 }
+
+class RecalculateInventoryCapacityUseCase(private val repository: InventoryArchiveRepository) {
+    suspend operator fun invoke(): Outcome<Unit> = repository.recalculateInventoryCapacity()
+}

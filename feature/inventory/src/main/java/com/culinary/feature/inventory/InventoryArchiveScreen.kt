@@ -1,6 +1,7 @@
 package com.culinary.feature.inventory
 
 import android.net.Uri
+import java.math.BigDecimal
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -429,11 +430,11 @@ private fun ArchiveDetailScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md)) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("可用库存", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            QuantityText(amount = formatAmount(detail.row.available), unit = detail.archive.stockUnit.symbol, amountStyle = MaterialTheme.typography.titleLarge)
+                            QuantityText(amount = formatArchiveStockQuantity(detail.row.available, detail.archive, detail.links), unit = "", amountStyle = MaterialTheme.typography.titleLarge)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text("冻结 / 预留", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            QuantityText(amount = formatAmount(detail.row.reserved), unit = detail.archive.stockUnit.symbol, amountStyle = MaterialTheme.typography.titleLarge)
+                            QuantityText(amount = formatArchiveStockQuantity(detail.row.reserved, detail.archive, detail.links), unit = "", amountStyle = MaterialTheme.typography.titleLarge)
                         }
                     }
                     InventoryArchiveValueRow("有效批次", detail.row.batchCount.toString())
@@ -851,10 +852,13 @@ private fun formatArchiveStockQuantity(
     val issueFactor = archive.issueUnitsPerStockUnit
     if (archive.issueUnitId != null && issueFactor != null && issueFactor > 0.0) {
         if (amount <= 1e-9) return "0${archive.stockUnit.symbol}"
-        val wholePackages = kotlin.math.floor(amount + 1e-9)
-        val remainderUnits = (amount - wholePackages).coerceAtLeast(0.0) * issueFactor
-        val wholeText = if (wholePackages > 0.0) "${formatAmount(wholePackages)}${archive.stockUnit.symbol}" else ""
-        val remainderText = if (remainderUnits > 1e-7) "${formatAmount(remainderUnits)}${archive.issueUnitSymbol.orEmpty()}" else ""
+        val factor = BigDecimal.valueOf(issueFactor)
+        val totalIssueUnits = BigDecimal.valueOf(amount).multiply(factor)
+            .setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
+        val wholePackages = totalIssueUnits.divideToIntegralValue(factor)
+        val remainderUnits = totalIssueUnits.remainder(factor).stripTrailingZeros()
+        val wholeText = if (wholePackages > BigDecimal.ZERO) "${wholePackages.stripTrailingZeros().toPlainString()}${archive.stockUnit.symbol}" else ""
+        val remainderText = if (remainderUnits > BigDecimal("0.000001")) "${remainderUnits.toPlainString()}${archive.issueUnitSymbol.orEmpty()}" else ""
         return when {
             wholeText.isNotEmpty() && remainderText.isNotEmpty() -> "$wholeText＋$remainderText"
             wholeText.isNotEmpty() -> wholeText

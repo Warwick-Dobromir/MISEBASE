@@ -861,6 +861,16 @@ class InventoryArchiveRepositoryImpl
             }
         }
 
+        override suspend fun recalculateInventoryCapacity(): Outcome<Unit> =
+            transactionRunner.write {
+                capacityDao.deleteAllAllocations()
+                capacityDao.deleteAllCells()
+                batchDao.listLive().forEach { batch ->
+                    if (batch.quantityOnHand > EPSILON && batch.archiveId != null) allocateCapacity(batch, batch.quantityOnHand)
+                }
+                Unit
+            }
+
         override suspend fun listCapacityCells(): Outcome<List<CapacityCellSummary>> =
             transactionRunner.write {
                 refreshExpiryCapacityZones()

@@ -223,6 +223,9 @@ interface InventoryArchiveRepository {
     /** 读取逻辑容量格；读取时同步更新已跨越效期分级阈值的批次分组。 */
     suspend fun listCapacityCells(): Outcome<List<CapacityCellSummary>>
 
+    /** Rebuild derived capacity projections from live batch balances without changing stock or ledger history. */
+    suspend fun recalculateInventoryCapacity(): Outcome<Unit>
+
     // ---- 规则 ----
     suspend fun readRules(): InventoryRules
 
