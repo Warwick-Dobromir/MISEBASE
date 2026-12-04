@@ -87,6 +87,45 @@ object InventoryText {
         }
 }
 
+/** 统一格式化库存档案的两级/三级余额；三级显示为整包装 + 零散领用单位。 */
+fun formatInventoryStockQuantity(
+    amount: Double,
+    stockUnitSymbol: String,
+    issueUnitSymbol: String? = null,
+    issueUnitsPerStockUnit: Double? = null,
+): String {
+    val factor = issueUnitsPerStockUnit
+    if (issueUnitSymbol.isNullOrBlank() || factor == null || !factor.isFinite() || factor <= 0.0) {
+        return "${formatAmount(amount)} $stockUnitSymbol"
+    }
+    if (amount <= 1e-9) return "0$stockUnitSymbol"
+    val wholePackages = kotlin.math.floor(amount + 1e-9)
+    val rawLoose = (amount - wholePackages).coerceAtLeast(0.0) * factor
+    val nearestWhole = kotlin.math.round(rawLoose)
+    val loose = if (kotlin.math.abs(rawLoose - nearestWhole) <= 1e-5) nearestWhole else rawLoose
+    val packageText = if (wholePackages > 0.0) "${formatAmount(wholePackages)}$stockUnitSymbol" else ""
+    val looseText = if (loose > 1e-7) "${formatAmount(loose)}$issueUnitSymbol" else ""
+    return when {
+        packageText.isNotEmpty() && looseText.isNotEmpty() -> "$packageText＋$looseText"
+        packageText.isNotEmpty() -> packageText
+        looseText.isNotEmpty() -> looseText
+        else -> "0$stockUnitSymbol"
+    }
+}
+
+/** 流水的操作量/单位优先于库存基准量/单位。 */
+fun formatLedgerOperationQuantity(entry: com.culinary.core.domain.model.InventoryLedgerEntry): String {
+    val quantity = entry.operationQuantity ?: entry.onHandDelta
+    return when {
+        quantity > 0.0 -> "+${formatAmount(quantity)}"
+        quantity < 0.0 -> formatAmount(quantity)
+        else -> "0"
+    }
+}
+
+fun ledgerOperationUnit(entry: com.culinary.core.domain.model.InventoryLedgerEntry): String =
+    entry.operationUnitSymbol?.takeIf { it.isNotBlank() } ?: entry.stockUnit.symbol
+
 /** 数量文本：去掉多余的 0，保留单位。 */
 @Composable
 fun QuantityInline(
