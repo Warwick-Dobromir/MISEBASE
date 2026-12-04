@@ -40,6 +40,7 @@ class InventoryQuantityFormattingTest {
     @Test
     fun `issue quantity prefill uses integer issue units without a decimal suffix`() {
         assertThat(formatIssueQuantityPrefill(1.0, "piece", 7.0)).isEqualTo("7")
+        assertThat(formatIssueQuantityPrefill(1.428571428571, "piece", 7.0)).isEqualTo("10")
         assertThat(formatIssueQuantityPrefill(1.0, null, null)).isEqualTo(formatAmount(1.0))
     }
 
