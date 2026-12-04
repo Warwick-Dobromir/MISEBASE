@@ -61,7 +61,7 @@ class InventoryRepositoryImpl
 
         override suspend fun listItems(): Outcome<List<InventoryItem>> =
             read {
-                batchDao.listActive().mapNotNull { batch ->
+                batchDao.listActive().filter { it.archiveId == null }.mapNotNull { batch ->
                     val unit = loadUnit(batch.stockUnitId) ?: unitNotFound(batch.stockUnitId)
                     InventoryMapper.toDomain(batch, unit)
                 }
@@ -255,6 +255,14 @@ class InventoryRepositoryImpl
                     ?: return Outcome.failure(
                         CulinaryError.NotFound(entity = "inventory_batch", id = entry.batchId.value),
                     )
+            if (batch.archiveId != null) {
+                return Outcome.failure(
+                    CulinaryError.Validation(
+                        field = "batchId",
+                        rule = "该批次归库存档案管理，必须通过库存档案业务入口变更，禁止旧商品库存路径写入",
+                    ),
+                )
+            }
             val newOnHand = batch.quantityOnHand + entry.onHandDelta
             val newReserved = batch.quantityReserved + entry.reservedDelta
             if (entry.onHandDelta < 0 && newOnHand < -EPSILON) {
