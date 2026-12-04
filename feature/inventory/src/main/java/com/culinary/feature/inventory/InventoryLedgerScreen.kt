@@ -145,7 +145,7 @@ private fun LedgerRow(row: InventoryLedgerRow) {
                 modifier = Modifier.padding(start = CulinarySpacing.xs),
             )
             Text(
-                text = signedAmount(row.entry.onHandDelta) + " " + row.entry.stockUnit.symbol,
+                text = signedAmount(row.entry.operationQuantity ?: row.entry.onHandDelta) + " " + (row.entry.operationUnitSymbol ?: row.entry.stockUnit.symbol),
                 style = CulinaryTextStyles.numeralS,
                 color =
                     if (row.entry.onHandDelta >= 0.0) {
