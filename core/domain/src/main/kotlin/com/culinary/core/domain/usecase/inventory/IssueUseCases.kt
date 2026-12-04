@@ -97,11 +97,18 @@ class FifoBatchAllocator(
             return Outcome.failure(CulinaryError.Validation(field = "issueUnitsPerStockUnit", rule = "三级计量换算必须为正数"))
         }
         val factor = issueFactor?.let(java.math.BigDecimal::valueOf)
-        fun toIssueCount(value: Double): java.math.BigDecimal =
-            java.math.BigDecimal.valueOf(value).multiply(factor!!).setScale(0, java.math.RoundingMode.HALF_UP)
+        val tolerance = java.math.BigDecimal("0.000001")
+        fun toWholeIssueCount(value: Double): java.math.BigDecimal? {
+            val scaled = java.math.BigDecimal.valueOf(value).multiply(factor!!)
+            val whole = scaled.setScale(0, java.math.RoundingMode.HALF_UP)
+            return whole.takeIf { scaled.subtract(whole).abs() <= tolerance }
+        }
         fun fromIssueCount(value: java.math.BigDecimal): Double =
             value.divide(factor!!, 12, java.math.RoundingMode.HALF_UP).toDouble()
-        var remainingBase = if (factor == null) null else toIssueCount(required)
+        var remainingBase = if (factor == null) null else toWholeIssueCount(required)
+        if (factor != null && remainingBase == null) {
+            return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "三级库存需求必须是整数领用单位，不能将零点几盒折算成零点几粒"))
+        }
         var remaining = required
         for (batch in candidates) {
             if ((remainingBase?.signum() ?: if (remaining > EPSILON) 1 else 0) <= 0) break
@@ -109,7 +116,9 @@ class FifoBatchAllocator(
             val free = (batch.available - already).coerceAtLeast(0.0)
             if (free <= EPSILON) continue
             val take = if (factor == null) minOf(remaining, free) else {
-                val baseTake = minOf(remainingBase!!, toIssueCount(free))
+                val freeBase = toWholeIssueCount(free)
+                    ?: return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "当前批次余额不是整数领用单位，请先核对库存"))
+                val baseTake = minOf(remainingBase!!, freeBase)
                 remainingBase = remainingBase!!.subtract(baseTake)
                 fromIssueCount(baseTake)
             }
