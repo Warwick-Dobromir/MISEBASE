@@ -45,6 +45,9 @@ class RecordStockIssueUseCase(
                             CulinaryError.NotFound("inventory_batch", input.batchId.value),
                         )
             }
+        if (item.archiveId != null) {
+            return invalid("batchId", "该批次归库存档案管理，请从库存档案出库入口操作")
+        }
         val converted =
             when (val result = unitConverter.convert(input.quantity, item.stockUnit)) {
                 is Outcome.Failure -> return result
@@ -81,6 +84,8 @@ class RecordStockIssueUseCase(
                 referenceType = REFERENCE_TYPE,
                 referenceId = item.batchId.value,
                 note = input.note?.trim()?.takeIf { it.isNotEmpty() },
+                operationQuantity = -input.quantity.amount,
+                operationUnitSymbol = input.quantity.unit.symbol,
             )
         when (val appended = inventoryRepository.appendIfAbsent(entry)) {
             is Outcome.Failure -> return appended
