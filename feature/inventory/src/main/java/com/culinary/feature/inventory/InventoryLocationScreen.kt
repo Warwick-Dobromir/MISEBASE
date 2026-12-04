@@ -113,7 +113,7 @@ class LocationViewModel @Inject constructor(
         } }
     }
     fun onNameChange(v: String) { _uiState.update { it.copy(name = v, error = null) } }
-    fun onParentSelected(v: String?) { _uiState.update { it.copy(parentId = v, iconKey = if (v == null) it.iconKey else "") } }
+    fun onParentSelected(v: String?) { _uiState.update { it.copy(parentId = v, iconKey = if (v == null) it.iconKey.ifBlank { "shelves" } else "") } }
     fun onKindSelected(v: String) { _uiState.update { it.copy(kind = v) } }
     fun onIconSelected(v: String) { _uiState.update { it.copy(iconKey = v) } }
     fun onCapacityLimitChange(v: String) { _uiState.update { it.copy(capacityLimitCu = v, error = null) } }
@@ -176,7 +176,7 @@ internal fun LocationScreen(
     val children = state.rows.filter { it.location.parentId?.value == selectedId }
 
     Column(Modifier.fillMaxSize()) {
-        state.error?.let { ErrorBanner(it, onDismissError, Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) }
+        state.error?.let { ErrorBanner(message = it, modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal), onAction = onDismissError) }
         if (state.isLoading) LoadingRows() else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = CulinarySpacing.xl)) {
             PageHeader(eyebrow = "LOCATION", title = selected?.location?.name ?: "库位",
                 supporting = if (selected == null) "管理储存位置与上下级结构。" else "当前库位及下级库位汇总。",
@@ -184,8 +184,8 @@ internal fun LocationScreen(
             Column(Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
                 state.message?.let { StatusBadge(it, StatusTone.Neutral, Modifier.padding(bottom = CulinarySpacing.sm)) }
                 if (selected == null) {
-                    SectionHeader("库位", "共 " + state.rows.size + " 个", action = { CulinaryTextButton("新建库位", { onCreate(null) }) })
-                    if (state.rows.isEmpty()) EmptyState("还没有库位", "先新建一个库位，入库时才能选择存放位置。", "新建库位", { onCreate(null) })
+                    SectionHeader(title = "库位", subtitle = "共 " + state.rows.size + " 个", action = { CulinaryTextButton("新建库位", { onCreate(null) }) })
+                    if (state.rows.isEmpty()) EmptyState(title = "还没有库位", description = "先新建一个库位，入库时才能选择存放位置。", actionLabel = "新建库位", onAction = { onCreate(null) })
                     else {
                         state.rows.forEach { row ->
                             Row(Modifier.fillMaxWidth().clickable { selectedId = row.location.id.value }
@@ -212,17 +212,17 @@ internal fun LocationScreen(
                         CulinaryTextButton("编辑", { onRename(selected.location.id.value) })
                     }
                     CulinaryRule()
-                    SectionHeader("容量", "当前库位及全部下级库位合计")
+                    SectionHeader(title = "容量", subtitle = "当前库位及全部下级库位合计")
                     Text(if (cells.isEmpty()) "尚无容量格记录" else occupied.stripTrailingZeros().toPlainString() + " / " + capacity.stripTrailingZeros().toPlainString() + " CU",
                         style = MaterialTheme.typography.titleMedium)
                     if (capacity > BigDecimal.ZERO) Text("容量占用 " +
                         occupied.multiply(BigDecimal(100)).divide(capacity, 1, java.math.RoundingMode.HALF_UP).toPlainString() + "%",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     CulinaryRule()
-                    SectionHeader("库存", if (subtree.any { it.hasStock }) "该库位范围内存在库存档案" else "当前没有库存档案")
+                    SectionHeader(title = "库存", subtitle = if (subtree.any { it.hasStock }) "该库位范围内存在库存档案" else "当前没有库存档案")
                     Text(if (subtree.any { it.hasStock }) "有库存" else "暂无库存", style = MaterialTheme.typography.bodyMedium)
                     CulinaryRule()
-                    SectionHeader("子库位", children.size.toString() + " 个")
+                    SectionHeader(title = "子库位", subtitle = children.size.toString() + " 个")
                     children.forEach { child ->
                         Row(Modifier.fillMaxWidth().clickable { selectedId = child.location.id.value }.padding(vertical = CulinarySpacing.md),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -234,7 +234,7 @@ internal fun LocationScreen(
                     if (children.isEmpty()) Text("暂无子库位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     CulinaryTextButton("＋ 新建子库位", { onCreate(selected.location.id.value) })
                     CulinaryRule()
-                    SectionHeader("NFC 标签", "功能预留")
+                    SectionHeader(title = "NFC 标签", subtitle = "功能预留")
                     Text("尚未绑定 · 当前不执行写入、读取或扫描", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
