@@ -153,6 +153,10 @@ fun formatLedgerOperationQuantity(entry: com.culinary.core.domain.model.Inventor
 fun ledgerOperationUnit(entry: com.culinary.core.domain.model.InventoryLedgerEntry): String =
     entry.operationUnitSymbol?.takeIf { it.isNotBlank() } ?: entry.stockUnit.symbol
 
+/** 换算系数按十进制原值显示，不向用户暴露 Double 的 .0 后缀。 */
+internal fun formatInventoryFactor(value: Double): String =
+    java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+
 /** 数量文本：去掉多余的 0，保留单位。 */
 @Composable
 fun QuantityInline(
