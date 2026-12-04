@@ -11,10 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -386,28 +385,31 @@ private fun <T> SelectionDialog(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.large,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-            )
-        },
-        text = {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .padding(horizontal = CulinarySpacing.pageHorizontal)
+                .padding(bottom = CulinarySpacing.lg),
+        ) {
+            Text(text = title, style = MaterialTheme.typography.titleLarge)
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(top = CulinarySpacing.sm))
             if (items.isEmpty()) {
-                Text(text = stringResource(R.string.inventory_picker_empty))
+                Text(
+                    text = stringResource(R.string.inventory_picker_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = CulinarySpacing.lg),
+                )
             } else {
-                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     items.forEach { item ->
                         Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelect(item) }
-                                    .padding(vertical = CulinarySpacing.sm),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(item) }
+                                .padding(vertical = CulinarySpacing.md),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -420,14 +422,15 @@ private fun <T> SelectionDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
+            Row(
+                Modifier.fillMaxWidth().padding(top = CulinarySpacing.md),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                com.culinary.core.designsystem.component.CulinaryTextButton(
                     text = stringResource(R.string.inventory_cancel),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = onDismiss,
                 )
             }
-        },
-    )
+        }
+    }
 }
