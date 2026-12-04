@@ -38,6 +38,12 @@ class InventoryQuantityFormattingTest {
     }
 
     @Test
+    fun `issue quantity prefill uses integer issue units without a decimal suffix`() {
+        assertThat(formatIssueQuantityPrefill(1.0, "piece", 7.0)).isEqualTo("7")
+        assertThat(formatIssueQuantityPrefill(1.0, null, null)).isEqualTo(formatAmount(1.0))
+    }
+
+    @Test
     fun `ledger prefers saved operation quantity and unit over stock unit`() {
         val entry = InventoryLedgerEntry(
             id = LedgerEntryId("ledger-1"),
