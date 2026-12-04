@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original transparent AVELOR mark from MISEBASE-DESIGN-REFERENCE.
+     Only tint and safe-zone inset are applied for Android adaptive icon use. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/avelor_mark_tinted"
+    android:inset="21dp" />
