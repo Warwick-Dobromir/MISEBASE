@@ -19,6 +19,8 @@ data class InventoryItem(
     val expiresOn: LocalDate? = null,
     val batchCode: String? = null,
     val receivedAt: Instant? = null,
+    /** 非空表示该批次由 v9 库存档案管理，旧商品库存写入路径不得修改它。 */
+    val archiveId: String? = null,
 ) {
     init {
         require(onHand.isFinite() && onHand >= 0.0) { "onHand must be finite and >= 0, was $onHand" }
