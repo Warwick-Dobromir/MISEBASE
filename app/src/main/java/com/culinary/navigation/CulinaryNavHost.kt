@@ -297,7 +297,13 @@ fun CulinaryNavHost(
                                 detailContext
                             },
                         onOpenHome = { navController.openHome() },
-                        onBack = { navController.popBackStack() },
+                        onBack = {
+                            if (currentRoute == InventoryRoutes.LOCATIONS && activity != null) {
+                                activity.onBackPressedDispatcher.onBackPressed()
+                            } else {
+                                navController.popBackStack()
+                            }
+                        },
                     )
                     HorizontalDivider(
                         thickness = 1.dp,

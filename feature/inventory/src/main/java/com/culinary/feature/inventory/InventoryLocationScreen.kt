@@ -1,5 +1,6 @@
 package com.culinary.feature.inventory
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -189,6 +190,9 @@ internal fun LocationScreen(
         state.rows.filter { it.location.parentId?.value?.let(ids::contains) != true }.sortedBy { it.location.name }
     }
     val selected = state.rows.firstOrNull { it.location.id.value == selectedId }
+    BackHandler(enabled = selectedId != null) {
+        selectedId = selected?.location?.parentId?.value
+    }
     val descendants = remember(state.rows, selectedId) {
         val result = linkedSetOf<String>()
         fun walk(id: String) {
