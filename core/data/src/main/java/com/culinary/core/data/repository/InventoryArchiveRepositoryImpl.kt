@@ -1040,6 +1040,26 @@ class InventoryArchiveRepositoryImpl
                             rule = "三级预留变动必须是整数领用单位",
                         ),
                     )
+                if (entry.onHandDelta < -EPSILON) {
+                    val issueSymbol = archive.issueUnitId?.let { unitDao.findById(it)?.symbol }
+                    val operation = operationQuantity?.let(BigDecimal::valueOf)
+                        ?: return Outcome.failure(
+                            CulinaryError.Validation(
+                                field = "operationQuantity",
+                                rule = "三级库存所有出库流水必须记录实际领用数量和单位",
+                            ),
+                        )
+                    if (issueSymbol.isNullOrBlank() || operationUnitSymbol != issueSymbol ||
+                        operation.subtract(deltaOnHand).abs() > tolerance
+                    ) {
+                        return Outcome.failure(
+                            CulinaryError.Validation(
+                                field = "operationQuantity",
+                                rule = "三级出库流水必须使用档案配置的领用单位，且数量必须与实际库存扣减一致",
+                            ),
+                        )
+                    }
+                }
                 val nextOnHand = currentOnHand.add(deltaOnHand)
                 val nextReserved = currentReserved.add(deltaReserved)
                 newOnHand = normalizeStockAmount(stockUnits(nextOnHand))
