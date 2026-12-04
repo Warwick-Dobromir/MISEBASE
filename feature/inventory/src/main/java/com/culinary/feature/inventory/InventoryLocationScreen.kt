@@ -474,7 +474,8 @@ private fun LocationTreeRow(
     Row(
         Modifier.fillMaxWidth()
             .clickable { onOpen(id) }
-            .padding(start = (depth * 28).dp, vertical = CulinarySpacing.sm),
+            .padding(start = (depth * 28).dp)
+            .padding(vertical = CulinarySpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.Icon(
