@@ -493,7 +493,7 @@ private data class LocationIconOption(
 )
 
 private val LocationIconOptions = listOf(
-    LocationIconOption("warehouse", "仓库", Icons.Outlined.Warehouse),
+    LocationIconOption("warehouse", "仓库", Icons.Outlined.HomeWork),
     LocationIconOption("fridge", "冰箱", Icons.Outlined.Kitchen),
     LocationIconOption("freezer", "冷冻", Icons.Outlined.AcUnit),
     LocationIconOption("cabinet", "储物柜", Icons.Outlined.Inventory2),
