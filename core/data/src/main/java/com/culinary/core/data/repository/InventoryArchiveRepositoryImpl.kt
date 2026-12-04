@@ -1003,19 +1003,40 @@ class InventoryArchiveRepositoryImpl
                 fun stockUnits(value: BigDecimal): Double =
                     value.divide(factor, STOCK_AMOUNT_SCALE, java.math.RoundingMode.HALF_UP).toDouble()
                 val currentOnHand = wholeUnits(batch.quantityOnHand)
-                    ?: return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "现有库存无法按整数领用单位表示，请先核对库存数量"))
+                    ?: return Outcome.failure(
+                        CulinaryError.Validation(
+                            field = "quantity",
+                            rule = "现有库存无法按整数领用单位表示，请先核对库存数量",
+                        ),
+                    )
                 val currentReserved = wholeUnits(batch.quantityReserved)
-                    ?: return Outcome.failure(CulinaryError.Validation(field = "reserved", rule = "预留库存无法按整数领用单位表示"))
+                    ?: return Outcome.failure(
+                        CulinaryError.Validation(
+                            field = "reserved",
+                            rule = "预留库存无法按整数领用单位表示",
+                        ),
+                    )
                 val deltaOnHand = wholeUnits(entry.onHandDelta)
-                    ?: return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "三级库存变动必须是整数领用单位"))
+                    ?: return Outcome.failure(
+                        CulinaryError.Validation(
+                            field = "quantity",
+                            rule = "三级库存变动必须是整数领用单位",
+                        ),
+                    )
                 val deltaReserved = wholeUnits(entry.reservedDelta)
-                    ?: return Outcome.failure(CulinaryError.Validation(field = "reserved", rule = "三级预留变动必须是整数领用单位"))
+                    ?: return Outcome.failure(
+                        CulinaryError.Validation(
+                            field = "reserved",
+                            rule = "三级预留变动必须是整数领用单位",
+                        ),
+                    )
                 val nextOnHand = currentOnHand.add(deltaOnHand)
                 val nextReserved = currentReserved.add(deltaReserved)
                 newOnHand = normalizeStockAmount(stockUnits(nextOnHand))
                 newReserved = normalizeStockAmount(stockUnits(nextReserved))
                 operationQuantity = operationQuantity ?: deltaOnHand.toDouble()
-                operationUnitSymbol = operationUnitSymbol ?: archive.issueUnitId?.let { unitDao.findById(it)?.symbol }
+                operationUnitSymbol =
+                    operationUnitSymbol ?: archive.issueUnitId?.let { unitDao.findById(it)?.symbol }
             } else {
                 // Two-level archives retain the original stock-unit arithmetic unchanged.
                 newOnHand = normalizeStockAmount(batch.quantityOnHand + entry.onHandDelta)
