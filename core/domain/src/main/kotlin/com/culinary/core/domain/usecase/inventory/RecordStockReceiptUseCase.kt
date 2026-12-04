@@ -34,6 +34,7 @@ class RecordStockReceiptUseCase(
     private val transactionRunner: TransactionRunner,
     private val idGenerator: IdGenerator,
     private val clock: Clock,
+    private val archiveRepository: com.culinary.core.domain.repository.InventoryArchiveRepository? = null,
     private val unitConverter: UnitConverter = UnitConverter(),
 ) {
     suspend operator fun invoke(input: StockReceiptInput): Outcome<StockMovementResult> =
@@ -53,6 +54,14 @@ class RecordStockReceiptUseCase(
                 is Outcome.Failure -> return result
                 is Outcome.Success -> result.value
             }
+        if (archiveRepository != null) {
+            when (val result = archiveRepository.archiveForProduct(product.id.value)) {
+                is Outcome.Failure -> return result
+                is Outcome.Success -> if (result.value != null) {
+                    return invalid("productId", "该商品已关联库存档案，请通过库存档案入库入口操作")
+                }
+            }
+        }
         val location =
             when (val result = resolveLocation(input)) {
                 is Outcome.Failure -> return result
