@@ -22,3 +22,8 @@ class GetLocationCapacityLimitUseCase(private val repository: InventoryArchiveRe
     suspend operator fun invoke(locationId: String): Outcome<Double> =
         repository.getLocationCapacityLimit(locationId)
 }
+
+/** Rebuilds the capacity projection only; stock balances and ledger entries remain untouched. */
+class RecalculateInventoryCapacityUseCase(private val repository: InventoryArchiveRepository) {
+    suspend operator fun invoke(): Outcome<Unit> = repository.recalculateInventoryCapacity()
+}

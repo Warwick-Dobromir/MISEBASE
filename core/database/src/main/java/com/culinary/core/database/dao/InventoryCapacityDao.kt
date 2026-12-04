@@ -27,4 +27,10 @@ interface InventoryCapacityDao {
     suspend fun updateCapacityIfFits(id: String, capacityCu: Double, at: Long): Int
     @Query("SELECT * FROM inventory_capacity_cell ORDER BY base_location_id, expiry_zone, sequence")
     suspend fun allCells(): List<InventoryCapacityCellEntity>
+
+    @Query("DELETE FROM inventory_batch_capacity_allocation")
+    suspend fun deleteAllAllocations(): Int
+
+    @Query("DELETE FROM inventory_capacity_cell")
+    suspend fun deleteAllCells(): Int
 }
