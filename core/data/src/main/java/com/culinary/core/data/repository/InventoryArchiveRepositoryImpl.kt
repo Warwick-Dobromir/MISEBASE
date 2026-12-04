@@ -984,9 +984,17 @@ class InventoryArchiveRepositoryImpl
                     )
             // Normalize every persisted balance so repeated package/content-unit issues
             // cannot accumulate binary floating-point residue in the stock ledger.
-            val archive = batch.archiveId?.let { archiveDao.findById(it) }
-            val issueFactor = archive?.issueUnitsPerStockUnit?.takeIf { archive.issueUnitId != null }
-            if (archive?.issueUnitId != null &&
+            val archiveId = batch.archiveId
+                ?: return Outcome.failure(
+                    CulinaryError.Validation(
+                        field = "batchId",
+                        rule = "库存档案流水不能修改未关联档案的旧商品批次",
+                    ),
+                )
+            val archive = archiveDao.findById(archiveId)
+                ?: return Outcome.failure(CulinaryError.NotFound("inventory_archive", archiveId))
+            val issueFactor = archive.issueUnitsPerStockUnit.takeIf { archive.issueUnitId != null }
+            if (archive.issueUnitId != null &&
                 (issueFactor == null || !issueFactor.isFinite() || issueFactor <= 0.0 ||
                     unitDao.findById(archive.issueUnitId)?.symbol.isNullOrBlank())
             ) {
