@@ -356,7 +356,7 @@ class PrintPreviewViewModel
                         lines +=
                             SlipTextBuilder.item(
                                 name = archiveNames[entry.archiveId.orEmpty()] ?: "库存档案",
-                                qtyWithUnit = "${formatAmount(kotlin.math.abs(entry.onHandDelta))} ${entry.stockUnit.symbol}",
+                                qtyWithUnit = "${formatLedgerOperationQuantity(entry)} ${ledgerOperationUnit(entry)}",
                                 detailLines =
                                     listOfNotNull(
                                         "批次 ${entry.batchId.value.take(8)}",
@@ -419,7 +419,7 @@ class PrintPreviewViewModel
                         lines +=
                             SlipTextBuilder.item(
                                 name = archiveNames[entry.archiveId.orEmpty()] ?: "库存档案",
-                                qtyWithUnit = "${formatAmount(entry.onHandDelta)} ${entry.stockUnit.symbol}",
+                                qtyWithUnit = "${formatLedgerOperationQuantity(entry)} ${ledgerOperationUnit(entry)}",
                                 detailLines = listOf("批次 ${entry.batchId.value.take(8)}"),
                             )
                     }
