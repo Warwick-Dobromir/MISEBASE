@@ -196,10 +196,13 @@ internal fun LocationScreen(
         state.rows.filter { it.location.parentId?.value?.let(ids::contains) != true }.sortedBy { it.location.name }
     }
     val selected = state.rows.firstOrNull { it.location.id.value == selectedId }
-    SideEffect {
-        onTopBarActionChanged(selected != null) {
-            if (selected == null) onCreate(null) else managementMenu = true
+    val topBarAction = remember(selectedId) {
+        {
+            if (selectedId == null) onCreate(null) else managementMenu = true
         }
+    }
+    SideEffect {
+        onTopBarActionChanged(selected != null, topBarAction)
     }
     BackHandler(enabled = selectedId != null) {
         selectedId = null
