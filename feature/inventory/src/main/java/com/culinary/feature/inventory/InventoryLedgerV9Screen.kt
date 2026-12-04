@@ -297,7 +297,7 @@ internal fun LedgerV9Screen(
                     eyebrow = "LEDGER",
                     title = "库存流水",
                     supporting = "流水只追加不修改；重打只影响打印任务状态，不改变库存。",
-                    actions = { CulinaryTextButton(text = "返回", onClick = onBack) },
+
                 )
                 Column(modifier = Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
                     state.message?.let { text ->
