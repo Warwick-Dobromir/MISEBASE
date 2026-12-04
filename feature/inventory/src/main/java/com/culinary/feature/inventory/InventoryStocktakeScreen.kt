@@ -270,14 +270,15 @@ class StocktakeViewModel
                     val raw = state.countedText(line).trim()
                     val entered = raw.toDoubleOrNull()
                     val archive = state.archives.firstOrNull { it.archive.id == line.archiveId }?.archive
-                    val factor = archive?.issueUnitsPerStockUnit
-                        ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                    val factor = archive?.takeIf { it.issueUnitId != null }
+                        ?.issueUnitsPerStockUnit
+                        ?.takeIf { it.isFinite() && it > 0.0 }
                     if (entered == null || !entered.isFinite() || entered < 0.0) {
                         _uiState.update { it.copy(error = "「${line.archiveName}」的实盘数量必须是非负数字。") }
                         return
                     }
                     if (factor != null && java.math.BigDecimal.valueOf(entered).stripTrailingZeros().scale() > 0) {
-                        _uiState.update { it.copy(error = "「${line.archiveName}」启用了三级计量，实盘数量必须填写整数 ${archive.issueUnitSymbol}。") }
+                        _uiState.update { it.copy(error = "「${line.archiveName}」启用了三级计量，实盘数量必须填写整数 ${archive?.issueUnitSymbol ?: "领用单位"}。") }
                         return
                     }
                     line.id to state.countedValue(line)
