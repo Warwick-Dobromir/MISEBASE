@@ -37,6 +37,9 @@ data class InventoryBatchRecord(
     val originalQuantity: Double = onHand,
     val outboundQuantity: Double = 0.0,
     val unit: Unit,
+    /** 第三级领用单位信息，用于所有批次列表统一展示复合库存数量。 */
+    val issueUnitSymbol: String? = null,
+    val issueUnitsPerStockUnit: Double? = null,
     val status: BatchLifecycleStatus = BatchLifecycleStatus.ACTIVE,
     val frozenAt: Instant? = null,
     val frozenReason: String? = null,
