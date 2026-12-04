@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.nfc.NfcAdapter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -37,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.culinary.core.designsystem.theme.CulinaryTheme
-import com.culinary.feature.inventory.InventoryNfcBridge
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
@@ -48,25 +46,6 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    private var nfcAdapter: NfcAdapter? = null
-
-    override fun onResume() {
-        super.onResume()
-        nfcAdapter = NfcAdapter.getDefaultAdapter(this)
-        nfcAdapter?.enableReaderMode(
-            this,
-            { tag -> InventoryNfcBridge.onTagDiscovered(tag) },
-            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
-                NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V,
-            Bundle().apply { putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 250) },
-        )
-    }
-
-    override fun onPause() {
-        nfcAdapter?.disableReaderMode(this)
-        super.onPause()
-    }
-
     var timerNavigationRequest by mutableIntStateOf(0)
         private set
 

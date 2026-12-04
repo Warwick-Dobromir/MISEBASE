@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -156,11 +155,6 @@ fun InventoryHomeRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
-    DisposableEffect(Unit) {
-        InventoryNfcBridge.setListening(true)
-        onDispose { InventoryNfcBridge.setListening(false) }
-    }
-    InventoryNfcSheet()
     InventoryHomeScreen(
         state = state,
         onOpenArchive = onOpenArchive,
