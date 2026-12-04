@@ -1275,7 +1275,7 @@ class InventoryArchiveRepositoryImpl
         private suspend fun toLedger(entity: InventoryLedgerEntity): InventoryLedgerEntry {
             val unit = loadUnit(entity.stockUnitId) ?: unitNotFound(entity.stockUnitId)
             val entry = InventoryMapper.toDomain(entity, unit)
-            if (entry.operationQuantity != null) return entry
+            if (entry.operationQuantity != null && !entry.operationUnitSymbol.isNullOrBlank()) return entry
             val archiveId = entity.archiveId ?: batchDao.findById(entity.batchId)?.archiveId ?: return entry
             val archive = archiveDao.findById(archiveId) ?: return entry
             val factor = archive.issueUnitsPerStockUnit
