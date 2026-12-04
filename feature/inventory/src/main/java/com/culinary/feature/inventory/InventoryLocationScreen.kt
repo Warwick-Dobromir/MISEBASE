@@ -426,8 +426,13 @@ internal fun LocationScreen(
             Text("所属库位", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = { onParentSelected(null); parentPicker = false }) { Text("不设置父库位") }
             parentCandidates.forEach { row ->
-                Row(Modifier.fillMaxWidth().clickable { onParentSelected(row.location.id.value); parentPicker = false }
-                    .padding(start = (row.depth * 14).dp, vertical = CulinarySpacing.md), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable { onParentSelected(row.location.id.value); parentPicker = false }
+                        .padding(start = (row.depth * 14).dp)
+                        .padding(vertical = CulinarySpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(row.location.name, Modifier.weight(1f))
                     if (state.parentId == row.location.id.value) Text("已选", color = MaterialTheme.colorScheme.primary)
                 }
