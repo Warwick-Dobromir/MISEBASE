@@ -236,7 +236,7 @@ private fun RecycleRowItem(
         )
         Text(
             text =
-                "原始入库 ${formatAmount(batch.originalQuantity)} ${batch.unit.symbol} · " +
+                "原始入库 ${formatInventoryStockQuantity(batch.originalQuantity, batch.unit.symbol, batch.issueUnitSymbol, batch.issueUnitsPerStockUnit)} · " +
                     "归零时间 ${batch.recycledAt?.let(::formatInstant) ?: "未知"} · " +
                     "已回收 ${row.daysInRecycle} 天",
             style = MaterialTheme.typography.bodySmall,
