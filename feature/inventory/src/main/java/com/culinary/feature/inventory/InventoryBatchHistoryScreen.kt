@@ -150,7 +150,7 @@ private fun BatchHistoryRow(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = batch.onHand.toString().trimEnd('0').trimEnd('.') + " " + batch.unit.symbol,
+                    text = formatInventoryStockQuantity(batch.onHand, batch.unit.symbol, batch.issueUnitSymbol, batch.issueUnitsPerStockUnit),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
