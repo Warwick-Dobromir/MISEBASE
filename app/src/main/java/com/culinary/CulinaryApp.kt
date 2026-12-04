@@ -247,7 +247,7 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                                             Uri.parse("package:${context.packageName}"),
                                         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                     )
-                                    updateError = "请允许 MISEBASE 安装应用，返回后再次点击“安装更新”。"
+                                    updateError = "请允许 AVELOR 安装应用，返回后再次点击“安装更新”。"
                                 } else {
                                     val installIntent =
                                         Intent(Intent.ACTION_VIEW).apply {
@@ -274,7 +274,7 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                                                         Uri.parse("package:${context.packageName}"),
                                                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                                 )
-                                                updateError = "安装包已下载。请允许 MISEBASE 安装应用，返回后点击“安装更新”。"
+                                                updateError = "安装包已下载。请允许 AVELOR 安装应用，返回后点击“安装更新”。"
                                             } else {
                                                 val installIntent =
                                                     Intent(Intent.ACTION_VIEW).apply {

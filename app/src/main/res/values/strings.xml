@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AVELOR</string>
-    <string name="framework_placeholder">MISEBASE framework</string>
+    <string name="framework_placeholder">AVELOR framework</string>
     <string name="home_subtitle">专业厨房运营管理平台</string>
     <string name="placeholder_body">该模块将在后续阶段实现</string>
     <string name="placeholder_stage_note">本阶段不实现该业务</string>
@@ -308,7 +308,7 @@
     <string name="settings_diag_hint">诊断信息只包含版本、设备与数据规模，不包含业务内容。</string>
 
     <string name="settings_section_about">关于</string>
-    <string name="settings_about_body">AVELOR 是面向专业厨房的离线运营管理平台，涵盖食材、酱汁、菜谱、库存与扫码作业。业务数据保存在本机。</string>
+    <string name="settings_about_body">AVELOR 是专业厨房运营管理平台，覆盖知识库、库存、扫码及后厨作业。核心业务数据保存在本机，支持离线使用；账户与组织管理需要网络连接。</string>
     <string name="settings_about_version">版本 %1$s（%2$d）</string>
     <string name="settings_about_license">开源许可</string>
 

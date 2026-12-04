@@ -93,7 +93,7 @@ jobs:
           test "$(find core/data/src/main/assets/recipe_seed -maxdepth 1 -type f -name 'REC-*.jpg' | wc -l)" -eq 6
           du -h core/data/src/main/assets/recipe_seed/*
 
-      - name: Build APK with original MISEBASE release key
+      - name: Build AVELOR APK with the original release key
         env:
           MISEBASE_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
         run: ./gradlew :app:assembleDebug -PdebugWithReleaseSigning=true --no-daemon --stacktrace --console=plain
@@ -135,13 +135,13 @@ jobs:
           echo "Actual signing certificate: $ACTUAL"
           test -n "$ACTUAL"
           test "$ACTUAL" = "$EXPECTED"
-          echo "Original MISEBASE signing certificate verified."
+          echo "Original AVELOR signing certificate verified."
 
       - name: Upload APK artifact for non-main builds
         if: github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: MISEBASE-debug-apk-${{ github.run_number }}
+          name: AVELOR-debug-apk-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 90
@@ -164,7 +164,7 @@ jobs:
           # Replace only the APK asset. Do not delete/recreate the release.
           gh release upload "$KEEP_TAG" "$APK" --clobber
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          gh release edit "$KEEP_TAG" --notes "$(printf 'MISEBASE_BUILD_REVISION: %s\nMISEBASE_APK_SHA256: %s\n\n此发行版用于 MISEBASE 应用内更新。Android versionName=1.3.2 / versionCode=24。' "$GITHUB_SHA" "$APK_SHA256")"
+          gh release edit "$KEEP_TAG" --notes "$(printf 'MISEBASE_BUILD_REVISION: %s\nMISEBASE_APK_SHA256: %s\n\n此发行版用于 AVELOR 应用内更新。Android versionName=1.3.2 / versionCode=24。' "$GITHUB_SHA" "$APK_SHA256")"
           echo "Published APK for commit ${GITHUB_SHA} (sha256=${APK_SHA256})."
 
           # Historical cleanup is best-effort and cannot invalidate publication.
