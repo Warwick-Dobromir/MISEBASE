@@ -58,6 +58,8 @@ object InventoryMapper {
             archiveId = entity.archiveId,
             operator = entity.operator,
             printJobId = entity.printJobId,
+            operationQuantity = entity.operationQuantity,
+            operationUnitSymbol = entity.operationUnitSymbol,
         )
 
     fun toEntity(entry: InventoryLedgerEntry): InventoryLedgerEntity =
@@ -81,6 +83,8 @@ object InventoryMapper {
             archiveId = entry.archiveId,
             operator = entry.operator,
             printJobId = entry.printJobId,
+            operationQuantity = entry.operationQuantity,
+            operationUnitSymbol = entry.operationUnitSymbol,
         )
 
     fun toDomain(type: LedgerTypeDb): LedgerEntryType =
