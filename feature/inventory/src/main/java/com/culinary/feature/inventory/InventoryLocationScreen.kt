@@ -35,12 +35,17 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 @Composable
-fun LocationRoute(onBack: () -> Unit, viewModel: LocationViewModel = hiltViewModel()) {
+fun LocationRoute(
+    onBack: () -> Unit,
+    onTopBarActionChanged: (Boolean, () -> Unit) -> Unit,
+    viewModel: LocationViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LocationScreen(state, onBack, viewModel::openCreate, viewModel::openRename, viewModel::onNameChange,
         viewModel::onParentSelected, viewModel::onKindSelected, viewModel::onIconSelected,
         viewModel::onCapacityLimitChange, viewModel::save, viewModel::closeDialog,
-        viewModel::requestDelete, viewModel::cancelDelete, viewModel::confirmDelete, viewModel::load, viewModel::clearError, viewModel::recalculateCapacity)
+        viewModel::requestDelete, viewModel::cancelDelete, viewModel::confirmDelete, viewModel::load, viewModel::clearError, viewModel::recalculateCapacity,
+        onTopBarActionChanged)
 }
 
 data class LocationRow(val location: StorageLocation, val depth: Int, val childCount: Int, val hasStock: Boolean,
@@ -177,6 +182,7 @@ internal fun LocationScreen(
     onIconSelected: (String) -> Unit, onCapacityLimitChange: (String) -> Unit, onSave: () -> Unit,
     onDismissDialog: () -> Unit, onRequestDelete: (String) -> Unit, onCancelDelete: () -> Unit,
     onConfirmDelete: () -> Unit, onReload: () -> Unit, onDismissError: () -> Unit, onRecalculateCapacity: (String) -> Unit,
+    onTopBarActionChanged: (Boolean, () -> Unit) -> Unit,
 ) {
     var selectedId by remember { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -190,6 +196,11 @@ internal fun LocationScreen(
         state.rows.filter { it.location.parentId?.value?.let(ids::contains) != true }.sortedBy { it.location.name }
     }
     val selected = state.rows.firstOrNull { it.location.id.value == selectedId }
+    SideEffect {
+        onTopBarActionChanged(selected != null) {
+            if (selected == null) onCreate(null) else managementMenu = true
+        }
+    }
     BackHandler(enabled = selectedId != null) {
         selectedId = null
     }
@@ -236,15 +247,6 @@ internal fun LocationScreen(
                 eyebrow = "LOCATION",
                 title = selected?.location?.name ?: "库位",
                 supporting = if (selected == null) "管理储存位置与上下级结构。" else pathLabel,
-                actions = {
-                    if (selected == null) {
-                        CulinaryTextButton("＋ 新建库位", { onCreate(null) })
-                    } else {
-                        androidx.compose.material3.IconButton(onClick = { managementMenu = true }) {
-                            androidx.compose.material3.Icon(Icons.Outlined.Settings, contentDescription = "库位管理")
-                        }
-                    }
-                },
             )
             Column(Modifier.padding(horizontal = CulinarySpacing.pageHorizontal)) {
                 state.message?.let { StatusBadge(it, StatusTone.Neutral, Modifier.padding(bottom = CulinarySpacing.sm)) }
