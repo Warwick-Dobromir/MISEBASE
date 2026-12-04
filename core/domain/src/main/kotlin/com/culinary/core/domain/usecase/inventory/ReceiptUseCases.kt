@@ -177,6 +177,8 @@ class RecordArchiveReceiptUseCase(
                 note = input.note?.trim()?.takeIf { it.isNotEmpty() },
                 archiveId = archive.id,
                 operator = input.operator,
+                operationQuantity = input.quantity,
+                operationUnitSymbol = unit.symbol,
             )
         when (val appended = repository.appendLedger(entry)) {
             is Outcome.Failure -> return appended
