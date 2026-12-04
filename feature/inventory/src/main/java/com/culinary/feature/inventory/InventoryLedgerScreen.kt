@@ -166,8 +166,16 @@ private fun LedgerRow(row: InventoryLedgerRow) {
             text =
                 stringResource(
                     R.string.inventory_before_after,
-                    formatLedgerStockBalance(row.entry.onHandAfter - row.entry.onHandDelta, row.entry),
-                    formatLedgerStockBalance(row.entry.onHandAfter, row.entry),
+                    if (row.entry.operationQuantity != null && !row.entry.operationUnitSymbol.isNullOrBlank()) {
+                        formatLedgerStockBalance(row.entry.onHandAfter - row.entry.onHandDelta, row.entry)
+                    } else {
+                        formatAmount(row.entry.onHandAfter - row.entry.onHandDelta)
+                    },
+                    if (row.entry.operationQuantity != null && !row.entry.operationUnitSymbol.isNullOrBlank()) {
+                        formatLedgerStockBalance(row.entry.onHandAfter, row.entry)
+                    } else {
+                        formatAmount(row.entry.onHandAfter)
+                    },
                 ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
