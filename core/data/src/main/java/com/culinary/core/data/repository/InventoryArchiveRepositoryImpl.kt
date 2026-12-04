@@ -1051,7 +1051,7 @@ class InventoryArchiveRepositoryImpl
                             rule = "三级预留变动必须是整数领用单位",
                         ),
                     )
-                if (abs(entry.onHandDelta) > EPSILON) {
+                if (entry.onHandDelta < -EPSILON || entry.onHandDelta > EPSILON) {
                     val issueSymbol = archive.issueUnitId?.let { unitDao.findById(it)?.symbol }
                     val operation = operationQuantity?.let(BigDecimal::valueOf)
                         ?: return Outcome.failure(
