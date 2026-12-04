@@ -138,6 +138,25 @@ class SaveInventoryArchiveUseCase(
                     is Outcome.Success -> result.value
                 }
             }
+        val nextIssueUnitId = archive.issueUnitId?.trim()?.takeIf { it.isNotEmpty() }
+        val issueRatioChanged = existing?.issueUnitId != null && (
+            existing.issueUnitId != nextIssueUnitId ||
+                kotlin.math.abs((existing.issueUnitsPerStockUnit ?: 0.0) - (archive.issueUnitsPerStockUnit ?: 0.0)) > 1e-9
+            )
+        if (issueRatioChanged && existing != null) {
+            val batches = when (val result = repository.listBatches(existing.id)) {
+                is Outcome.Failure -> return result
+                is Outcome.Success -> result.value
+            }
+            if (batches.any { it.onHand > 1e-9 || it.reserved > 1e-9 }) {
+                return Outcome.failure(
+                    CulinaryError.Validation(
+                        field = "issueUnitsPerStockUnit",
+                        rule = "该档案仍有库存时不能更改领用单位或换算比例；请先将库存清零，避免历史数量被重新解释",
+                    ),
+                )
+            }
+        }
         val id = if (existing == null) idGenerator.newId() else existing.id
         val normalized = NameText.normalize(name)
         val duplicate =
