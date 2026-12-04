@@ -988,16 +988,34 @@ class InventoryArchiveRepositoryImpl
             val issueFactor = archive?.issueUnitsPerStockUnit?.takeIf { archive.issueUnitId != null }
             val newOnHand: Double
             val newReserved: Double
+            var operationQuantity = entry.operationQuantity
+            var operationUnitSymbol = entry.operationUnitSymbol
             if (issueFactor != null && issueFactor.isFinite() && issueFactor > 0.0) {
-                // Tier-three archives calculate balances in whole issue units (e.g. tablets),
-                // then project the exact result back to the archive stock unit for legacy storage.
+                // Tier-three balances are calculated as integer issue units. Reject fractional
+                // pieces rather than rounding 0.1 box into a fraction of a tablet.
                 val factor = BigDecimal.valueOf(issueFactor)
-                fun wholeUnits(value: Double): BigDecimal =
-                    BigDecimal.valueOf(value).multiply(factor).setScale(0, java.math.RoundingMode.HALF_UP)
+                val tolerance = BigDecimal("0.000001")
+                fun wholeUnits(value: Double): BigDecimal? {
+                    val scaled = BigDecimal.valueOf(value).multiply(factor)
+                    val rounded = scaled.setScale(0, java.math.RoundingMode.HALF_UP)
+                    return rounded.takeIf { scaled.subtract(rounded).abs() <= tolerance }
+                }
                 fun stockUnits(value: BigDecimal): Double =
                     value.divide(factor, STOCK_AMOUNT_SCALE, java.math.RoundingMode.HALF_UP).toDouble()
-                newOnHand = normalizeStockAmount(stockUnits(wholeUnits(batch.quantityOnHand).add(wholeUnits(entry.onHandDelta))))
-                newReserved = normalizeStockAmount(stockUnits(wholeUnits(batch.quantityReserved).add(wholeUnits(entry.reservedDelta))))
+                val currentOnHand = wholeUnits(batch.quantityOnHand)
+                    ?: return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "现有库存无法按整数领用单位表示，请先核对库存数量"))
+                val currentReserved = wholeUnits(batch.quantityReserved)
+                    ?: return Outcome.failure(CulinaryError.Validation(field = "reserved", rule = "预留库存无法按整数领用单位表示"))
+                val deltaOnHand = wholeUnits(entry.onHandDelta)
+                    ?: return Outcome.failure(CulinaryError.Validation(field = "quantity", rule = "三级库存变动必须是整数领用单位"))
+                val deltaReserved = wholeUnits(entry.reservedDelta)
+                    ?: return Outcome.failure(CulinaryError.Validation(field = "reserved", rule = "三级预留变动必须是整数领用单位"))
+                val nextOnHand = currentOnHand.add(deltaOnHand)
+                val nextReserved = currentReserved.add(deltaReserved)
+                newOnHand = normalizeStockAmount(stockUnits(nextOnHand))
+                newReserved = normalizeStockAmount(stockUnits(nextReserved))
+                operationQuantity = operationQuantity ?: deltaOnHand.toDouble()
+                operationUnitSymbol = operationUnitSymbol ?: archive.issueUnitId?.let { unitDao.findById(it)?.symbol }
             } else {
                 // Two-level archives retain the original stock-unit arithmetic unchanged.
                 newOnHand = normalizeStockAmount(batch.quantityOnHand + entry.onHandDelta)
@@ -1042,6 +1060,8 @@ class InventoryArchiveRepositoryImpl
                         reservedDelta = normalizedReservedDelta,
                         onHandAfter = newOnHand,
                         reservedAfter = newReserved,
+                        operationQuantity = operationQuantity,
+                        operationUnitSymbol = operationUnitSymbol,
                     ),
                 ),
             )
