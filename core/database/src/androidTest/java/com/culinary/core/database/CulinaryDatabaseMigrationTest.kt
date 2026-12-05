@@ -185,7 +185,7 @@ class CulinaryDatabaseMigrationTest {
     }
 
     @Test
-    fun `migrates v9 to v10 and creates ingredient version history`() {
+    fun migratesV9ToV10AndCreatesIngredientVersionHistory() {
         val v9 = helper.createDatabase(DATABASE_NAME, 9)
         v9.execSQL(
             "INSERT INTO ingredient (id, name, normalized_name, status, created_at, updated_at, revision) " +
