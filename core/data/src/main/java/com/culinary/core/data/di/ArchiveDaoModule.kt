@@ -4,7 +4,6 @@ import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.dao.AppMetadataDao
 import com.culinary.core.database.dao.ArchiveCategoryAssignmentDao
 import com.culinary.core.database.dao.ArchiveCategoryDao
-import com.culinary.core.database.dao.ImageAssetDao
 import com.culinary.core.database.dao.IngredientUnitConversionDao
 import com.culinary.core.database.dao.KitchenReferenceContentDao
 import com.culinary.core.database.dao.KitchenReferenceDao
@@ -66,10 +65,6 @@ object ArchiveDaoModule {
     @Provides
     @Singleton
     fun provideAppMetadataDao(database: CulinaryDatabase): AppMetadataDao = database.appMetadataDao()
-
-    @Provides
-    @Singleton
-    fun provideImageAssetDao(database: CulinaryDatabase): ImageAssetDao = database.imageAssetDao()
 
     @Provides
     @Singleton

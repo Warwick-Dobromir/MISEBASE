@@ -7,6 +7,7 @@ import com.culinary.core.common.Clock
 import com.culinary.core.common.DispatcherProvider
 import com.culinary.core.common.IdGenerator
 import com.culinary.core.data.logging.TimberAppLogger
+import com.culinary.core.data.file.LocalImageStorage
 import com.culinary.core.data.transaction.RoomTransactionRunner
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.CulinaryDatabaseCallback
@@ -87,6 +88,8 @@ class BackupConcurrencyTest {
                             override fun newId(): String = "concurrency-${sequence++}"
                         },
                     logger = logger,
+                    imageAssetDao = database.imageAssetDao(),
+                    imageFileStorage = LocalImageStorage(File(temporaryFolder.root, "images")),
                 ).apply {
                     targetDirectoryOverride = File(temporaryFolder.root, "backups")
                     freeSpaceProvider = { Long.MAX_VALUE }
