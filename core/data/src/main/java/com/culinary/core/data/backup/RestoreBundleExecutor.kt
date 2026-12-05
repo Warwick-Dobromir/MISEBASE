@@ -73,8 +73,10 @@ class RestoreBundleExecutor(
         val rollbackDbFile = File(rollbackRoot, "$restoreId.db")
         val rollbackImagesDir = File(rollbackRoot, "images-$restoreId")
         when (writeBarrier.acquireForBackup()) {
-            BarrierAcquireResult.TIMEOUT -> return@withContext failure("write barrier timeout; bundle restore aborted")
-            BarrierAcquireResult.ALREADY_HELD -> return@withContext failure("write barrier is already held; bundle restore aborted")
+            BarrierAcquireResult.TIMEOUT ->
+                return@withContext failure("write barrier timeout; bundle restore aborted")
+            BarrierAcquireResult.ALREADY_HELD ->
+                return@withContext failure("write barrier is already held; bundle restore aborted")
             BarrierAcquireResult.ACQUIRED -> Unit
         }
         val hadImages = targetImages.exists()
@@ -114,7 +116,7 @@ class RestoreBundleExecutor(
                 clock = clock,
                 ioDispatcher = ioDispatcher,
                 writeBarrier = writeBarrier,
-            ).restoreDatabaseFile(databaseSource, restoreId)
+            ).restoreDatabaseFile(databaseSource, restoreId, barrierAlreadyHeld = true)
 
             if (restored is Outcome.Failure) {
                 val databaseNeedsRecovery =

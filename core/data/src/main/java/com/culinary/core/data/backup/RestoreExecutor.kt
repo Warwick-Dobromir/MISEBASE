@@ -142,10 +142,10 @@ class RestoreExecutor(
             }
             if (!barrierAlreadyHeld) {
                 when (writeBarrier.acquireForBackup(barrierTimeoutMillis)) {
-                BarrierAcquireResult.TIMEOUT ->
-                    return@withContext failure("write barrier timeout; restore aborted")
-                BarrierAcquireResult.ALREADY_HELD ->
-                    return@withContext failure("write barrier is already held; restore aborted")
+                    BarrierAcquireResult.TIMEOUT ->
+                        return@withContext failure("write barrier timeout; restore aborted")
+                    BarrierAcquireResult.ALREADY_HELD ->
+                        return@withContext failure("write barrier is already held; restore aborted")
                     BarrierAcquireResult.ACQUIRED -> Unit
                 }
             }
