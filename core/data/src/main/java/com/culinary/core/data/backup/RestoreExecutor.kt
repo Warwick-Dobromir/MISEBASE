@@ -131,6 +131,7 @@ class RestoreExecutor(
     suspend fun restoreDatabaseFile(
         databaseSource: File,
         restoreId: String,
+        barrierAlreadyHeld: Boolean = false,
     ): Outcome<RestoreOutcome> =
         withContext(ioDispatcher) {
             if (!hasSqliteHeader(databaseSource)) {
@@ -139,12 +140,14 @@ class RestoreExecutor(
             if (hasUnfinishedJournal()) {
                 return@withContext failure("an unfinished restore exists; recover it first")
             }
-            when (writeBarrier.acquireForBackup(barrierTimeoutMillis)) {
+            if (!barrierAlreadyHeld) {
+                when (writeBarrier.acquireForBackup(barrierTimeoutMillis)) {
                 BarrierAcquireResult.TIMEOUT ->
                     return@withContext failure("write barrier timeout; restore aborted")
                 BarrierAcquireResult.ALREADY_HELD ->
                     return@withContext failure("write barrier is already held; restore aborted")
-                BarrierAcquireResult.ACQUIRED -> Unit
+                    BarrierAcquireResult.ACQUIRED -> Unit
+                }
             }
 
             try {
@@ -198,7 +201,7 @@ class RestoreExecutor(
                     )
                 }
             } finally {
-                writeBarrier.releaseForBackup()
+                if (!barrierAlreadyHeld) writeBarrier.releaseForBackup()
             }
         }
 

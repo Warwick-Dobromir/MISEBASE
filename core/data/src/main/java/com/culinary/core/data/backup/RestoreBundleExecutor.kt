@@ -62,9 +62,6 @@ class RestoreBundleExecutor(
         }
         val requiredSpace =
             databaseSource.length() + directorySize(stagedImages) + directorySize(targetImages) + databaseFile.length()
-        if (restoreRoot.usableSpace < requiredSpace) {
-            return@withContext failure("insufficient storage for atomic restore")
-        }
         if (bundleJournalFile.exists()) return@withContext failure("an unfinished bundle restore exists")
         if (!restoreRoot.isDirectory && !restoreRoot.mkdirs()) {
             return@withContext failure("cannot create restore directory")
@@ -75,19 +72,28 @@ class RestoreBundleExecutor(
 
         val rollbackDbFile = File(rollbackRoot, "$restoreId.db")
         val rollbackImagesDir = File(rollbackRoot, "images-$restoreId")
+        when (writeBarrier.acquireForBackup()) {
+            BarrierAcquireResult.TIMEOUT -> return@withContext failure("write barrier timeout; bundle restore aborted")
+            BarrierAcquireResult.ALREADY_HELD -> return@withContext failure("write barrier is already held; bundle restore aborted")
+            BarrierAcquireResult.ACQUIRED -> Unit
+        }
         val hadImages = targetImages.exists()
         var imageBackupComplete = false
-        writeJournal(
-            BundleRestorePhase.PREPARED,
-            restoreId,
-            rollbackDbFile,
-            rollbackImagesDir,
-            stagedImages,
-            hadImages,
-            false,
-        )
-
+        var journalWritten = false
         try {
+            if (restoreRoot.usableSpace < requiredSpace) {
+                return@withContext failure("insufficient storage for atomic restore")
+            }
+            writeJournal(
+                BundleRestorePhase.PREPARED,
+                restoreId,
+                rollbackDbFile,
+                rollbackImagesDir,
+                stagedImages,
+                hadImages,
+                false,
+            )
+            journalWritten = true
             if (hadImages) copyDirectory(targetImages, rollbackImagesDir)
             imageBackupComplete = true
             writeJournal(
@@ -163,19 +169,30 @@ class RestoreBundleExecutor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val databaseRolledBack = rollbackDatabase(rollbackDbFile)
-            val assetsRolledBack = rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)
-            val complete = databaseRolledBack && assetsRolledBack
-            writeJournal(
-                if (complete) BundleRestorePhase.ROLLED_BACK else BundleRestorePhase.RECOVERY_REQUIRED,
-                restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, imageBackupComplete,
-            )
-            if (complete) clearBundleJournal()
-            failure(
-                if (complete) "bundle restore failed and was rolled back: ${e.message}"
-                else "bundle restore and rollback failed; recovery required: ${e.message}",
-                e,
-            )
+            if (!journalWritten) {
+                failure("bundle restore preparation failed: ${e.message}", e)
+            } else {
+                val databaseRolledBack = rollbackDatabase(rollbackDbFile)
+                val assetsRolledBack = rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)
+                val complete = databaseRolledBack && assetsRolledBack
+                writeJournal(
+                    if (complete) BundleRestorePhase.ROLLED_BACK else BundleRestorePhase.RECOVERY_REQUIRED,
+                    restoreId,
+                    rollbackDbFile,
+                    rollbackImagesDir,
+                    stagedImages,
+                    hadImages,
+                    imageBackupComplete,
+                )
+                if (complete) clearBundleJournal()
+                failure(
+                    if (complete) "bundle restore failed and was rolled back: ${e.message}"
+                    else "bundle restore and rollback failed; recovery required: ${e.message}",
+                    e,
+                )
+            }
+        } finally {
+            writeBarrier.releaseForBackup()
         }
     }
 
