@@ -36,6 +36,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish this APK to the existing MISEBASE update release
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -139,8 +145,8 @@ jobs:
           test "$ACTUAL" = "$EXPECTED"
           echo "Original MISEBASE signing certificate verified."
 
-      - name: Upload APK artifact for non-main builds
-        if: github.ref != 'refs/heads/main'
+      - name: Upload APK build artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: MISEBASE-debug-apk-${{ github.run_number }}
@@ -149,7 +155,7 @@ jobs:
           retention-days: 90
 
       - name: Publish latest APK and clean historical releases
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
