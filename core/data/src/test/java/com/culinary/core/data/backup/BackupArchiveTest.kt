@@ -8,7 +8,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.time.Instant
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -80,6 +83,44 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `rejects archive entries with invalid zip crc`() {
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+        val storedArchive = rebuildStored(output.toByteArray())
+        val corruptedArchive = storedArchive.copyOf()
+        val header = ByteBuffer.wrap(corruptedArchive).order(ByteOrder.LITTLE_ENDIAN)
+        assertThat(header.getInt(0)).isEqualTo(0x04034b50)
+        header.putInt(14, header.getInt(14) xor 1)
+
+        val result = verifier.verify(ByteArrayInputStream(corruptedArchive))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.code.value).isEqualTo("CUL-BACKUP-001")
+    }
+
+    @Test
+    fun `rejects unsafe archive entry paths`() {
+        listOf(
+            "../escape",
+            "images/../escape",
+            "/absolute/path",
+            "C:/outside",
+            "images//empty-segment",
+        ).forEach { path ->
+            assertThat(isSafeArchivePath(path)).isFalse()
+        }
+        assertThat(isSafeArchivePath("images/recipe/cover.webp")).isTrue()
+    }
+
+    @Test
     fun `rejects a tampered database entry`() {
         val output = ByteArrayOutputStream()
         writer.write(
@@ -118,6 +159,35 @@ class BackupArchiveTest {
 
         assertThat(result).isInstanceOf(Outcome.Failure::class.java)
         assertThat((result as Outcome.Failure).error.code.value).isEqualTo("CUL-BACKUP-001")
+    }
+
+    private fun rebuildStored(archive: ByteArray): ByteArray {
+        val entries = LinkedHashMap<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            entries.forEach { (name, bytes) ->
+                val crc = CRC32().apply { update(bytes) }.value
+                val entry =
+                    ZipEntry(name).apply {
+                        method = ZipEntry.STORED
+                        size = bytes.size.toLong()
+                        compressedSize = bytes.size.toLong()
+                        this.crc = crc
+                    }
+                zip.putNextEntry(entry)
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return output.toByteArray()
     }
 
     private fun databaseFile(size: Int) =

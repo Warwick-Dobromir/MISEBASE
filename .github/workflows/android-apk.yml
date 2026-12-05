@@ -229,7 +229,7 @@ jobs:
             adb shell monkey -p com.culinary 1
             PID=""
             for attempt in $(seq 1 30); do
-              PID="$(adb shell pidof com.culinary | tr -d '\\r')"
+              PID="$(adb shell pidof com.culinary | tr -d '\r')"
               if [ -n "$PID" ]; then
                 break
               fi
