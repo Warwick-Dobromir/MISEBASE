@@ -203,6 +203,7 @@ class SettingsViewModel
                                     restore = RestoreState.Failed(result.error.code.value),
                                     selectedRestoreFileName = null,
                                     showPartialRestoreConfirm = false,
+                                    restartRequired = it.restartRequired || result.error.code == ErrorCode.BACKUP_004,
                                 )
                             }
                         }

@@ -82,6 +82,7 @@ class RestoreBundleExecutor(
         val hadImages = targetImages.exists()
         var imageBackupComplete = false
         var journalWritten = false
+        var holdBarrierForRecovery = false
         try {
             if (restoreRoot.usableSpace < requiredSpace) {
                 return@withContext failure("insufficient storage for atomic restore")
@@ -123,6 +124,8 @@ class RestoreBundleExecutor(
                     (databaseJournalStore.read() as? Outcome.Success)?.value?.phase == RestorePhase.RECOVERY_REQUIRED
                 val assetsRestored = rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)
                 if (databaseNeedsRecovery || !assetsRestored) {
+                    holdBarrierForRecovery = true
+                    runCatching { databaseProvider.get().close() }
                     writeJournal(
                         BundleRestorePhase.RECOVERY_REQUIRED,
                         restoreId,
@@ -177,6 +180,10 @@ class RestoreBundleExecutor(
                 val databaseRolledBack = rollbackDatabase(rollbackDbFile)
                 val assetsRolledBack = rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)
                 val complete = databaseRolledBack && assetsRolledBack
+                if (!complete) {
+                    holdBarrierForRecovery = true
+                    runCatching { databaseProvider.get().close() }
+                }
                 writeJournal(
                     if (complete) BundleRestorePhase.ROLLED_BACK else BundleRestorePhase.RECOVERY_REQUIRED,
                     restoreId,
@@ -194,7 +201,7 @@ class RestoreBundleExecutor(
                 )
             }
         } finally {
-            writeBarrier.releaseForBackup()
+            if (!holdBarrierForRecovery) writeBarrier.releaseForBackup()
         }
     }
 
