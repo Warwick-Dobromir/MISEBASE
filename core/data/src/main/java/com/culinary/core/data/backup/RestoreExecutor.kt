@@ -127,6 +127,81 @@ class RestoreExecutor(
             }
         }
 
+    @Suppress("LongMethod") // 恢复提交序列按 E05 顺序排列，拆开反而隐藏顺序约束
+    suspend fun restoreDatabaseFile(
+        databaseSource: File,
+        restoreId: String,
+    ): Outcome<RestoreOutcome> =
+        withContext(ioDispatcher) {
+            if (!hasSqliteHeader(databaseSource)) {
+                return@withContext failure("restored database is not a SQLite file")
+            }
+            if (hasUnfinishedJournal()) {
+                return@withContext failure("an unfinished restore exists; recover it first")
+            }
+            when (writeBarrier.acquireForBackup(barrierTimeoutMillis)) {
+                BarrierAcquireResult.TIMEOUT ->
+                    return@withContext failure("write barrier timeout; restore aborted")
+                BarrierAcquireResult.ALREADY_HELD ->
+                    return@withContext failure("write barrier is already held; restore aborted")
+                BarrierAcquireResult.ACQUIRED -> Unit
+            }
+
+            try {
+                try {
+                    checkpointLiveDatabase()
+                } catch (e: IOException) {
+                    return@withContext failure("cannot checkpoint before restore: ${e.message}", e)
+                }
+
+                val rollbackFile = File(rollbackDirectory, "$restoreId.db")
+                writeJournal(restoreId, RestorePhase.PREPARED)
+                var installAttempted = false
+                try {
+                    closeDatabaseQuietly()
+                    writeJournal(restoreId, RestorePhase.DB_CLOSING)
+
+                    ensureRollbackDirectory()
+                    if (databaseFile.exists() && databaseFile.length() > 0L) {
+                        AtomicFiles.copyAtomically(databaseFile, rollbackFile)
+                        afterRollbackCopyHook?.invoke()
+                        verifyDatabaseFile(rollbackFile, "rollback copy")
+                    }
+                    deleteSidecars()
+                    writeJournal(restoreId, RestorePhase.DB_MOVED_ASIDE)
+
+                    installAttempted = true
+                    AtomicFiles.copyAtomically(databaseSource, databaseFile)
+                    writeJournal(restoreId, RestorePhase.DB_INSTALLED)
+
+                    afterInstallHook?.invoke()
+                    verifyDatabaseFile(databaseFile, "restored database")
+                    writeJournal(restoreId, RestorePhase.VERIFIED)
+                    writeJournal(restoreId, RestorePhase.DONE)
+
+                    Outcome.success(RestoreOutcome(restoreId, rollbackFile))
+                } catch (e: Exception) {
+                    // 未尝试装库时原库仍完好：绝不能用未通过校验的回滚副本覆盖它。
+                    val rolledBack = if (installAttempted) rollback(rollbackFile) else true
+                    writeJournal(
+                        restoreId,
+                        if (rolledBack) RestorePhase.ROLLED_BACK else RestorePhase.RECOVERY_REQUIRED,
+                    )
+                    failure(
+                        message =
+                            if (rolledBack) {
+                                "restore failed and was rolled back: ${e.message}"
+                            } else {
+                                "restore failed and rollback also failed: ${e.message}"
+                            },
+                        cause = e,
+                    )
+                }
+            } finally {
+                writeBarrier.releaseForBackup()
+            }
+        }
+
     /**
      * 启动时调用：未完成的 journal 存在时，用回滚副本恢复现场。
      *
