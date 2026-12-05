@@ -8,6 +8,7 @@ import com.culinary.core.common.CulinaryError
 import com.culinary.core.common.DispatcherProvider
 import com.culinary.core.common.IdGenerator
 import com.culinary.core.common.Outcome
+import com.culinary.core.data.file.LocalImageStorage
 import com.culinary.core.data.logging.TimberAppLogger
 import com.culinary.core.data.transaction.RoomTransactionRunner
 import com.culinary.core.database.CulinaryDatabase
@@ -252,6 +253,8 @@ class AutoBackupRunnerImplTest {
                     override fun newId(): String = "generated-${sequence++}"
                 },
             logger = logger,
+            imageAssetDao = database.imageAssetDao(),
+            imageFileStorage = LocalImageStorage(context.filesDir),
         ).apply {
             targetDirectoryOverride = File(temporaryFolder.root, "backups")
             freeSpaceProvider = { Long.MAX_VALUE }

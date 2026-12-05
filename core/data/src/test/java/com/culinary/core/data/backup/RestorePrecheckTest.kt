@@ -73,7 +73,7 @@ class RestorePrecheckTest {
 
     @Test
     fun `rejects an unsupported backup format version`() {
-        val result = precheck.check(manifest(schemaVersion = 5, formatVersion = 2))
+        val result = precheck.check(manifest(schemaVersion = 5, formatVersion = 99))
 
         assertThat((result as Outcome.Failure).error.code.value).isEqualTo("CUL-BACKUP-002")
     }
