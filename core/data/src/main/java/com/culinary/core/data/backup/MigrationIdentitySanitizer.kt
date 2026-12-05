@@ -5,28 +5,27 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Removes device-local identity and authorization cache from a migration database copy.
+ * Removes only device-local authentication session state from a migration database copy.
+ *
+ * Business identity is portable data: accounts, organizations, stores, memberships,
+ * roles, role permissions and invitation history must remain intact so the receiving
+ * installation can re-authenticate without losing the organization model.
+ *
+ * Access/refresh tokens are stored separately in the Android Keystore-backed
+ * CredentialVault and are never part of the Room database archive. The active session
+ * row contains a server session identifier and must not cross device boundaries.
+ *
  * This is deliberately applied both before export and again before import installation.
  */
 internal object MigrationIdentitySanitizer {
+    private val deviceLocalTables = listOf("active_identity_session")
+
     fun sanitize(file: File) {
         require(file.isFile) { "migration database file is missing" }
-        val tables =
-            listOf(
-                "active_identity_session",
-                "identity_role_permission",
-                "identity_membership_role",
-                "identity_invitation",
-                "identity_role",
-                "identity_membership",
-                "identity_store",
-                "identity_organization",
-                "identity_account",
-            )
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
             db.beginTransaction()
             try {
-                tables.forEach { table ->
+                deviceLocalTables.forEach { table ->
                     val exists =
                         db
                             .rawQuery(

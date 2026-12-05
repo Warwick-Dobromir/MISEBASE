@@ -57,6 +57,8 @@ class BackupArchiveTest {
         assertThat(parsed.attachments).hasSize(1)
         assertThat(parsed.attachments.single().path).isEqualTo("images/0a/photo.webp")
         assertThat(parsed.integrity.status).isEqualTo(BackupIntegrity.VERIFIED)
+        assertThat(parsed.app.installId).isNull()
+        assertThat(parsed.identityPolicy).isEqualTo("EXCLUDE_LOCAL_AUTH_STATE")
         assertThat(parsed.createdAt).isEqualTo("2026-11-04T00:30:00Z")
     }
 
