@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -45,13 +46,19 @@ class RestoreBundleExecutor(
         databaseSource: File,
         stagedImages: File,
         restoreId: String,
+        expectedSchemaVersion: Int,
+        expectedCounts: Map<String, Long>,
     ): Outcome<RestoreOutcome> = withContext(ioDispatcher) {
         if (!stagedImages.isDirectory) return@withContext failure("staged image directory is missing")
         try {
+            verifyDatabase(databaseSource)
+            verifySchemaVersion(databaseSource, expectedSchemaVersion)
+            verifyTableCounts(databaseSource, expectedCounts)
+            verifyImageReferences(databaseSource, stagedImages)
             MigrationIdentitySanitizer.sanitize(databaseSource)
             verifyDatabase(databaseSource)
         } catch (e: Exception) {
-            return@withContext failure("staged database validation failed: ${e.message}", e)
+            return@withContext failure("staged migration validation failed: ${e.message}", e)
         }
         val requiredSpace =
             databaseSource.length() + directorySize(stagedImages) + directorySize(targetImages) + databaseFile.length()
@@ -230,6 +237,89 @@ class RestoreBundleExecutor(
         )
         clearBundleJournal()
         null
+    }
+
+    private fun verifySchemaVersion(file: File, expectedVersion: Int) {
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("PRAGMA user_version", null).use { cursor ->
+                if (!cursor.moveToFirst() || cursor.getInt(0) != expectedVersion) {
+                    throw IOException("manifest/database schema version mismatch")
+                }
+            }
+        }
+    }
+
+    private fun verifyTableCounts(file: File, expectedCounts: Map<String, Long>) {
+        if (expectedCounts.isEmpty()) return
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            expectedCounts.forEach { (table, expected) ->
+                if (expected < 0L) throw IOException("negative table count in manifest")
+                val exists = db.rawQuery(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    arrayOf(table),
+                ).use { it.moveToFirst() }
+                if (!exists) throw IOException("manifest table is missing: $table")
+                val escaped = table.replace("\"", "\"\"")
+                val actual = db.rawQuery("SELECT COUNT(*) FROM \"$escaped\"", null).use { cursor ->
+                    if (!cursor.moveToFirst()) throw IOException("cannot count table: $table")
+                    cursor.getLong(0)
+                }
+                if (actual != expected) throw IOException("table count mismatch: $table")
+            }
+        }
+    }
+
+    private fun verifyImageReferences(database: File, stagedImages: File) {
+        val stagingRoot = stagedImages.parentFile ?: throw IOException("staging root is missing")
+        val expected = LinkedHashMap<String, Pair<Long, String>>()
+        SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            val hasImageTable = db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='image_asset'",
+                null,
+            ).use { it.moveToFirst() }
+            if (hasImageTable) {
+                db.rawQuery(
+                    "SELECT relative_path, byte_size, sha256 FROM image_asset WHERE deleted_at IS NULL",
+                    null,
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val path = cursor.getString(0)
+                        if (!path.startsWith("images/") || !isSafeArchivePath(path)) {
+                            throw IOException("unsafe database image path: $path")
+                        }
+                        expected[path] = cursor.getLong(1) to cursor.getString(2)
+                    }
+                }
+            }
+        }
+        val actualFiles = stagedImages.walkTopDown()
+            .filter { it.isFile }
+            .map { file ->
+                val canonicalRoot = stagingRoot.canonicalFile.path + File.separator
+                if (!file.canonicalFile.path.startsWith(canonicalRoot)) throw IOException("image escaped staging root")
+                "images/" + file.relativeTo(stagingRoot).invariantSeparatorsPath
+            }.toSet()
+        if (actualFiles != expected.keys) throw IOException("database image references and archive assets differ")
+        expected.forEach { (path, metadata) ->
+            val file = File(stagingRoot, path)
+            if (!file.isFile || file.length() != metadata.first) {
+                throw IOException("image size mismatch: $path")
+            }
+            if (hashFile(file) != metadata.second) throw IOException("image hash mismatch: $path")
+        }
+    }
+
+    private fun hashFile(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun directorySize(directory: File): Long =

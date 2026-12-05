@@ -142,9 +142,11 @@ class SettingsMaintenance
                         }
                     when (
                         val restored = restoreBundleExecutor.restore(
-                            staged.databaseFile,
-                            staged.imagesDirectory,
-                            restoreId,
+                            databaseSource = staged.databaseFile,
+                            stagedImages = staged.imagesDirectory,
+                            restoreId = restoreId,
+                            expectedSchemaVersion = manifest.app.schemaVersion,
+                            expectedCounts = manifest.counts,
                         )
                     ) {
                         is Outcome.Success ->
