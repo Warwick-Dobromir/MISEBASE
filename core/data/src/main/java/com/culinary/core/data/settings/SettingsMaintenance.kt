@@ -8,8 +8,7 @@ import com.culinary.core.common.ErrorCode
 import com.culinary.core.common.IdGenerator
 import com.culinary.core.common.Outcome
 import com.culinary.core.data.backup.BackupArchiveVerifier
-import com.culinary.core.data.backup.RestoreExecutor
-import com.culinary.core.data.backup.RestoreJournalStore
+import com.culinary.core.data.backup.RestoreBundleExecutor
 import com.culinary.core.data.backup.RestorePrecheck
 import com.culinary.core.data.backup.WriteBarrier
 import com.culinary.core.database.CulinaryDatabase
@@ -63,6 +62,7 @@ class SettingsMaintenance
         private val idGenerator: IdGenerator,
         private val writeBarrier: WriteBarrier,
         private val dispatchers: DispatcherProvider,
+        private val restoreBundleExecutor: RestoreBundleExecutor,
     ) {
         /** 当前数据库 schema 版本（`PRAGMA user_version`），用于诊断与恢复预检。 */
         fun currentSchemaVersion(): Int =
@@ -151,8 +151,17 @@ class SettingsMaintenance
                         )
 
                 val restoreId = idGenerator.newId()
-                when (val restored = restoreExecutor().restoreDatabase(databaseBytes, restoreId)) {
-                    is Outcome.Success ->
+                val stagingRoot = File(restoreDirectory(), "staging-$restoreId")
+                val stagedImages =
+                    try {
+                        extractImages(archive, manifest, stagingRoot)
+                    } catch (e: IOException) {
+                        deleteTree(stagingRoot)
+                        return@withContext failure("cannot stage image assets: ${e.message}", ErrorCode.BACKUP_001, cause = e)
+                    }
+                when (val restored = restoreBundleExecutor.restore(databaseBytes, stagedImages, restoreId)) {
+                    is Outcome.Success -> {
+                        deleteTree(stagingRoot)
                         Outcome.success(
                             RestoreArchiveResult(
                                 restoreId = restored.value.restoreId,
@@ -161,8 +170,12 @@ class SettingsMaintenance
                                 backupCreatedAt = manifest.createdAt,
                             ),
                         )
+                    }
 
-                    is Outcome.Failure -> restored
+                    is Outcome.Failure -> {
+                        deleteTree(stagingRoot)
+                        restored
+                    }
                 }
             }
 
@@ -204,16 +217,44 @@ class SettingsMaintenance
             return null
         }
 
-        private fun restoreExecutor(): RestoreExecutor =
-            RestoreExecutor(
-                databaseProvider = databaseProvider,
-                databaseFile = databaseFile(),
-                journalStore = RestoreJournalStore(File(restoreDirectory(), JOURNAL_FILE)),
-                rollbackDirectory = File(restoreDirectory(), ROLLBACK_DIRECTORY),
-                clock = clock,
-                ioDispatcher = dispatchers.io,
-                writeBarrier = writeBarrier,
-            )
+        private fun extractImages(
+            archive: ByteArray,
+            manifest: com.culinary.core.data.backup.BackupManifest,
+            stagingRoot: File,
+        ): File {
+            deleteTree(stagingRoot)
+            if (!stagingRoot.isDirectory && !stagingRoot.mkdirs()) throw IOException("cannot create staging directory")
+            val expected = manifest.attachments.filter { it.kind == "image" }.associateBy { it.path }
+            if (expected.size != manifest.attachments.size) throw IOException("unsupported attachment kind")
+            val imagesDir = File(stagingRoot, "images")
+            if (!imagesDir.isDirectory && !imagesDir.mkdirs()) throw IOException("cannot create staged images directory")
+            ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (expected.containsKey(entry.name)) {
+                        val target = File(stagingRoot, entry.name)
+                        val canonicalRoot = stagingRoot.canonicalFile.path + File.separator
+                        if (!target.canonicalFile.path.startsWith(canonicalRoot)) {
+                            throw IOException("unsafe attachment path: ${entry.name}")
+                        }
+                        target.parentFile?.let { if (!it.isDirectory && !it.mkdirs()) throw IOException("cannot create attachment directory") }
+                        target.outputStream().use { output -> zip.copyTo(output) }
+                    }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
+            }
+            expected.keys.forEach { path ->
+                if (!File(stagingRoot, path).isFile) throw IOException("staged attachment missing: $path")
+            }
+            return imagesDir
+        }
+
+        private fun deleteTree(file: File) {
+            if (!file.exists()) return
+            if (file.isDirectory) file.listFiles()?.forEach(::deleteTree)
+            if (!file.delete()) throw IOException("cannot delete staging path: ${file.path}")
+        }
 
         private fun databaseFile(): File = context.getDatabasePath(CulinaryDatabase.DATABASE_NAME)
 

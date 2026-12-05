@@ -50,16 +50,16 @@ class RestoreBundleExecutor(
         if (!restoreRoot.isDirectory && !restoreRoot.mkdirs()) return@withContext failure("cannot create restore directory")
         if (!rollbackRoot.isDirectory && !rollbackRoot.mkdirs()) return@withContext failure("cannot create rollback directory")
 
-        val rollbackDatabase = File(rollbackRoot, "$restoreId.db")
-        val rollbackImages = File(rollbackRoot, "images-$restoreId")
+        val rollbackDbFile = File(rollbackRoot, "$restoreId.db")
+        val rollbackImagesDir = File(rollbackRoot, "images-$restoreId")
         val hadImages = targetImages.exists()
         var imageBackupComplete = false
-        writeJournal(BundleRestorePhase.PREPARED, restoreId, rollbackDatabase, rollbackImages, stagedImages, hadImages, false)
+        writeJournal(BundleRestorePhase.PREPARED, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, false)
 
         try {
-            if (hadImages) copyDirectory(targetImages, rollbackImages)
+            if (hadImages) copyDirectory(targetImages, rollbackImagesDir)
             imageBackupComplete = true
-            writeJournal(BundleRestorePhase.ASSETS_BACKED_UP, restoreId, rollbackDatabase, rollbackImages, stagedImages, hadImages, true)
+            writeJournal(BundleRestorePhase.ASSETS_BACKED_UP, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, true)
 
             val restored = RestoreExecutor(
                 databaseProvider = databaseProvider,
@@ -72,7 +72,7 @@ class RestoreBundleExecutor(
             ).restoreDatabase(databaseBytes, restoreId)
 
             if (restored is Outcome.Failure) {
-                if (!rollbackImages(rollbackImages, hadImages, imageBackupComplete)) {
+                if (!rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)) {
                     writeJournal(BundleRestorePhase.RECOVERY_REQUIRED, restoreId, rollbackDatabase, rollbackImages, stagedImages, hadImages, imageBackupComplete)
                     return@withContext failure("database restore failed and asset rollback failed")
                 }
@@ -89,7 +89,7 @@ class RestoreBundleExecutor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val databaseRolledBack = rollbackDatabase(rollbackDatabase)
+            val databaseRolledBack = rollbackDatabase(rollbackDbFile)
             val assetsRolledBack = rollbackImages(rollbackImages, hadImages, imageBackupComplete)
             val complete = databaseRolledBack && assetsRolledBack
             writeJournal(

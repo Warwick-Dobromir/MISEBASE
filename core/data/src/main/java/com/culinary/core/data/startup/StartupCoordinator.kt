@@ -28,9 +28,14 @@ class StartupCoordinator(
     private val expectedSchemaVersion: Int = EXPECTED_SCHEMA_VERSION,
     private val databaseName: String = CulinaryDatabase.DATABASE_NAME,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val restoreBundleRecovery: suspend () -> String? = { null },
 ) {
     suspend fun start(): StartupState =
         withContext(ioDispatcher) {
+            val recoveryFailure = runCatching { restoreBundleRecovery() }.getOrElse { it.message ?: "bundle recovery failed" }
+            if (recoveryFailure != null) {
+                return@withContext StartupState.Recovery(RecoveryReason.OPEN_FAILED, recoveryFailure)
+            }
             val file = context.getDatabasePath(databaseName)
 
             val existingVersion =

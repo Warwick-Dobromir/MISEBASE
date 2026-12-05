@@ -1,8 +1,10 @@
 package com.culinary.core.data.di
 
 import android.content.Context
+import com.culinary.core.common.Clock
 import com.culinary.core.common.DispatcherProvider
 import com.culinary.core.common.IdGenerator
+import com.culinary.core.data.backup.RestoreBundleExecutor
 import com.culinary.core.data.backup.WriteBarrier
 import com.culinary.core.data.debug.DebugInfoProvider
 import com.culinary.core.data.startup.StartupCoordinator
@@ -34,10 +36,21 @@ import javax.inject.Singleton
 object AppServicesModule {
     @Provides
     @Singleton
+    fun provideRestoreBundleExecutor(
+        @ApplicationContext context: Context,
+        databaseProvider: Provider<CulinaryDatabase>,
+        clock: Clock,
+        dispatchers: DispatcherProvider,
+        writeBarrier: WriteBarrier,
+    ): RestoreBundleExecutor = RestoreBundleExecutor(context, databaseProvider, clock, dispatchers.io, writeBarrier)
+
+    @Provides
+    @Singleton
     fun provideStartupCoordinator(
         @ApplicationContext context: Context,
         databaseProvider: Provider<CulinaryDatabase>,
-    ): StartupCoordinator = StartupCoordinator(context, databaseProvider)
+        restoreBundleExecutor: RestoreBundleExecutor,
+    ): StartupCoordinator = StartupCoordinator(context, databaseProvider, restoreBundleRecovery = restoreBundleExecutor::recoverIfInterrupted)
 
     @Provides
     @Singleton
