@@ -38,6 +38,7 @@ import com.culinary.core.data.startup.StartupState
 import com.culinary.diagnostics.FailureLogStore
 import com.culinary.diagnostics.FailureReportExporter
 import com.culinary.identity.IdentityGate
+import com.culinary.identity.IdentityGateState
 import com.culinary.identity.IdentityViewModel
 import com.culinary.navigation.CulinaryNavHost
 import com.culinary.startup.CenterRevealShape
@@ -58,9 +59,13 @@ import java.io.File
 @Composable
 fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // 会话恢复在应用外壳创建时启动，与品牌动画和数据库启动并行；不提前组合 NavHost。
-    val identityViewModel: IdentityViewModel = hiltViewModel()
-    val identityState by identityViewModel.state.collectAsStateWithLifecycle()
+    // 只有启动恢复检查通过后才创建身份 ViewModel；它会访问 Room 并恢复本地账号会话。
+    val identityViewModel: IdentityViewModel? =
+        if (state == StartupState.Ready) hiltViewModel() else null
+    val identityState by (
+        identityViewModel?.state?.collectAsStateWithLifecycle()
+            ?: remember { mutableStateOf(IdentityGateState()) }
+    )
     val appContext = LocalContext.current.applicationContext
     val context = LocalContext.current
     var pendingFailureReport by remember { mutableStateOf("") }
@@ -162,7 +167,7 @@ fun CulinaryApp(viewModel: StartupViewModel = hiltViewModel()) {
                                 .fillMaxSize()
                                 .clip(CenterRevealShape(revealProgress.value)),
                     ) {
-                        IdentityGate(viewModel = identityViewModel) { CulinaryNavHost() }
+                        IdentityGate(viewModel = requireNotNull(identityViewModel)) { CulinaryNavHost() }
                     }
                 }
             }

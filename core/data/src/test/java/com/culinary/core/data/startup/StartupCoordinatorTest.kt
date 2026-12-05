@@ -129,6 +129,33 @@ class StartupCoordinatorTest {
             assertThat(file.exists()).isTrue()
         }
 
+    @Test
+    fun `runs interrupted bundle recovery before opening Room`() =
+        runBlocking {
+            var databaseOpened = false
+            var recoveryChecked = false
+            val coordinator =
+                StartupCoordinator(
+                    context = context,
+                    databaseProvider = Provider {
+                        databaseOpened = true
+                        buildRoom().also { database = it }
+                    },
+                    ioDispatcher = Dispatchers.IO,
+                    restoreBundleRecovery = {
+                        recoveryChecked = true
+                        assertThat(databaseOpened).isFalse()
+                        null
+                    },
+                )
+
+            val state = coordinator.start()
+
+            assertThat(recoveryChecked).isTrue()
+            assertThat(databaseOpened).isTrue()
+            assertThat(state).isEqualTo(StartupState.Ready)
+        }
+
     private fun coordinator(): StartupCoordinator =
         StartupCoordinator(
             context = context,
