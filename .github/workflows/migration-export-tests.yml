@@ -35,7 +35,16 @@ jobs:
           --tests "com.culinary.core.data.backup.MigrationIdentitySanitizerTest"
           --tests "com.culinary.core.data.backup.RestorePrecheckTest"
           --tests "com.culinary.core.data.backup.RestoreBundleExecutorTest"
+          --tests "com.culinary.core.data.backup.SyntheticMigrationArchiveTest"
           --no-daemon --stacktrace --console=plain
+      - name: Upload synthetic E05 v2 migration archive
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: misebase-e05-v2-synthetic-migration-archive
+          path: core/data/build/outputs/migration-fixtures/MISEBASE-E05-v2-synthetic.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload focused JUnit results
         if: always()
         uses: actions/upload-artifact@v4
