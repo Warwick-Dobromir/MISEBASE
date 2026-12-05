@@ -34,6 +34,7 @@ class RestoreBundleExecutor(
     private val clock: Clock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val writeBarrier: WriteBarrier,
+    private val beforeImagesInstallHook: (() -> Unit)? = null,
 ) {
     private val restoreRoot = File(context.filesDir, RESTORE_DIRECTORY)
     private val rollbackRoot = File(restoreRoot, ROLLBACK_DIRECTORY)
@@ -82,6 +83,7 @@ class RestoreBundleExecutor(
         val hadImages = targetImages.exists()
         var imageBackupComplete = false
         var journalWritten = false
+        var databaseInstallCompleted = false
         var holdBarrierForRecovery = false
         try {
             if (restoreRoot.usableSpace < requiredSpace) {
@@ -141,6 +143,7 @@ class RestoreBundleExecutor(
                 return@withContext restored
             }
 
+            databaseInstallCompleted = true
             writeJournal(
                 BundleRestorePhase.DATABASE_INSTALLED,
                 restoreId,
@@ -150,6 +153,7 @@ class RestoreBundleExecutor(
                 hadImages,
                 true,
             )
+            beforeImagesInstallHook?.invoke()
             installDirectory(stagedImages, targetImages, restoreId)
             writeJournal(
                 BundleRestorePhase.ASSETS_INSTALLED,
@@ -177,7 +181,15 @@ class RestoreBundleExecutor(
             if (!journalWritten) {
                 failure("bundle restore preparation failed: ${e.message}", e)
             } else {
-                val databaseRolledBack = rollbackDatabase(rollbackDbFile)
+                val journalPhase =
+                    (databaseJournalStore.read() as? Outcome.Success)?.value?.phase
+                val databaseMayHaveChanged =
+                    databaseInstallCompleted ||
+                        journalPhase == RestorePhase.DB_INSTALLED ||
+                        journalPhase == RestorePhase.VERIFIED ||
+                        journalPhase == RestorePhase.DONE ||
+                        journalPhase == RestorePhase.RECOVERY_REQUIRED
+                val databaseRolledBack = rollbackDatabase(rollbackDbFile, databaseMayHaveChanged)
                 val assetsRolledBack = rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)
                 val complete = databaseRolledBack && assetsRolledBack
                 if (!complete) {
@@ -236,7 +248,9 @@ class RestoreBundleExecutor(
         val rollbackDb = File(journal.databaseRollbackPath)
         val dbNeedsRollback = journal.phase.ordinal >= BundleRestorePhase.DATABASE_INSTALLED.ordinal
         if (rollbackDb.isFile) {
-            if (!rollbackDatabase(rollbackDb)) return@withContext "database rollback failed; recovery required"
+            if (!rollbackDatabase(rollbackDb, databaseMayHaveChanged = true)) {
+                return@withContext "database rollback failed; recovery required"
+            }
         } else if (dbNeedsRollback) {
             return@withContext "database rollback copy is missing; recovery required"
         }
@@ -353,9 +367,11 @@ class RestoreBundleExecutor(
         if (!directory.exists()) 0L else if (directory.isFile) directory.length()
         else directory.listFiles()?.sumOf(::directorySize) ?: 0L
 
-    private fun rollbackDatabase(backup: File): Boolean = runCatching {
+    private fun rollbackDatabase(backup: File, databaseMayHaveChanged: Boolean): Boolean = runCatching {
         if (!backup.isFile) {
-            if (!databaseFile.isFile) throw IOException("database and rollback copy are both missing")
+            if (databaseMayHaveChanged || !databaseFile.isFile) {
+                throw IOException("database rollback copy is missing")
+            }
         } else {
             databaseProvider.get().close()
             AtomicFiles.copyAtomically(backup, databaseFile)
