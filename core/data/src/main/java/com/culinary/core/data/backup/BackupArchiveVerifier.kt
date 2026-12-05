@@ -35,6 +35,14 @@ class BackupArchiveVerifier {
         if (manifest.formatVersion !in BackupManifest.MIN_SUPPORTED_FORMAT_VERSION..BackupManifest.FORMAT_VERSION) {
             return fail("unsupported format_version ${manifest.formatVersion}", ErrorCode.BACKUP_002)
         }
+        if (manifest.formatVersion >= 2) {
+            if (manifest.app.installId != null) {
+                return fail("v2 archive must not contain a source install identifier")
+            }
+            if (manifest.identityPolicy != "EXCLUDE_LOCAL_AUTH_STATE") {
+                return fail("unsupported identity migration policy")
+            }
+        }
         if (
             manifest.integrity.status != BackupIntegrity.VERIFIED &&
             manifest.integrity.status != BackupIntegrity.PARTIAL
