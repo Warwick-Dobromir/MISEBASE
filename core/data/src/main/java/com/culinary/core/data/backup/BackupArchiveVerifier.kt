@@ -10,8 +10,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /** Streaming ZIP verifier with strict manifest/checksum/payload set equality. */
-@Suppress("ReturnCount")
-@Suppress("TooGenericExceptionCaught", "LongMethod")
+@Suppress("ReturnCount", "TooGenericExceptionCaught", "LongMethod")
 class BackupArchiveVerifier {
     fun verify(input: InputStream): Outcome<BackupManifest> = try {
         ZipInputStream(input).use { verifyZip(it) }
