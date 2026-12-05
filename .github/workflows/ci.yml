@@ -69,7 +69,7 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
-          profile: Pixel_2
+          profile: pixel_7_pro
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: ./gradlew :core:database:connectedDebugAndroidTest --no-daemon --stacktrace --console=plain
