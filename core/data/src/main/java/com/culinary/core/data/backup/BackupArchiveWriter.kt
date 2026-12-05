@@ -83,7 +83,9 @@ class BackupArchiveWriter(private val clock: Clock = SystemClock) {
     }
 
     private fun ZipOutputStream.putBytes(name: String, bytes: ByteArray) {
-        putNextEntry(ZipEntry(name)); write(bytes); closeEntry()
+        putNextEntry(ZipEntry(name))
+        write(bytes)
+        closeEntry()
     }
 
     private fun ZipOutputStream.putFile(name: String, file: File) {

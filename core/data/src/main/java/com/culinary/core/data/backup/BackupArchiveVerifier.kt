@@ -11,6 +11,7 @@ import java.util.zip.ZipInputStream
 
 /** Streaming ZIP verifier with strict manifest/checksum/payload set equality. */
 @Suppress("ReturnCount")
+@Suppress("TooGenericExceptionCaught", "LongMethod")
 class BackupArchiveVerifier {
     fun verify(input: InputStream): Outcome<BackupManifest> = try {
         ZipInputStream(input).use { verifyZip(it) }
@@ -34,7 +35,10 @@ class BackupArchiveVerifier {
         if (manifest.formatVersion !in BackupManifest.MIN_SUPPORTED_FORMAT_VERSION..BackupManifest.FORMAT_VERSION) {
             return fail("unsupported format_version ${manifest.formatVersion}", ErrorCode.BACKUP_002)
         }
-        if (manifest.integrity.status != BackupIntegrity.VERIFIED && manifest.integrity.status != BackupIntegrity.PARTIAL) {
+        if (
+            manifest.integrity.status != BackupIntegrity.VERIFIED &&
+            manifest.integrity.status != BackupIntegrity.PARTIAL
+        ) {
             return fail("integrity status is ${manifest.integrity.status}")
         }
         val checksumBytes = readHeader(zip, BackupLayout.CHECKSUMS_SHA256, MAX_CHECKSUM_BYTES)
@@ -107,7 +111,11 @@ class BackupArchiveVerifier {
             if (split != 64) return null
             val hash = line.substring(0, split)
             val path = line.substring(split + 2)
-            if (!hash.matches(Regex("[0-9a-f]{64}")) || !isSafeArchivePath(path) || result.put(path, hash) != null) return null
+            if (
+                !hash.matches(Regex("[0-9a-f]{64}")) ||
+                !isSafeArchivePath(path) ||
+                result.put(path, hash) != null
+            ) return null
         }
         return result
     }

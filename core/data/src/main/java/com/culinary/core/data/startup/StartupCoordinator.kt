@@ -32,7 +32,8 @@ class StartupCoordinator(
 ) {
     suspend fun start(): StartupState =
         withContext(ioDispatcher) {
-            val recoveryFailure = runCatching { restoreBundleRecovery() }.getOrElse { it.message ?: "bundle recovery failed" }
+            val recoveryFailure =
+                runCatching { restoreBundleRecovery() }.getOrElse { it.message ?: "bundle recovery failed" }
             if (recoveryFailure != null) {
                 return@withContext StartupState.Recovery(RecoveryReason.OPEN_FAILED, recoveryFailure)
             }

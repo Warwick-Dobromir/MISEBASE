@@ -26,6 +26,7 @@ import javax.inject.Provider
  * The database executor retains its existing WAL/SQLite safeguards; this outer journal
  * extends rollback coverage to filesDir/images and is checked before Room opens at startup.
  */
+@Suppress("TooGenericExceptionCaught", "LongMethod", "TooManyFunctions")
 class RestoreBundleExecutor(
     private val context: Context,
     private val databaseProvider: Provider<CulinaryDatabase>,
@@ -52,22 +53,45 @@ class RestoreBundleExecutor(
         } catch (e: Exception) {
             return@withContext failure("staged database validation failed: ${e.message}", e)
         }
-        val requiredSpace = databaseSource.length() + directorySize(stagedImages) + directorySize(targetImages) + databaseFile.length()
-        if (restoreRoot.usableSpace < requiredSpace) return@withContext failure("insufficient storage for atomic restore")
+        val requiredSpace =
+            databaseSource.length() + directorySize(stagedImages) + directorySize(targetImages) + databaseFile.length()
+        if (restoreRoot.usableSpace < requiredSpace) {
+            return@withContext failure("insufficient storage for atomic restore")
+        }
         if (bundleJournalFile.exists()) return@withContext failure("an unfinished bundle restore exists")
-        if (!restoreRoot.isDirectory && !restoreRoot.mkdirs()) return@withContext failure("cannot create restore directory")
-        if (!rollbackRoot.isDirectory && !rollbackRoot.mkdirs()) return@withContext failure("cannot create rollback directory")
+        if (!restoreRoot.isDirectory && !restoreRoot.mkdirs()) {
+            return@withContext failure("cannot create restore directory")
+        }
+        if (!rollbackRoot.isDirectory && !rollbackRoot.mkdirs()) {
+            return@withContext failure("cannot create rollback directory")
+        }
 
         val rollbackDbFile = File(rollbackRoot, "$restoreId.db")
         val rollbackImagesDir = File(rollbackRoot, "images-$restoreId")
         val hadImages = targetImages.exists()
         var imageBackupComplete = false
-        writeJournal(BundleRestorePhase.PREPARED, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, false)
+        writeJournal(
+            BundleRestorePhase.PREPARED,
+            restoreId,
+            rollbackDbFile,
+            rollbackImagesDir,
+            stagedImages,
+            hadImages,
+            false,
+        )
 
         try {
             if (hadImages) copyDirectory(targetImages, rollbackImagesDir)
             imageBackupComplete = true
-            writeJournal(BundleRestorePhase.ASSETS_BACKED_UP, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, true)
+            writeJournal(
+                BundleRestorePhase.ASSETS_BACKED_UP,
+                restoreId,
+                rollbackDbFile,
+                rollbackImagesDir,
+                stagedImages,
+                hadImages,
+                true,
+            )
 
             val restored = RestoreExecutor(
                 databaseProvider = databaseProvider,
@@ -84,18 +108,50 @@ class RestoreBundleExecutor(
                     (databaseJournalStore.read() as? Outcome.Success)?.value?.phase == RestorePhase.RECOVERY_REQUIRED
                 val assetsRestored = rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)
                 if (databaseNeedsRecovery || !assetsRestored) {
-                    writeJournal(BundleRestorePhase.RECOVERY_REQUIRED, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, imageBackupComplete)
+                    writeJournal(
+                        BundleRestorePhase.RECOVERY_REQUIRED,
+                        restoreId,
+                        rollbackDbFile,
+                        rollbackImagesDir,
+                        stagedImages,
+                        hadImages,
+                        imageBackupComplete,
+                    )
                     return@withContext failure("database restore failed; recovery required")
                 }
                 clearBundleJournal()
                 return@withContext restored
             }
 
-            writeJournal(BundleRestorePhase.DATABASE_INSTALLED, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, true)
+            writeJournal(
+                BundleRestorePhase.DATABASE_INSTALLED,
+                restoreId,
+                rollbackDbFile,
+                rollbackImagesDir,
+                stagedImages,
+                hadImages,
+                true,
+            )
             installDirectory(stagedImages, targetImages, restoreId)
-            writeJournal(BundleRestorePhase.ASSETS_INSTALLED, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, true)
+            writeJournal(
+                BundleRestorePhase.ASSETS_INSTALLED,
+                restoreId,
+                rollbackDbFile,
+                rollbackImagesDir,
+                stagedImages,
+                hadImages,
+                true,
+            )
             verifyDatabase(databaseFile)
-            writeJournal(BundleRestorePhase.DONE, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, true)
+            writeJournal(
+                BundleRestorePhase.DONE,
+                restoreId,
+                rollbackDbFile,
+                rollbackImagesDir,
+                stagedImages,
+                hadImages,
+                true,
+            )
             Outcome.success((restored as Outcome.Success).value)
         } catch (e: CancellationException) {
             throw e
@@ -108,7 +164,11 @@ class RestoreBundleExecutor(
                 restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, imageBackupComplete,
             )
             if (complete) clearBundleJournal()
-            failure(if (complete) "bundle restore failed and was rolled back: ${e.message}" else "bundle restore and rollback failed; recovery required: ${e.message}", e)
+            failure(
+                if (complete) "bundle restore failed and was rolled back: ${e.message}"
+                else "bundle restore and rollback failed; recovery required: ${e.message}",
+                e,
+            )
         }
     }
 
@@ -150,7 +210,8 @@ class RestoreBundleExecutor(
         if (journal.imageBackupComplete) {
             val rollbackDir = File(journal.imagesRollbackPath)
             if (journal.hadImages) {
-                if (!rollbackDir.isDirectory || !runCatching { installDirectory(rollbackDir, targetImages, journal.restoreId) }.isSuccess) {
+                val restored = runCatching { installDirectory(rollbackDir, targetImages, journal.restoreId) }.isSuccess
+                if (!rollbackDir.isDirectory || !restored) {
                     return@withContext "image rollback failed; recovery required"
                 }
             } else {
@@ -201,7 +262,9 @@ class RestoreBundleExecutor(
         if (!file.isFile) throw IOException("database file is missing")
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
             db.rawQuery("PRAGMA quick_check", null).use { cursor ->
-                if (!cursor.moveToFirst() || cursor.getString(0) != "ok") throw IOException("database quick_check failed")
+                if (!cursor.moveToFirst() || cursor.getString(0) != "ok") {
+                    throw IOException("database quick_check failed")
+                }
             }
             db.rawQuery("PRAGMA foreign_key_check", null).use { cursor ->
                 if (cursor.moveToFirst()) throw IOException("database foreign_key_check failed")
@@ -289,7 +352,12 @@ class RestoreBundleExecutor(
             output.fd.sync()
         }
         try {
-            Files.move(temporary.toPath(), bundleJournalFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            Files.move(
+                temporary.toPath(),
+                bundleJournalFile.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
         } catch (e: AtomicMoveNotSupportedException) {
             Files.move(temporary.toPath(), bundleJournalFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }

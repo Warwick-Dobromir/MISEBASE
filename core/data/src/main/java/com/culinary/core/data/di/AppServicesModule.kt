@@ -50,7 +50,12 @@ object AppServicesModule {
         @ApplicationContext context: Context,
         databaseProvider: Provider<CulinaryDatabase>,
         restoreBundleExecutor: RestoreBundleExecutor,
-    ): StartupCoordinator = StartupCoordinator(context, databaseProvider, restoreBundleRecovery = restoreBundleExecutor::recoverIfInterrupted)
+    ): StartupCoordinator =
+        StartupCoordinator(
+            context,
+            databaseProvider,
+            restoreBundleRecovery = restoreBundleExecutor::recoverIfInterrupted,
+        )
 
     @Provides
     @Singleton

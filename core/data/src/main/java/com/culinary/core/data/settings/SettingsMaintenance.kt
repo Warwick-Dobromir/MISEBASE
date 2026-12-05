@@ -16,9 +16,9 @@ import com.culinary.core.domain.platform.AutoBackupRunner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.io.FileOutputStream
 import java.io.OutputStream
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
@@ -104,6 +104,7 @@ class SettingsMaintenance
          *
          * **成功后数据库连接保持关闭**：调用方必须重启应用再使用。
          */
+        @Suppress("LongMethod")
         suspend fun restoreBackup(input: InputStream, acceptPartial: Boolean = false): Outcome<RestoreArchiveResult> =
             withContext(dispatchers.io) {
                 if (!restoreDirectory().isDirectory && !restoreDirectory().mkdirs()) {
@@ -139,7 +140,13 @@ class SettingsMaintenance
                                 cause = e,
                             )
                         }
-                    when (val restored = restoreBundleExecutor.restore(staged.databaseFile, staged.imagesDirectory, restoreId)) {
+                    when (
+                        val restored = restoreBundleExecutor.restore(
+                            staged.databaseFile,
+                            staged.imagesDirectory,
+                            restoreId,
+                        )
+                    ) {
                         is Outcome.Success ->
                             Outcome.success(
                                 RestoreArchiveResult(
@@ -200,9 +207,13 @@ class SettingsMaintenance
                         if (!isSafeArchivePath(entry.name)) throw IOException("unsafe payload path: ${entry.name}")
                         val target = File(stagingRoot, entry.name)
                         val prefix = stagingRoot.canonicalFile.path + File.separator
-                        if (!target.canonicalFile.path.startsWith(prefix)) throw IOException("payload path escaped staging directory")
+                        if (!target.canonicalFile.path.startsWith(prefix)) {
+                            throw IOException("payload path escaped staging directory")
+                        }
                         val parent = target.parentFile ?: throw IOException("payload has no parent directory")
-                        if (!parent.isDirectory && !parent.mkdirs()) throw IOException("cannot create payload directory")
+                        if (!parent.isDirectory && !parent.mkdirs()) {
+                            throw IOException("cannot create payload directory")
+                        }
                         FileOutputStream(target).use { output ->
                             zip.copyTo(output)
                             output.flush()
@@ -219,7 +230,9 @@ class SettingsMaintenance
             }
             val databasePath = manifest.database.single().path
             val imagesDirectory = File(stagingRoot, "images")
-            if (!imagesDirectory.isDirectory && !imagesDirectory.mkdirs()) throw IOException("cannot create empty images directory")
+            if (!imagesDirectory.isDirectory && !imagesDirectory.mkdirs()) {
+                throw IOException("cannot create empty images directory")
+            }
             return StagedPayloads(File(stagingRoot, databasePath), imagesDirectory)
         }
 
