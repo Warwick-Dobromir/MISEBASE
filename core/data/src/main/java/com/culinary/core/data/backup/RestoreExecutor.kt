@@ -327,7 +327,7 @@ class RestoreExecutor(
 
     private fun hasUnfinishedJournal(): Boolean =
         when (val read = journalStore.read()) {
-            is Outcome.Failure -> false
+            is Outcome.Failure -> read.error.code != ErrorCode.NF_001
             is Outcome.Success ->
                 read.value.phase != RestorePhase.DONE && read.value.phase != RestorePhase.ROLLED_BACK
         }
