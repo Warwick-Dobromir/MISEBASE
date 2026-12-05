@@ -41,11 +41,14 @@ class RestoreBundleExecutor(
     private val databaseJournalStore = RestoreJournalStore(File(restoreRoot, DATABASE_JOURNAL))
 
     suspend fun restore(
-        databaseBytes: ByteArray,
+        databaseSource: File,
         stagedImages: File,
         restoreId: String,
     ): Outcome<RestoreOutcome> = withContext(ioDispatcher) {
         if (!stagedImages.isDirectory) return@withContext failure("staged image directory is missing")
+        try { verifyDatabase(databaseSource) } catch (e: Exception) { return@withContext failure("staged database validation failed: ${e.message}", e) }
+        val requiredSpace = databaseSource.length() + directorySize(stagedImages) + directorySize(targetImages) + databaseFile.length()
+        if (restoreRoot.usableSpace < requiredSpace) return@withContext failure("insufficient storage for atomic restore")
         if (bundleJournalFile.exists()) return@withContext failure("an unfinished bundle restore exists")
         if (!restoreRoot.isDirectory && !restoreRoot.mkdirs()) return@withContext failure("cannot create restore directory")
         if (!rollbackRoot.isDirectory && !rollbackRoot.mkdirs()) return@withContext failure("cannot create rollback directory")
@@ -69,7 +72,7 @@ class RestoreBundleExecutor(
                 clock = clock,
                 ioDispatcher = ioDispatcher,
                 writeBarrier = writeBarrier,
-            ).restoreDatabase(databaseBytes, restoreId)
+            ).restoreDatabaseFile(databaseSource, restoreId)
 
             if (restored is Outcome.Failure) {
                 val databaseNeedsRecovery =
@@ -162,6 +165,10 @@ class RestoreBundleExecutor(
         clearBundleJournal()
         null
     }
+
+    private fun directorySize(directory: File): Long =
+        if (!directory.exists()) 0L else if (directory.isFile) directory.length()
+        else directory.listFiles()?.sumOf(::directorySize) ?: 0L
 
     private fun rollbackDatabase(backup: File): Boolean = runCatching {
         if (!backup.isFile) {

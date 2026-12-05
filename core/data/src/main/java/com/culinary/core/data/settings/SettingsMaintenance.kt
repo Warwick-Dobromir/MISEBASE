@@ -1,7 +1,6 @@
 ﻿package com.culinary.core.data.settings
 
 import android.content.Context
-import com.culinary.core.common.Clock
 import com.culinary.core.common.CulinaryError
 import com.culinary.core.common.DispatcherProvider
 import com.culinary.core.common.ErrorCode
@@ -10,17 +9,16 @@ import com.culinary.core.common.Outcome
 import com.culinary.core.data.backup.BackupArchiveVerifier
 import com.culinary.core.data.backup.RestoreBundleExecutor
 import com.culinary.core.data.backup.RestorePrecheck
-import com.culinary.core.data.backup.WriteBarrier
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.domain.platform.AutoBackupRequest
 import com.culinary.core.domain.platform.AutoBackupRunResult
 import com.culinary.core.domain.platform.AutoBackupRunner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.FileOutputStream
 import java.io.OutputStream
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
@@ -58,9 +56,7 @@ class SettingsMaintenance
         @ApplicationContext private val context: Context,
         private val runner: AutoBackupRunner,
         private val databaseProvider: Provider<CulinaryDatabase>,
-        private val clock: Clock,
         private val idGenerator: IdGenerator,
-        private val writeBarrier: WriteBarrier,
         private val dispatchers: DispatcherProvider,
         private val restoreBundleExecutor: RestoreBundleExecutor,
     ) {
@@ -110,74 +106,130 @@ class SettingsMaintenance
          */
         suspend fun restoreBackup(input: InputStream, acceptPartial: Boolean = false): Outcome<RestoreArchiveResult> =
             withContext(dispatchers.io) {
-                val archive =
-                    try {
-                        input.use { it.readBytes() }
-                    } catch (e: IOException) {
-                        return@withContext failure(
-                            message = "cannot read the selected archive: ${e.message}",
-                            code = ErrorCode.BACKUP_003,
-                            retryable = true,
-                            cause = e,
-                        )
-                    }
-
-                val manifest =
-                    when (val verified = BackupArchiveVerifier().verify(ByteArrayInputStream(archive))) {
-                        is Outcome.Success -> verified.value
-                        is Outcome.Failure -> return@withContext verified
-                    }
-
-                val precheckResult =
-                    // v2/v3 备份在 v4 上通过已测试的迁移链恢复；更老版本仍需显式迁移路径。
-                    when (
-                        val prechecked =
-                            RestorePrecheck(
-                                currentSchemaVersion = currentSchemaVersion(),
-                                testedMigrationSources = setOf(2, 3, 4, 5),
-                            ).check(manifest, acceptPartial = acceptPartial)
-                    ) {
-                        is Outcome.Success -> prechecked.value
-                        is Outcome.Failure -> return@withContext prechecked
-                    }
-
-                val databaseFiles = precheckResult.manifest.database
-                val databasePath = databaseFiles.single().path
-                val databaseBytes =
-                    readEntry(archive, databasePath)
-                        ?: return@withContext failure(
-                            message = "restored database entry is missing: $databasePath",
-                            code = ErrorCode.BACKUP_001,
-                        )
-
+                if (!restoreDirectory().isDirectory && !restoreDirectory().mkdirs()) {
+                    return@withContext failure("cannot create restore staging directory", ErrorCode.BACKUP_003)
+                }
                 val restoreId = idGenerator.newId()
+                val archiveFile = File(restoreDirectory(), "incoming-$restoreId.zip")
                 val stagingRoot = File(restoreDirectory(), "staging-$restoreId")
-                val stagedImages =
-                    try {
-                        extractImages(archive, manifest, stagingRoot)
-                    } catch (e: IOException) {
-                        deleteTree(stagingRoot)
-                        return@withContext failure("cannot stage image assets: ${e.message}", ErrorCode.BACKUP_001, cause = e)
-                    }
-                when (val restored = restoreBundleExecutor.restore(databaseBytes, stagedImages, restoreId)) {
-                    is Outcome.Success -> {
-                        deleteTree(stagingRoot)
-                        Outcome.success(
-                            RestoreArchiveResult(
-                                restoreId = restored.value.restoreId,
-                                backupAppVersionName = manifest.app.versionName,
-                                backupSchemaVersion = manifest.app.schemaVersion,
-                                backupCreatedAt = manifest.createdAt,
-                            ),
-                        )
+                try {
+                    copyArchiveInput(input, archiveFile)
+                    val manifest =
+                        when (val verified = archiveFile.inputStream().use { BackupArchiveVerifier().verify(it) }) {
+                            is Outcome.Success -> verified.value
+                            is Outcome.Failure -> return@withContext verified
+                        }
+                    when (
+                        val prechecked = RestorePrecheck(
+                            currentSchemaVersion = currentSchemaVersion(),
+                            testedMigrationSources = setOf(2, 3, 4, 5),
+                        ).check(manifest, acceptPartial = acceptPartial)
+                    ) {
+                        is Outcome.Failure -> return@withContext prechecked
+                        is Outcome.Success -> Unit
                     }
 
-                    is Outcome.Failure -> {
-                        deleteTree(stagingRoot)
-                        restored
+                    val staged =
+                        try {
+                            extractPayloads(archiveFile, manifest, stagingRoot)
+                        } catch (e: IOException) {
+                            return@withContext failure(
+                                message = "cannot stage migration payloads: ${e.message}",
+                                code = ErrorCode.BACKUP_001,
+                                cause = e,
+                            )
+                        }
+                    when (val restored = restoreBundleExecutor.restore(staged.databaseFile, staged.imagesDirectory, restoreId)) {
+                        is Outcome.Success ->
+                            Outcome.success(
+                                RestoreArchiveResult(
+                                    restoreId = restored.value.restoreId,
+                                    backupAppVersionName = manifest.app.versionName,
+                                    backupSchemaVersion = manifest.app.schemaVersion,
+                                    backupCreatedAt = manifest.createdAt,
+                                ),
+                            )
+                        is Outcome.Failure -> restored
                     }
+                } catch (e: IOException) {
+                    failure(
+                        message = "cannot read selected archive: ${e.message}",
+                        code = ErrorCode.BACKUP_003,
+                        retryable = true,
+                        cause = e,
+                    )
+                } finally {
+                    archiveFile.delete()
+                    deleteTree(stagingRoot)
                 }
             }
+
+        private fun copyArchiveInput(input: InputStream, target: File) {
+            input.use { source ->
+                FileOutputStream(target).use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > MAX_ARCHIVE_BYTES) throw IOException("archive exceeds maximum compressed size")
+                        output.write(buffer, 0, count)
+                    }
+                    output.flush()
+                    output.fd.sync()
+                }
+            }
+        }
+
+        private fun extractPayloads(
+            archive: File,
+            manifest: com.culinary.core.data.backup.BackupManifest,
+            stagingRoot: File,
+        ): StagedPayloads {
+            deleteTree(stagingRoot)
+            if (!stagingRoot.isDirectory && !stagingRoot.mkdirs()) throw IOException("cannot create staging directory")
+            if (manifest.attachments.any { it.kind != "image" || !it.path.startsWith("images/") }) {
+                throw IOException("unsupported attachment type or location")
+            }
+            val expected = (manifest.database.map { it.path } + manifest.attachments.map { it.path }).toSet()
+            ZipInputStream(archive.inputStream()).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (entry.name in expected) {
+                        if (!isSafeArchivePath(entry.name)) throw IOException("unsafe payload path: ${entry.name}")
+                        val target = File(stagingRoot, entry.name)
+                        val prefix = stagingRoot.canonicalFile.path + File.separator
+                        if (!target.canonicalFile.path.startsWith(prefix)) throw IOException("payload path escaped staging directory")
+                        val parent = target.parentFile ?: throw IOException("payload has no parent directory")
+                        if (!parent.isDirectory && !parent.mkdirs()) throw IOException("cannot create payload directory")
+                        FileOutputStream(target).use { output ->
+                            zip.copyTo(output)
+                            output.flush()
+                            output.fd.sync()
+                        }
+                    }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
+            }
+            expected.forEach { path ->
+                val file = File(stagingRoot, path)
+                if (!file.isFile) throw IOException("payload missing after extraction: $path")
+            }
+            val databasePath = manifest.database.single().path
+            val imagesDirectory = File(stagingRoot, "images")
+            if (!imagesDirectory.isDirectory && !imagesDirectory.mkdirs()) throw IOException("cannot create empty images directory")
+            return StagedPayloads(File(stagingRoot, databasePath), imagesDirectory)
+        }
+
+        private fun deleteTree(file: File) {
+            if (!file.exists()) return
+            if (file.isDirectory) file.listFiles()?.forEach(::deleteTree)
+            if (!file.delete()) throw IOException("cannot delete staging path: ${file.path}")
+        }
+
+        private data class StagedPayloads(val databaseFile: File, val imagesDirectory: File)
 
         private fun copyArchive(
             archivePath: String,
@@ -276,6 +328,7 @@ class SettingsMaintenance
             )
 
         private companion object {
+            const val MAX_ARCHIVE_BYTES = 1L * 1024 * 1024 * 1024
             const val RESTORE_DIRECTORY = "restore"
             const val JOURNAL_FILE = "journal.json"
             const val ROLLBACK_DIRECTORY = "rollback"
