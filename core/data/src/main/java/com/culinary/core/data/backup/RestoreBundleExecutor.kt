@@ -72,29 +72,32 @@ class RestoreBundleExecutor(
             ).restoreDatabase(databaseBytes, restoreId)
 
             if (restored is Outcome.Failure) {
-                if (!rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)) {
-                    writeJournal(BundleRestorePhase.RECOVERY_REQUIRED, restoreId, rollbackDatabase, rollbackImages, stagedImages, hadImages, imageBackupComplete)
-                    return@withContext failure("database restore failed and asset rollback failed")
+                val databaseNeedsRecovery =
+                    (databaseJournalStore.read() as? Outcome.Success)?.value?.phase == RestorePhase.RECOVERY_REQUIRED
+                val assetsRestored = rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)
+                if (databaseNeedsRecovery || !assetsRestored) {
+                    writeJournal(BundleRestorePhase.RECOVERY_REQUIRED, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, imageBackupComplete)
+                    return@withContext failure("database restore failed; recovery required")
                 }
                 clearBundleJournal()
                 return@withContext restored
             }
 
-            writeJournal(BundleRestorePhase.DATABASE_INSTALLED, restoreId, rollbackDatabase, rollbackImages, stagedImages, hadImages, true)
+            writeJournal(BundleRestorePhase.DATABASE_INSTALLED, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, true)
             installDirectory(stagedImages, targetImages, restoreId)
-            writeJournal(BundleRestorePhase.ASSETS_INSTALLED, restoreId, rollbackDatabase, rollbackImages, stagedImages, hadImages, true)
+            writeJournal(BundleRestorePhase.ASSETS_INSTALLED, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, true)
             verifyDatabase(databaseFile)
-            writeJournal(BundleRestorePhase.DONE, restoreId, rollbackDatabase, rollbackImages, stagedImages, hadImages, true)
+            writeJournal(BundleRestorePhase.DONE, restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, true)
             Outcome.success((restored as Outcome.Success).value)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val databaseRolledBack = rollbackDatabase(rollbackDbFile)
-            val assetsRolledBack = rollbackImages(rollbackImages, hadImages, imageBackupComplete)
+            val assetsRolledBack = rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)
             val complete = databaseRolledBack && assetsRolledBack
             writeJournal(
                 if (complete) BundleRestorePhase.ROLLED_BACK else BundleRestorePhase.RECOVERY_REQUIRED,
-                restoreId, rollbackDatabase, rollbackImages, stagedImages, hadImages, imageBackupComplete,
+                restoreId, rollbackDbFile, rollbackImagesDir, stagedImages, hadImages, imageBackupComplete,
             )
             if (complete) clearBundleJournal()
             failure(if (complete) "bundle restore failed and was rolled back: ${e.message}" else "bundle restore and rollback failed; recovery required: ${e.message}", e)
@@ -103,7 +106,21 @@ class RestoreBundleExecutor(
 
     /** Must run before StartupCoordinator reads or opens the Room database. Returns null on success. */
     suspend fun recoverIfInterrupted(): String? = withContext(ioDispatcher) {
-        if (!bundleJournalFile.exists()) return@withContext null
+        if (!bundleJournalFile.exists()) {
+            val legacyRecovery = RestoreExecutor(
+                databaseProvider = databaseProvider,
+                databaseFile = databaseFile,
+                journalStore = databaseJournalStore,
+                rollbackDirectory = rollbackRoot,
+                clock = clock,
+                ioDispatcher = ioDispatcher,
+                writeBarrier = writeBarrier,
+            ).recoverIfInterrupted()
+            return@withContext when (legacyRecovery) {
+                is Outcome.Success -> null
+                is Outcome.Failure -> legacyRecovery.error.message
+            }
+        }
         val journal = try {
             BackupJson.decodeFromString(BundleRestoreJournal.serializer(), bundleJournalFile.readText())
         } catch (e: Exception) {
