@@ -10,7 +10,7 @@ import com.culinary.core.common.Clock
 import com.culinary.core.common.DispatcherProvider
 import com.culinary.core.common.IdGenerator
 import com.culinary.core.common.Outcome
-import com.culinary.core.data.file.ImageFileStorage
+import com.culinary.core.data.file.LocalImageStorage
 import com.culinary.core.database.dao.BackupRecordDao
 import com.culinary.core.database.dao.ImageAssetDao
 import com.culinary.core.database.entity.BackupRecordEntity
@@ -59,7 +59,7 @@ class AutoBackupRunnerImpl
         private val idGenerator: IdGenerator,
         private val logger: AppLogger,
         private val imageAssetDao: ImageAssetDao,
-        private val imageFileStorage: ImageFileStorage,
+        private val imageFileStorage: LocalImageStorage,
     ) : AutoBackupRunner {
         private val writer = BackupArchiveWriter(clock)
         private val verifier = BackupArchiveVerifier()
