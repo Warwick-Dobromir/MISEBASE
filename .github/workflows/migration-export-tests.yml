@@ -8,6 +8,8 @@ on:
       - "core/data/src/test/java/com/culinary/core/data/backup/**"
       - "core/database/src/main/java/com/culinary/core/database/entity/**"
       - "core/platform/src/main/java/com/culinary/core/platform/security/**"
+      - "core/database/src/androidTest/java/com/culinary/core/database/CulinaryDatabaseMigrationTest.kt"
+      - "docs/16-migration/**"
       - ".github/workflows/migration-export-tests.yml"
   workflow_dispatch:
 

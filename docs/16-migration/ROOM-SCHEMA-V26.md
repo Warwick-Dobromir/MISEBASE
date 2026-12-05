@@ -6,7 +6,8 @@
 - **导出 Schema：** `core/database/schemas/com.culinary.core.database.CulinaryDatabase/26.json`
 - **Schema identityHash：** `473c311086585d1eb2136b46e18d0f27`
 - **Room Entity 数：** 68
-- **代码基线：** `f55e1c80ba38e5301a8837d885b7b01c56e51ada`
+- **合成归档 SQLite 表数：** 70（68 张 Room Entity 表 + `android_metadata`、`room_master_table`）
+- **代码基线：** `9f9a9255c8658fc70fea5251238f30a94cc2b60f`
 
 Schema JSON 是完整列定义、SQLite 类型、默认值、主键、索引和外键的权威文件。本文概述业务分组和接收端必须保留的关系；不能用本摘要代替 JSON。
 
@@ -67,7 +68,7 @@ Schema JSON 是完整列定义、SQLite 类型、默认值、主键、索引和�
 ### 2.4 图片与多态引用
 
 - `image_asset` 保存 `owner_type`、`owner_id`、`role`、`step_no`、`relative_path`、`mime_type`、宽高、大小、SHA-256、排序、创建/删除时间。
-- `image_asset` 没有指向 owner 表的外键，因为它是多态关联；必须由导出/接收端按 `owner_type + owner_id` 检查目标记录存在性。
+- `image_asset` 没有指向 owner 表的外键，因为它是多态关联；旧版导出端现已按 `owner_type + owner_id` 检查目标记录存在性：INGREDIENT→ingredient、SAUCE→sauce、SAUCE_VERSION→sauce_version、RECIPE→recipe、RECIPE_VERSION→recipe_version、PRODUCT→product、INVENTORY_BATCH→inventory_batch、PLAN→production_plan/work_plan、RECEIPT→goods_receipt。接收端仍须独立复核。
 - 只将 `deleted_at IS NULL` 的图片作为活动附件打包；图片元数据仍在数据库中。
 - 文件路径必须与 `relative_path` 完全一致，不得根据图片名称或顺序重建引用。
 
@@ -85,7 +86,7 @@ Schema JSON 是完整列定义、SQLite 类型、默认值、主键、索引和�
 
 - `kitchen_relation`、`archive_category_assignment`、部分库存单据行通过字符串 ID / record_kind 关联业务记录，不一定有数据库外键。
 - `chat_conversation` 的组织/门店/创建者字段是协作数据；`chat_participant` 与 `chat_message` 关联 conversation。
-- `change_log`、`backup_record`、`app_metadata` 和计算记录均属于数据库持久数据，不能仅因为不是核心业务实体就静默删除。
+- `change_log`、`backup_record`、`app_metadata` 和计算记录均属于数据库持久数据，不能仅因为不是核心业务实体就静默删除。快照 Sanitizer 只删除 `app_metadata.install_id`；其他业务/备份元数据保留。
 - 接收端应执行 `PRAGMA foreign_key_check`，并对多态关联另行做应用层一致性检查。
 
 ## 3. 重要历史迁移节点
@@ -124,7 +125,7 @@ Schema JSON 是完整列定义、SQLite 类型、默认值、主键、索引和�
 7. **图片引用：** image_asset 多态关联无外键，需独立验证 owner 记录与文件。
 8. **软删除：** 多表用 `deleted_at` / status 表示归档或删除；迁移不得只导出 ACTIVE 行。
 9. **身份数据：** 保留组织/门店/成员/角色/权限；清除 active_identity_session；Token/Keystore 不迁移。
-10. **计数：** 当前导出计数按所有非 `sqlite_%` 表执行 COUNT(*)，可能包含 Room 的内部 `room_master_table`；counts 是对账元数据，不是 68 张业务表的严格数量声明。
+10. **计数：** 当前导出计数按所有非 `sqlite_%` 表执行 COUNT(*)；合成数据库包含 70 张表，即 68 张 Room Entity 表和 `android_metadata`、`room_master_table`。Manifest counts 是对账元数据，不是 68 张业务表的严格数量声明。
 
 ## 5. 接收端验收建议
 

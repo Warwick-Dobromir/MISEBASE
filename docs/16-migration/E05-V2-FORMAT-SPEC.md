@@ -1,11 +1,12 @@
 # MISEBASE → AVELOR-DEV：E05 归档格式 v2 交接规范
 
 - **范围：** 仅描述 MISEBASE 旧版本当前实际导出的归档格式。
-- **代码基线：** `f55e1c80ba38e5301a8837d885b7b01c56e51ada`
+- **代码基线：** `9f9a9255c8658fc70fea5251238f30a94cc2b60f`
 - **格式版本：** E05 v2
 - **Room Schema：** v26
 - **权威实现：** `BackupManifest.kt`、`BackupArchiveWriter.kt`、`BackupArchiveVerifier.kt`、`AutoBackupRunnerImpl.kt`、`BackupLayout.kt`
-- **状态：** 格式审计与接收端约束说明；不等于全部安全测试已经通过。
+- **状态：** 旧版导出端实现及专项测试基线；接收端仍需独立实现和验证。
+- **测试报告：** `docs/16-migration/TEST-REPORT.md`
 
 ## 1. ZIP 目录结构
 
@@ -103,44 +104,49 @@
 
 Writer 还拒绝重复 payload 路径、附件覆盖数据库路径、缺失附件源文件。Verifier 再次检查 ZIP entry 路径、重复 entry、意外 entry 及 Manifest/ZIP/checksum 路径集合一致性。接收端必须在任何文件落盘前执行同等或更严格校验，且只能解压到隔离 staging 目录。
 
-## 6. 当前已实现的 ZIP 限制与未实现项
+## 6. ZIP 安全限制与测试覆盖
 
-| 项目 | 当前实现 | 判断 |
+| 项目 | 当前实现 | 测试/判断 |
 |---|---|---|
 | Manifest header 上限 | 2 MiB | 已实现 |
 | checksums 上限 | 4 MiB | 已实现 |
-| 单 payload 最大解压大小 | 1 GiB | 已实现 |
-| payload 总解压大小 | 1 GiB | 已实现 |
-| payload entry 数 | 10,000 | 已实现 |
-| ZIP CRC | ZipInputStream 读取/关闭 entry 时校验；已有损坏 CRC 测试 | 部分已测 |
-| 重复 ZIP 路径 | HashSet 检查 | 已实现，需补攻击样本测试 |
-| 路径穿越 | 路径规则检查 | 已实现，需补真实 ZIP entry 测试 |
-| 压缩比上限 | 当前未实现 | **未完成** |
-| 压缩归档原始字节总上限 | 当前未实现独立上限 | **未完成** |
-| Manifest 声明文件大小与实际大小 | 精确比较 | 已实现 |
-| SHA-256 与 checksums | 精确比较 | 已实现 |
-| Manifest/ZIP/checksum 文件集合 | 精确比较 | 已实现 |
-| Manifest counts 与数据库实际计数复核 | 当前导出端写入快照计数；Verifier 不打开数据库复核 | **接收端/专项测试待补** |
-| 图片 MIME 魔数校验 | 当前仅写入 DB MIME 元数据 | **未完成** |
-| 图片 owner_type/owner_id 语义引用检查 | image_asset 为多态引用、无数据库外键；当前未做 owner 目标存在性验证 | **未完成** |
+| 单 payload 最大解压大小 | 1 GiB | 已实现；有超限声明测试 |
+| payload 总解压大小 | 1 GiB | 已实现；用注入的小阈值验证拒绝路径 |
+| 压缩 ZIP 原始输入总量 | 1 GiB + 32 MiB | 已实现；有压缩输入超限测试 |
+| 单 payload 最大压缩比 | 1,000:1 | 已实现；16 MiB 高压缩率样本被拒绝 |
+| payload entry 数 | 10,000 | 已实现；尚未执行 10,001 条目边界压力测试 |
+| ZIP CRC | ZipInputStream 读取/关闭 entry 时校验 | 已有 CRC 损坏测试 |
+| 重复 ZIP 路径 | Manifest 路径和实际 ZIP entry 分别去重 | 已测 Manifest 重复及实际 local/central entry 重名 |
+| 路径穿越 | Manifest 和 ZIP entry 路径均检查 | 已测真实 ZIP entry 的 `../` 路径 |
+| 文件大小与 SHA-256 | 实际 payload 与 Manifest/checksums 精确比较 | 已测数据库、图片篡改和文件大小不匹配 |
+| Manifest totals | file_count、total_bytes 与实际 payload 对账 | 已测两类不一致 |
+| Manifest/ZIP/checksum 文件集合 | 精确集合相等 | 已测缺少图片 payload |
+| Manifest counts 与数据库实际计数 | Writer 从同一快照计算；通用 Verifier 不打开 SQLite | 合成归档测试逐表核对 70 个 SQLite 表，接收端仍须复核 |
+| 图片 owner 引用 | 导出时按 owner_type 映射表检查 owner_id 存在 | 已测 owner 缺失时拒绝备份 |
+| 图片文件引用 | 导出时校验文件存在、大小和 SHA-256 | 已测文件缺失和内容篡改 |
+| 图片 MIME 魔数 | 当前仍只写入数据库 MIME 元数据 | **未完成** |
+| 孤立图片文件扫描 | 不扫描未被活动 image_asset 引用的文件 | **未完成** |
 
-当前 1 GiB 解压上限能够限制最大展开数据量，但不能替代压缩比和压缩输入总量限制。不能将当前实现描述为已完整防御 ZIP Bomb。
+当前限制可将单个 payload、总解压量、压缩输入量及压缩比限制在明确边界内；不能将这些边界测试等同于 1 GiB 生产规模压力测试或 ZIP 格式模糊测试。
 
-## 7. 身份与凭据迁移策略
+## 7. 身份、安装标识与凭据迁移策略
 
-v2 的 `identity_policy=EXCLUDE_LOCAL_AUTH_STATE` 指的是**不迁移设备本地认证会话/凭据**，不是删除业务身份模型。
+v2 的 `identity_policy=EXCLUDE_LOCAL_AUTH_STATE` 指的是**不迁移设备本地认证会话和安装实例标识**，不是删除业务身份模型。
 
 当前代码事实：
 
 - Access Token / Refresh Token 由 `AndroidCredentialVault` 存储在 `identity_credentials` SharedPreferences 中，使用 Android Keystore 中不可导出的 AES-256-GCM 密钥加密。
 - Writer 只打包 Room 数据库快照与活动图片文件，不打包 SharedPreferences、Keystore 或其他应用私有目录。
-- Room 表 `active_identity_session` 含 `server_session_id`、租约时间和当前工作区；该表是设备会话状态，导出前清空。
+- 自动备份的 `install_id` 存于 `misebase-backup` SharedPreferences；Writer 收到该参数后不写入 v2 Manifest，也不打包 SharedPreferences。
+- 旧数据库中若存在 `app_metadata.key='install_id'`，Sanitizer 会在**快照副本**中删除该键；`last_backup_at`、`schema_engine_version` 等非凭据元数据保留。
+- Room 表 `active_identity_session` 含 `server_session_id`、租约时间和当前工作区；该表在导出快照中清空。
 - `identity_account`、`identity_organization`、`identity_store`、`identity_membership`、`identity_role`、`identity_membership_role`、`identity_role_permission`、`identity_invitation` 是业务身份/权限关系，必须保留。
-- 本提交已将 Sanitizer 改为只清空 `active_identity_session`，并增加测试保护上述业务身份数据。
 - `identity_account.email/phone`、`identity_invitation.invitee_address` 属于业务个人信息；它们会随业务身份记录迁移，应按用户授权和隐私政策处理。
-- `app_metadata` 是任意 key/value 表，需在最终安全验收中继续审计所有写入 key，确认没有被误用来存放凭据。
+- 当前身份实体不含密码字段；Access/Refresh Token 不在 Room 数据库内。接收端仍必须拒绝任何本地会话或凭据恢复。
 
-新设备必须重新认证；不得从旧设备恢复 active session、Access Token、Refresh Token、OAuth Token 或 Keystore 私钥。
+**重要保密限制：** 当前 E05 v2 是普通 ZIP，提供完整性校验但不提供加密保密性。合成归档可作为测试交付；真实业务归档包含个人信息、库存和聊天等内容，必须走受控、加密的私有传输/存储渠道。加密容器需双方另行定义并确认版本，不能假定 v2 的 `encryption` 字段已经实现加密。
+
+新设备必须重新认证；不得从旧设备恢复 active session、Access Token、Refresh Token、OAuth Token、Keystore 私钥或原始安装实例 ID。
 
 ## 8. 新版本接收端必须遵守的约束
 
@@ -155,12 +161,12 @@ v2 的 `identity_policy=EXCLUDE_LOCAL_AUTH_STATE` 指的是**不迁移设备本�
 9. 只清除设备本地会话；导入后要求重新认证，不得清除组织、门店、成员或角色。
 10. 完成全部预检前不得改动接收端现有数据库或附件目录。
 
-## 9. 当前不应声称已完成的事项
+## 9. 当前仍待双方确认/实现的事项
 
-- Manifest 中的安装实例标识（与 v2 规则冲突，需 v3/接收端确认）。
-- 压缩比及压缩输入总量限制。
-- 实际图片 MIME 识别。
-- 孤立图片文件盘点与报告。
-- 多态图片 owner 引用完整性检查。
-- app_metadata 所有 key 的敏感数据审计。
-- 完整合成业务归档及新版本接收端实测。
+- **安装实例标识：** 任务书要求 Manifest 包含安装实例标识，但 E05 v2 明确拒绝非空 install_id。建议双方定义 v3 的 `source_install_id_sha256`，接收端确认前不改 v2。
+- **加密保密性：** E05 v2 当前是未加密 ZIP；生产数据需受控传输/存储，若需容器内加密，必须定义新格式并双端实现。
+- **图片 MIME 魔数校验：** 当前只保留数据库声明 MIME。
+- **孤立图片文件盘点：** 未被活动 image_asset 引用的磁盘文件不会导出，也没有单独报告。
+- **ZIP 格式模糊测试及 10,000 条目/1 GiB 边界压力测试：** 尚未执行。
+- **接收端导入验证：** AVELOR-DEV 的数据库接收、Schema 迁移、图片安装和回滚不属于本仓库职责，必须由接收端执行者验证。
+- **真实用户数据库：** 本专项只使用合成数据；未授权、未导出任何真实生产数据。
