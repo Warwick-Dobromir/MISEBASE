@@ -36,6 +36,7 @@ jobs:
           --tests "com.culinary.core.data.backup.RestorePrecheckTest"
           --tests "com.culinary.core.data.backup.RestoreBundleExecutorTest"
           --tests "com.culinary.core.data.backup.SyntheticMigrationArchiveTest"
+          --tests "com.culinary.core.data.backup.AutoBackupRunnerImplTest"
           --no-daemon --stacktrace --console=plain
       - name: Upload synthetic E05 v2 migration archive
         if: success()

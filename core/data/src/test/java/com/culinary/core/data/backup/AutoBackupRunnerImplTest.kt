@@ -49,7 +49,7 @@ class AutoBackupRunnerImplTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 
-    private val context = RuntimeEnvironment.getApplication()
+    private val context get() = RuntimeEnvironment.getApplication()
     private lateinit var database: CulinaryDatabase
     private lateinit var imageStorage: LocalImageStorage
     private lateinit var barrier: WriteBarrier
@@ -66,7 +66,7 @@ class AutoBackupRunnerImplTest {
 
     @After
     fun tearDown() {
-        database.close()
+        if (::database.isInitialized) database.close()
         context.deleteDatabase(DB_NAME)
     }
 
@@ -243,8 +243,8 @@ class AutoBackupRunnerImplTest {
             database.imageAssetDao().insert(
                 ImageAssetEntity(
                     id = "snapshot-image",
-                    ownerType = ImageOwnerTypeDb.RECIPE,
-                    ownerId = "recipe-1",
+                    ownerType = ImageOwnerTypeDb.INGREDIENT,
+                    ownerId = "ingredient-0",
                     role = ImageRoleDb.PRIMARY,
                     relativePath = stored.relativePath,
                     mimeType = "image/webp",
@@ -275,6 +275,74 @@ class AutoBackupRunnerImplTest {
                 BackupArchiveVerifier().verify(archive.inputStream()) as Outcome.Success
             assertThat(verified.value.attachments.map { it.path }).containsExactly(stored.relativePath)
         }
+
+    @Test
+    fun `fails when an active image reference has no owner record`() =
+        runBlocking {
+            openWalDatabase(ingredients = 1)
+            insertImageReference(ImageOwnerTypeDb.RECIPE, "missing-recipe")
+
+            val result = runner().run(AutoBackupRequest(backupId = "missing-image-owner"))
+
+            assertThat(result).isInstanceOf(AutoBackupRunResult.Retry::class.java)
+            assertThat((result as AutoBackupRunResult.Retry).reason).isEqualTo("temporary_io_error")
+            assertThat(database.backupRecordDao().count()).isEqualTo(0)
+            assertThat(backupFiles()).isEmpty()
+            assertThat(barrier.snapshot().barrierHeld).isFalse()
+        }
+
+    @Test
+    fun `fails when an active image reference has no file`() =
+        runBlocking {
+            openWalDatabase(ingredients = 1)
+            val imageFile = insertImageReference(ImageOwnerTypeDb.INGREDIENT, "ingredient-0")
+            assertThat(imageFile.delete()).isTrue()
+
+            val result = runner().run(AutoBackupRequest(backupId = "missing-image-file"))
+
+            assertThat(result).isInstanceOf(AutoBackupRunResult.Retry::class.java)
+            assertThat((result as AutoBackupRunResult.Retry).reason).isEqualTo("temporary_io_error")
+            assertThat(database.backupRecordDao().count()).isEqualTo(0)
+            assertThat(backupFiles()).isEmpty()
+            assertThat(barrier.snapshot().barrierHeld).isFalse()
+        }
+
+    @Test
+    fun `fails when an active image file hash differs from its database reference`() =
+        runBlocking {
+            openWalDatabase(ingredients = 1)
+            val imageFile = insertImageReference(ImageOwnerTypeDb.INGREDIENT, "ingredient-0")
+            imageFile.writeBytes(byteArrayOf(4, 3, 2, 1))
+
+            val result = runner().run(AutoBackupRequest(backupId = "tampered-image-file"))
+
+            assertThat(result).isInstanceOf(AutoBackupRunResult.Retry::class.java)
+            assertThat((result as AutoBackupRunResult.Retry).reason).isEqualTo("temporary_io_error")
+            assertThat(database.backupRecordDao().count()).isEqualTo(0)
+            assertThat(backupFiles()).isEmpty()
+            assertThat(barrier.snapshot().barrierHeld).isFalse()
+        }
+
+    private suspend fun insertImageReference(
+        ownerType: ImageOwnerTypeDb,
+        ownerId: String,
+    ): File {
+        val stored = (imageStorage.store(byteArrayOf(1, 2, 3, 4), "image/webp") as Outcome.Success).value
+        database.imageAssetDao().insert(
+            ImageAssetEntity(
+                id = "asset-${ownerType.name.lowercase()}",
+                ownerType = ownerType,
+                ownerId = ownerId,
+                role = ImageRoleDb.PRIMARY,
+                relativePath = stored.relativePath,
+                mimeType = "image/webp",
+                byteSize = stored.sizeBytes,
+                sha256 = stored.sha256,
+                createdAt = clock.now().toEpochMilli(),
+            ),
+        )
+        return requireNotNull(imageStorage.resolve(stored.relativePath))
+    }
 
     private fun runner(transactionRunner: TransactionRunner = roomTransactionRunner): AutoBackupRunnerImpl =
         AutoBackupRunnerImpl(

@@ -247,16 +247,21 @@ class AutoBackupRunnerImpl
                     val seenPaths = mutableSetOf<String>()
                     val attachments = mutableListOf<BackupAttachmentSource>()
                     database.rawQuery(
-                        "SELECT id, relative_path, mime_type, byte_size, sha256 " +
+                        "SELECT id, owner_type, owner_id, relative_path, mime_type, byte_size, sha256 " +
                             "FROM image_asset WHERE deleted_at IS NULL ORDER BY relative_path",
                         null,
                     ).use { cursor ->
                         while (cursor.moveToNext()) {
                             val id = cursor.getString(0)
-                            val path = cursor.getString(1)
-                            val mimeType = cursor.getString(2)
-                            val expectedSize = cursor.getLong(3)
-                            val expectedHash = cursor.getString(4)
+                            val ownerType = cursor.getString(1)
+                            val ownerId = cursor.getString(2)
+                            val path = cursor.getString(3)
+                            val mimeType = cursor.getString(4)
+                            val expectedSize = cursor.getLong(5)
+                            val expectedHash = cursor.getString(6)
+                            if (!imageOwnerExists(database, ownerType, ownerId)) {
+                                throw IOException("missing_image_asset_owner:$id:$ownerType:$ownerId")
+                            }
                             if (!path.startsWith("images/") || !isSafeArchivePath(path) || !seenPaths.add(path)) {
                                 throw IOException("unsafe_or_duplicate_image_asset_path:$id")
                             }
@@ -293,6 +298,32 @@ class AutoBackupRunnerImpl
                     attachments
                 }
             }
+
+        private fun imageOwnerExists(
+            database: SQLiteDatabase,
+            ownerType: String,
+            ownerId: String,
+        ): Boolean {
+            if (ownerId.isBlank()) return false
+            val ownerTables =
+                when (ownerType) {
+                    "INGREDIENT" -> listOf("ingredient")
+                    "SAUCE" -> listOf("sauce")
+                    "SAUCE_VERSION" -> listOf("sauce_version")
+                    "RECIPE" -> listOf("recipe")
+                    "RECIPE_VERSION" -> listOf("recipe_version")
+                    "PRODUCT" -> listOf("product")
+                    "INVENTORY_BATCH" -> listOf("inventory_batch")
+                    "PLAN" -> listOf("production_plan", "work_plan")
+                    "RECEIPT" -> listOf("goods_receipt")
+                    else -> throw IOException("unsupported_image_asset_owner_type:$ownerType")
+                }
+            return ownerTables.any { table ->
+                database.rawQuery("SELECT 1 FROM \"$table\" WHERE id = ?", arrayOf(ownerId)).use {
+                    it.moveToFirst()
+                }
+            }
+        }
 
         private fun deleteTree(file: File) {
             if (!file.exists()) return
