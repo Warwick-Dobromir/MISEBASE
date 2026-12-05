@@ -269,6 +269,42 @@ class CulinaryDatabaseMigrationTest {
     }
 
     @Test
+    fun migratesContinuousDatabaseHistoryFromV1ToV26() {
+        helper.createDatabase(DATABASE_NAME, 1).close()
+        val upgradeMigrations = CulinaryMigrations.ALL.filter { it.startVersion < it.endVersion }.toTypedArray()
+
+        val migrated = helper.runMigrationsAndValidate(DATABASE_NAME, 26, true, *upgradeMigrations)
+        migrated.use { db ->
+            assertEquals(
+                26,
+                db.query("PRAGMA user_version").use { cursor ->
+                    cursor.moveToFirst()
+                    cursor.getInt(0)
+                },
+            )
+            assertIntegrity(db)
+            listOf(
+                "ingredient",
+                "recipe",
+                "sauce",
+                "product",
+                "inventory_batch",
+                "inventory_ledger",
+                "inventory_issue_slip",
+                "inventory_stocktake",
+                "identity_account",
+                "active_identity_session",
+                "chat_message",
+                "image_asset",
+            ).forEach { table ->
+                db.query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { cursor ->
+                    assertTrue("$table must exist in schema v26", cursor.moveToFirst())
+                }
+            }
+        }
+    }
+
+    @Test
     fun migratesV25ToV26AndAddsNullableOperationSnapshots() {
         helper.createDatabase(DATABASE_NAME, 25).close()
         val migrated =

@@ -122,7 +122,7 @@ class SettingsMaintenance
                     when (
                         val prechecked = RestorePrecheck(
                             currentSchemaVersion = currentSchemaVersion(),
-                            testedMigrationSources = setOf(2, 3, 4, 5),
+                            testedMigrationSources = (1..25).toSet(),
                         ).check(manifest, acceptPartial = acceptPartial)
                     ) {
                         is Outcome.Failure -> return@withContext prechecked

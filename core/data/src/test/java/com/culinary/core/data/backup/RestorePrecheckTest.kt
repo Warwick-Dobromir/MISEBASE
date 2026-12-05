@@ -78,6 +78,19 @@ class RestorePrecheckTest {
         assertThat((result as Outcome.Failure).error.code.value).isEqualTo("CUL-BACKUP-002")
     }
 
+    @Test
+    fun acceptsEverySchemaVersionCoveredByTheContinuousV1ToV26MigrationTest() {
+        val schema26Precheck = RestorePrecheck(currentSchemaVersion = 26, testedMigrationSources = (1..25).toSet())
+        (1..25).forEach { source ->
+            val result = schema26Precheck.check(manifest(schemaVersion = source))
+            assertThat(result).isInstanceOf(Outcome.Success::class.java)
+            assertThat((result as Outcome.Success).value.migrationRequired).isTrue()
+        }
+        val current = schema26Precheck.check(manifest(schemaVersion = 26))
+        assertThat(current).isInstanceOf(Outcome.Success::class.java)
+        assertThat((current as Outcome.Success).value.migrationRequired).isFalse()
+    }
+
     private fun manifest(
         schemaVersion: Int,
         status: String = BackupIntegrity.VERIFIED,
