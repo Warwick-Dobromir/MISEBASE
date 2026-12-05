@@ -184,7 +184,12 @@ fun LeaveShiftApprovalRoute(
                 Text("当前工作空间未选择具体门店，请先在工作空间中选择门店。", color = MaterialTheme.colorScheme.error)
             } else if (submitKind == "请假") {
                 Row(horizontalArrangement = Arrangement.spacedBy(CulinarySpacing.md)) {
-                    listOf("PERSONAL" to "事假", "SICK" to "病假", "ANNUAL" to "年假", "UNPAID" to "无薪假").forEach { (value, label) ->
+                    listOf(
+                        "PERSONAL" to "事假",
+                        "SICK" to "病假",
+                        "ANNUAL" to "年假",
+                        "UNPAID" to "无薪假",
+                    ).forEach { (value, label) ->
                         Text(
                             label,
                             modifier = Modifier.clickable { leaveType = value }.padding(vertical = 8.dp),

@@ -25,11 +25,17 @@ interface KitchenStudioRecordDao {
     @Query("SELECT * FROM kitchen_studio_record WHERE kind = :kind AND id = :id LIMIT 1")
     fun observeRecord(kind: String, id: String): Flow<KitchenStudioRecordEntity?>
 
-    @Query("SELECT * FROM kitchen_studio_record WHERE kind = :kind AND status = 'ACTIVE' ORDER BY sort_order, name COLLATE NOCASE")
+    @Query(
+        "SELECT * FROM kitchen_studio_record WHERE kind = :kind AND status = 'ACTIVE' " +
+            "ORDER BY sort_order, name COLLATE NOCASE",
+    )
     suspend fun listByKind(kind: String): List<KitchenStudioRecordEntity>
 
-    @Query("SELECT * FROM kitchen_studio_record WHERE kind IN ('COCKTAIL', 'SEASONAL_MENU', 'HISTORICAL_MENU') AND status = 'ACTIVE' " +
-            "ORDER BY kind, CASE WHEN kind = 'HISTORICAL_MENU' THEN archived_at END DESC, sort_order, name COLLATE NOCASE")
+    @Query(
+        "SELECT * FROM kitchen_studio_record " +
+            "WHERE kind IN ('COCKTAIL', 'SEASONAL_MENU', 'HISTORICAL_MENU') AND status = 'ACTIVE' " +
+            "ORDER BY kind, CASE WHEN kind = 'HISTORICAL_MENU' THEN archived_at END DESC, sort_order, name COLLATE NOCASE",
+    )
     fun observeAll(): Flow<List<KitchenStudioRecordEntity>>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -37,9 +43,11 @@ interface KitchenStudioRecordDao {
 
     @Query(
         "UPDATE kitchen_studio_record SET name = :name, english_name = :englishName, subtitle = :subtitle, " +
-            "description = :description, image_uri = :imageUri, category_id = :categoryId, details_json = :detailsJson, " +
+            "description = :description, image_uri = :imageUri, " +
+            "category_id = :categoryId, details_json = :detailsJson, " +
             "price_minor = :priceMinor, sort_order = :sortOrder, source_id = :sourceId, " +
-            "effective_from = :effectiveFrom, effective_to = :effectiveTo, updated_at = :updatedAt, revision = revision + 1 " +
+            "effective_from = :effectiveFrom, effective_to = :effectiveTo, " +
+            "updated_at = :updatedAt, revision = revision + 1 " +
             "WHERE id = :id AND kind = :kind AND kind != 'HISTORICAL_MENU' AND status = 'ACTIVE'",
     )
     suspend fun updateMutable(
@@ -85,7 +93,10 @@ interface KitchenStudioRecordDao {
         updatedAt: Long,
     ): Int
 
-    @Query("UPDATE kitchen_studio_record SET status = 'ARCHIVED', updated_at = :at, revision = revision + 1 WHERE id = :id AND kind != 'HISTORICAL_MENU'")
+    @Query(
+        "UPDATE kitchen_studio_record SET status = 'ARCHIVED', updated_at = :at, " +
+            "revision = revision + 1 WHERE id = :id AND kind != 'HISTORICAL_MENU'",
+    )
     suspend fun archiveMutable(id: String, at: Long): Int
 
     @Query("DELETE FROM kitchen_studio_record WHERE id = :id AND kind != 'HISTORICAL_MENU'")

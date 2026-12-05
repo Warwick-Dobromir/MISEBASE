@@ -154,8 +154,7 @@ internal object CulinarySchemaExtras {
         )
     }
 
-    /** 库存流水只追加：UPDATE/DELETE 一律拒绝（A06 §6.3 / §10.1）。 */
-    /** 流水对正常档案仍然只追加；仅当档案已删除或关联档案缺失时允许调试数据回收。 */
+    /** 流水对正常档案只追加；仅当档案已删除或关联档案缺失时允许调试数据回收。 */
     private fun installInventoryLedgerAppendOnly(db: SupportSQLiteDatabase) {
         db.execSQL("DROP TRIGGER IF EXISTS `trg_inventory_ledger_no_delete`")
         db.execSQL(

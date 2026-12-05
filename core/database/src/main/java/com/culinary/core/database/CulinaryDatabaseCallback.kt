@@ -52,7 +52,8 @@ class CulinaryDatabaseCallback : RoomDatabase.Callback() {
             )
             db.execSQL(
                 "DELETE FROM inventory_stocktake_line WHERE archive_id IS NULL OR NOT EXISTS (" +
-                    "SELECT 1 FROM inventory_archive WHERE inventory_archive.id = inventory_stocktake_line.archive_id " +
+                    "SELECT 1 FROM inventory_archive " +
+                        "WHERE inventory_archive.id = inventory_stocktake_line.archive_id " +
                     "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL)",
             )
             db.execSQL(

@@ -81,7 +81,8 @@ interface InventoryLedgerDao {
     @Query(
         "DELETE FROM inventory_ledger WHERE NOT EXISTS (" +
             "SELECT 1 FROM inventory_archive WHERE inventory_archive.id = COALESCE(" +
-            "inventory_ledger.archive_id, (SELECT archive_id FROM inventory_batch WHERE id = inventory_ledger.batch_id)) " +
+            "inventory_ledger.archive_id, " +
+                "(SELECT archive_id FROM inventory_batch WHERE id = inventory_ledger.batch_id)) " +
             "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL)",
     )
     suspend fun deleteOrphaned(): Int
