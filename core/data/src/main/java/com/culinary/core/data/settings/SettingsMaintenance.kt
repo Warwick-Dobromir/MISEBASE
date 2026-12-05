@@ -7,6 +7,7 @@ import com.culinary.core.common.ErrorCode
 import com.culinary.core.common.IdGenerator
 import com.culinary.core.common.Outcome
 import com.culinary.core.data.backup.BackupArchiveVerifier
+import com.culinary.core.data.backup.BackupIntegrity
 import com.culinary.core.data.backup.RestoreBundleExecutor
 import com.culinary.core.data.backup.RestorePrecheck
 import com.culinary.core.data.backup.isSafeArchivePath
@@ -153,6 +154,9 @@ class SettingsMaintenance
                                 restoreId = restoreId,
                                 expectedSchemaVersion = manifest.app.schemaVersion,
                                 expectedCounts = manifest.counts,
+                                allowMissingImages =
+                                    acceptPartial && manifest.integrity.status == BackupIntegrity.PARTIAL,
+                                requireCompleteCounts = manifest.formatVersion >= 2,
                             )
                     ) {
                         is Outcome.Success ->

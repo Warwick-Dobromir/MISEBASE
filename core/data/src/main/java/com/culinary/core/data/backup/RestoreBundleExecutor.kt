@@ -49,14 +49,16 @@ class RestoreBundleExecutor(
         restoreId: String,
         expectedSchemaVersion: Int,
         expectedCounts: Map<String, Long>,
+        allowMissingImages: Boolean = false,
+        requireCompleteCounts: Boolean = false,
     ): Outcome<RestoreOutcome> =
         withContext(ioDispatcher) {
             if (!stagedImages.isDirectory) return@withContext failure("staged image directory is missing")
             try {
                 verifyDatabase(databaseSource)
                 verifySchemaVersion(databaseSource, expectedSchemaVersion)
-                verifyTableCounts(databaseSource, expectedCounts)
-                verifyImageReferences(databaseSource, stagedImages)
+                verifyTableCounts(databaseSource, expectedCounts, requireCompleteCounts)
+                verifyImageReferences(databaseSource, stagedImages, allowMissingImages)
                 MigrationIdentitySanitizer.sanitize(databaseSource)
                 verifyDatabase(databaseSource)
             } catch (e: Exception) {
@@ -340,18 +342,25 @@ class RestoreBundleExecutor(
     private fun verifyTableCounts(
         file: File,
         expectedCounts: Map<String, Long>,
+        requireCompleteCounts: Boolean,
     ) {
-        if (expectedCounts.isEmpty()) return
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            val actualTables =
+                db.rawQuery(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+                    null,
+                ).use { cursor ->
+                    buildSet {
+                        while (cursor.moveToNext()) add(cursor.getString(0))
+                    }
+                }
+            if (requireCompleteCounts && actualTables != expectedCounts.keys) {
+                throw IOException("manifest table count set does not match database schema")
+            }
+            if (expectedCounts.isEmpty()) return
             expectedCounts.forEach { (table, expected) ->
                 if (expected < 0L) throw IOException("negative table count in manifest")
-                val exists =
-                    db
-                        .rawQuery(
-                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-                            arrayOf(table),
-                        ).use { it.moveToFirst() }
-                if (!exists) throw IOException("manifest table is missing: $table")
+                if (table !in actualTables) throw IOException("manifest table is missing: $table")
                 val escaped = table.replace("\"", "\"\"")
                 val actual =
                     db.rawQuery("SELECT COUNT(*) FROM \"$escaped\"", null).use { cursor ->
@@ -366,53 +375,88 @@ class RestoreBundleExecutor(
     private fun verifyImageReferences(
         database: File,
         stagedImages: File,
+        allowMissingImages: Boolean,
     ) {
         val stagingRoot = stagedImages.parentFile ?: throw IOException("staging root is missing")
+        val imageRoot = stagedImages.canonicalFile
         val expected = LinkedHashMap<String, Pair<Long, String>>()
-        SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+        SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
             val hasImageTable =
-                db
-                    .rawQuery(
-                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='image_asset'",
-                        null,
-                    ).use { it.moveToFirst() }
+                db.rawQuery(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='image_asset'",
+                    null,
+                ).use { it.moveToFirst() }
             if (hasImageTable) {
-                db
-                    .rawQuery(
-                        "SELECT relative_path, byte_size, sha256 FROM image_asset WHERE deleted_at IS NULL",
-                        null,
-                    ).use { cursor ->
-                        while (cursor.moveToNext()) {
-                            val path = cursor.getString(0)
-                            if (!path.startsWith("images/") || !isSafeArchivePath(path)) {
-                                throw IOException("unsafe database image path: $path")
-                            }
-                            expected[path] = cursor.getLong(1) to cursor.getString(2)
+                db.rawQuery(
+                    "SELECT relative_path, byte_size, sha256 FROM image_asset WHERE deleted_at IS NULL",
+                    null,
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val path = cursor.getString(0)
+                        val size = cursor.getLong(1)
+                        val sha256 = cursor.getString(2)
+                        if (!path.startsWith("images/") || !isSafeArchivePath(path)) {
+                            throw IOException("unsafe database image path: $path")
+                        }
+                        if (size < 0L || !sha256.matches(Regex("[0-9a-f]{64}"))) {
+                            throw IOException("invalid database image metadata: $path")
+                        }
+                        if (expected.put(path, size to sha256) != null) {
+                            throw IOException("duplicate database image path: $path")
                         }
                     }
+                }
             }
-        }
-        val actualFiles =
-            stagedImages
-                .walkTopDown()
-                .filter { it.isFile }
-                .map { file ->
-                    val canonicalRoot = stagingRoot.canonicalFile.path + File.separator
-                    if (!file.canonicalFile.path.startsWith(
-                            canonicalRoot,
+
+            val tree = stagedImages.walkTopDown().toList()
+            if (tree.any { Files.isSymbolicLink(it.toPath()) }) {
+                throw IOException("symbolic links are not allowed in staged images")
+            }
+            val actualFiles = tree.filter { it.isFile }.map { file ->
+                if (!file.canonicalFile.path.startsWith(imageRoot.path + File.separator)) {
+                    throw IOException("image escaped staging root")
+                }
+                "images/" + file.relativeTo(stagedImages).invariantSeparatorsPath
+            }.toSet()
+
+            val invalidPaths =
+                expected.filter { (path, metadata) ->
+                    val file = File(stagingRoot, path)
+                    !file.isFile || file.length() != metadata.first || hashFile(file) != metadata.second
+                }.keys
+            if (invalidPaths.isNotEmpty() && !allowMissingImages) {
+                throw IOException("database image references and archive assets differ")
+            }
+            if (invalidPaths.isNotEmpty()) {
+                db.beginTransaction()
+                try {
+                    val deletedAt = clock.now().toEpochMilli()
+                    invalidPaths.forEach { path ->
+                        db.execSQL(
+                            "UPDATE image_asset SET deleted_at = ? WHERE relative_path = ? AND deleted_at IS NULL",
+                            arrayOf(deletedAt, path),
                         )
-                    ) {
-                        throw IOException("image escaped staging root")
                     }
-                    "images/" + file.relativeTo(stagingRoot).invariantSeparatorsPath
-                }.toSet()
-        if (actualFiles != expected.keys) throw IOException("database image references and archive assets differ")
-        expected.forEach { (path, metadata) ->
-            val file = File(stagingRoot, path)
-            if (!file.isFile || file.length() != metadata.first) {
-                throw IOException("image size mismatch: $path")
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+                invalidPaths.forEach { path ->
+                    val file = File(stagingRoot, path)
+                    if (file.exists() && !file.delete()) {
+                        throw IOException("cannot remove incomplete staged image: $path")
+                    }
+                }
             }
-            if (hashFile(file) != metadata.second) throw IOException("image hash mismatch: $path")
+            val remainingExpected = expected.keys - invalidPaths
+            val remainingFiles =
+                stagedImages.walkTopDown()
+                    .filter { it.isFile }
+                    .map { "images/" + it.relativeTo(stagedImages).invariantSeparatorsPath }
+                    .toSet()
+            if (remainingFiles != remainingExpected) {
+                throw IOException("database image references and archive assets differ")
+            }
         }
     }
 

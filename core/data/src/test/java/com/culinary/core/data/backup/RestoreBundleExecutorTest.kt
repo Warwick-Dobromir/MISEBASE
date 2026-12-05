@@ -54,6 +54,33 @@ class RestoreBundleExecutorTest {
     }
 
     @Test
+    fun `accepts partial archive by soft deleting missing image references`() =
+        runBlocking {
+            val scenario = prepareScenario("partial-image", includeStagedImage = false)
+
+            val result =
+                executor().restore(
+                    scenario.database,
+                    scenario.stagedImages,
+                    scenario.restoreId,
+                    scenario.schemaVersion,
+                    emptyMap(),
+                    allowMissingImages = true,
+                )
+
+            assertThat(result).isInstanceOf(Outcome.Success::class.java)
+            assertThat(readIngredientNames()).containsExactly("after")
+            val deletedAt =
+                requireNotNull(live).openHelper.readableDatabase.query(
+                    "SELECT deleted_at FROM image_asset WHERE id = 'image-after'",
+                ).use { cursor ->
+                    check(cursor.moveToFirst())
+                    cursor.getLong(0)
+                }
+            assertThat(deletedAt).isGreaterThan(0L)
+        }
+
+    @Test
     fun `rolls database and image directory back when image installation fails`() =
         runBlocking {
             val scenario = prepareScenario("image-fail")
@@ -191,7 +218,10 @@ class RestoreBundleExecutorTest {
             beforeImagesInstallHook = beforeImagesInstallHook,
         )
 
-    private fun prepareScenario(restoreId: String): Scenario {
+    private fun prepareScenario(
+        restoreId: String,
+        includeStagedImage: Boolean = true,
+    ): Scenario {
         appRoot = temporaryFolder.newFolder("app-$restoreId")
         filesDirectory = File(appRoot, "files").apply { mkdirs() }
         databaseDirectory = File(appRoot, "databases").apply { mkdirs() }
@@ -218,7 +248,7 @@ class RestoreBundleExecutorTest {
         val stagedImages = File(stagingRoot, "images")
         val stagedImage = File(stagedImages, "new.webp")
         stagedImage.parentFile?.mkdirs()
-        stagedImage.writeBytes(NEW_IMAGE)
+        if (includeStagedImage) stagedImage.writeBytes(NEW_IMAGE)
         val sourceDatabase =
             createDatabase(
                 "source-$restoreId.db",

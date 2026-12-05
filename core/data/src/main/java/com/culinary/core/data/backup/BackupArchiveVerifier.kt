@@ -38,6 +38,9 @@ class BackupArchiveVerifier {
         if (manifest.formatVersion !in BackupManifest.MIN_SUPPORTED_FORMAT_VERSION..BackupManifest.FORMAT_VERSION) {
             return fail("unsupported format_version ${manifest.formatVersion}", ErrorCode.BACKUP_002)
         }
+        if (manifest.integrity.hashAlgorithm != "SHA-256") {
+            return fail("unsupported hash_algorithm ${manifest.integrity.hashAlgorithm}", ErrorCode.BACKUP_002)
+        }
         if (manifest.formatVersion >= 2) {
             if (manifest.app.installId != null) {
                 return fail("v2 archive must not contain a source install identifier")
@@ -61,6 +64,9 @@ class BackupArchiveVerifier {
         val payloads = mutableListOf(Payload(db.path, db.sizeBytes, db.sha256))
         manifest.attachments.forEach { payloads.add(Payload(it.path, it.sizeBytes, it.sha256)) }
         if (payloads.map { it.path }.distinct().size != payloads.size) return fail("duplicate manifest path")
+        if (payloads.any { it.sizeBytes < 0L || it.sizeBytes > MAX_SINGLE_FILE_BYTES }) {
+            return fail("manifest payload exceeds single-file size limit")
+        }
         if (payloads.any { !isSafeArchivePath(it.path) }) return fail("unsafe manifest path")
         val checksums = parseChecksums(checksumBytes) ?: return fail("malformed checksums")
         if (checksums.keys != payloads.map { it.path }.toSet()) return fail("checksums file set mismatch")
@@ -163,6 +169,7 @@ class BackupArchiveVerifier {
     private companion object {
         const val MAX_ENTRIES = 10_000
         const val MAX_TOTAL_BYTES = 1L * 1024 * 1024 * 1024
+        const val MAX_SINGLE_FILE_BYTES = 1L * 1024 * 1024 * 1024
         const val MAX_HEADER_BYTES = 2 * 1024 * 1024
         const val MAX_CHECKSUM_BYTES = 4 * 1024 * 1024
     }
