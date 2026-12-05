@@ -163,7 +163,12 @@ class AutoBackupRunnerImpl
                 val file = imageFileStorage.resolve(asset.relativePath)?.takeIf { it.isFile }
                     ?: throw IOException("missing_image_asset:${asset.id}")
                 if (file.length() != asset.byteSize) throw IOException("image_asset_size_mismatch:${asset.id}")
+                if (hashFile(file) != asset.sha256) throw IOException("image_asset_hash_mismatch:${asset.id}")
                 BackupAttachmentSource(asset.relativePath, asset.mimeType, file)
+            }
+            val requiredBytes = snapshot.file.length() + attachments.sumOf { it.file.length() } + MIN_HEADROOM_BYTES
+            if (freeSpaceProvider(target.parentFile ?: target) < requiredBytes) {
+                throw IOException("insufficient storage for database and image assets")
             }
             val counts = countSnapshotTables(snapshot.file)
             FileOutputStream(target).use { output ->
