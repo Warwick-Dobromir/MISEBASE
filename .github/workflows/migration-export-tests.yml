@@ -1,0 +1,46 @@
+name: Migration export focused tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "core/data/src/main/java/com/culinary/core/data/backup/**"
+      - "core/data/src/test/java/com/culinary/core/data/backup/**"
+      - "core/database/src/main/java/com/culinary/core/database/entity/**"
+      - "core/platform/src/main/java/com/culinary/core/platform/security/**"
+      - ".github/workflows/migration-export-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migration-export-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout MISEBASE main
+        uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Run focused E05 archive and restore tests
+        run: >-
+          ./gradlew :core:data:testDebugUnitTest
+          --tests "com.culinary.core.data.backup.BackupArchiveTest"
+          --tests "com.culinary.core.data.backup.MigrationIdentitySanitizerTest"
+          --tests "com.culinary.core.data.backup.RestorePrecheckTest"
+          --tests "com.culinary.core.data.backup.RestoreBundleExecutorTest"
+          --no-daemon --stacktrace --console=plain
+      - name: Upload focused JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: misebase-migration-export-test-results
+          path: core/data/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+          retention-days: 30
