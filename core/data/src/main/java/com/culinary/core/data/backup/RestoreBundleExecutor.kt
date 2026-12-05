@@ -412,12 +412,11 @@ class RestoreBundleExecutor(
             if (tree.any { Files.isSymbolicLink(it.toPath()) }) {
                 throw IOException("symbolic links are not allowed in staged images")
             }
-            val actualFiles = tree.filter { it.isFile }.map { file ->
+            tree.filter { it.isFile }.forEach { file ->
                 if (!file.canonicalFile.path.startsWith(imageRoot.path + File.separator)) {
                     throw IOException("image escaped staging root")
                 }
-                "images/" + file.relativeTo(stagedImages).invariantSeparatorsPath
-            }.toSet()
+            }
 
             val invalidPaths =
                 expected.filter { (path, metadata) ->

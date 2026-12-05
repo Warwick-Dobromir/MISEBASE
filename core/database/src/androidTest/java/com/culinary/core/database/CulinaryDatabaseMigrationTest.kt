@@ -222,14 +222,15 @@ class CulinaryDatabaseMigrationTest {
                 .query(
                     "SELECT version_no, name, ingredient_status, source_revision, status " +
                         "FROM ingredient_version WHERE ingredient_id = 'migration-ingredient'",
-                ).use { cursor ->
-                assertTrue(cursor.moveToFirst())
-                assertEquals(1, cursor.getInt(0))
-                assertEquals("迁移食材", cursor.getString(1))
-                assertEquals("ACTIVE", cursor.getString(2))
-                assertEquals(3, cursor.getInt(3))
-                assertEquals("PUBLISHED", cursor.getString(4))
-            }
+                )
+                .use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(1, cursor.getInt(0))
+                    assertEquals("迁移食材", cursor.getString(1))
+                    assertEquals("ACTIVE", cursor.getString(2))
+                    assertEquals(3, cursor.getInt(3))
+                    assertEquals("PUBLISHED", cursor.getString(4))
+                }
             assertIntegrity(db)
         }
     }
