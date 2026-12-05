@@ -246,7 +246,16 @@ class RestoreBundleExecutor(
         }
 
         val rollbackDb = File(journal.databaseRollbackPath)
-        val dbNeedsRollback = journal.phase.ordinal >= BundleRestorePhase.DATABASE_INSTALLED.ordinal
+        val databasePhase = (databaseJournalStore.read() as? Outcome.Success)?.value?.phase
+        val databaseJournalIndicatesReplacement =
+            databasePhase == RestorePhase.DB_MOVED_ASIDE ||
+                databasePhase == RestorePhase.DB_INSTALLED ||
+                databasePhase == RestorePhase.VERIFIED ||
+                databasePhase == RestorePhase.DONE ||
+                databasePhase == RestorePhase.RECOVERY_REQUIRED
+        val dbNeedsRollback =
+            journal.phase.ordinal >= BundleRestorePhase.DATABASE_INSTALLED.ordinal ||
+                databaseJournalIndicatesReplacement
         if (rollbackDb.isFile) {
             if (!rollbackDatabase(rollbackDb, databaseMayHaveChanged = true)) {
                 return@withContext "database rollback failed; recovery required"
