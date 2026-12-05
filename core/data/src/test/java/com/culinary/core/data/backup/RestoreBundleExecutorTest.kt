@@ -236,13 +236,8 @@ class RestoreBundleExecutorTest {
         val targetImage = File(filesDirectory, "images/old.webp")
         targetImage.parentFile?.mkdirs()
         targetImage.writeBytes(OLD_IMAGE)
-        live =
-            createDatabase(
-                CulinaryDatabase.DATABASE_NAME,
-                "before",
-                "images/old.webp",
-                OLD_IMAGE,
-            )
+        live = openDatabase(CulinaryDatabase.DATABASE_NAME)
+        insertRows(requireNotNull(live), "before", "images/old.webp", OLD_IMAGE)
 
         val stagingRoot = File(filesDirectory, "restore/staging-$restoreId")
         val stagedImages = File(stagingRoot, "images")
@@ -271,14 +266,27 @@ class RestoreBundleExecutorTest {
         ingredientName: String,
         imagePath: String,
         imageBytes: ByteArray,
-    ): CulinaryDatabase {
-        val database =
-            Room.databaseBuilder(appContext, CulinaryDatabase::class.java, name)
-                .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
-                .addCallback(CulinaryDatabaseCallback())
-                .allowMainThreadQueries()
-                .build()
-        database.openHelper.writableDatabase
+    ): File {
+        val database = openDatabase(name)
+        insertRows(database, ingredientName, imagePath, imageBytes)
+        database.close()
+        return appContext.getDatabasePath(name)
+    }
+
+    private fun openDatabase(name: String): CulinaryDatabase =
+        Room.databaseBuilder(appContext, CulinaryDatabase::class.java, name)
+            .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+            .addCallback(CulinaryDatabaseCallback())
+            .allowMainThreadQueries()
+            .build()
+            .also { it.openHelper.writableDatabase }
+
+    private fun insertRows(
+        database: CulinaryDatabase,
+        ingredientName: String,
+        imagePath: String,
+        imageBytes: ByteArray,
+    ) {
         runBlocking {
             database.ingredientDao().insert(
                 IngredientEntity(
@@ -303,18 +311,11 @@ class RestoreBundleExecutorTest {
                 ),
             )
         }
-        if (name == CulinaryDatabase.DATABASE_NAME) return database
-        database.close()
-        return database
     }
 
     private fun readIngredientNames(): List<String> {
         live?.close()
-        live =
-            Room.databaseBuilder(appContext, CulinaryDatabase::class.java, CulinaryDatabase.DATABASE_NAME)
-                .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
-                .allowMainThreadQueries()
-                .build()
+        live = openDatabase(CulinaryDatabase.DATABASE_NAME)
         return runBlocking {
             requireNotNull(live).ingredientDao().allActive().map { it.name }
         }
