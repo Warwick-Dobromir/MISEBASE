@@ -25,6 +25,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      # The formatter may leave non-auto-correctable violations; the blocking CI job verifies all rules.
       - name: Apply configured ktlint formatting
         continue-on-error: true
         run: ./gradlew ktlintFormat --no-daemon
