@@ -13,8 +13,11 @@ import com.culinary.core.data.logging.TimberAppLogger
 import com.culinary.core.data.transaction.RoomTransactionRunner
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.CulinaryDatabaseCallback
+import com.culinary.core.database.entity.ImageAssetEntity
 import com.culinary.core.database.entity.IngredientEntity
 import com.culinary.core.database.model.BackupStatusDb
+import com.culinary.core.database.model.ImageOwnerTypeDb
+import com.culinary.core.database.model.ImageRoleDb
 import com.culinary.core.domain.platform.AutoBackupRequest
 import com.culinary.core.domain.platform.AutoBackupRunResult
 import com.culinary.core.domain.transaction.TransactionRunner
@@ -48,6 +51,7 @@ class AutoBackupRunnerImplTest {
 
     private val context = RuntimeEnvironment.getApplication()
     private lateinit var database: CulinaryDatabase
+    private lateinit var imageStorage: LocalImageStorage
     private lateinit var barrier: WriteBarrier
     private lateinit var roomTransactionRunner: TransactionRunner
 
@@ -230,6 +234,48 @@ class AutoBackupRunnerImplTest {
             assertThat(backupFiles()).isEmpty()
         }
 
+    @Test
+    fun `uses image references from the database snapshot rather than live Room rows`() =
+        runBlocking {
+            openWalDatabase(ingredients = 1)
+            val stored =
+                (imageStorage.store(byteArrayOf(1, 2, 3, 4), "image/webp") as Outcome.Success).value
+            database.imageAssetDao().insert(
+                ImageAssetEntity(
+                    id = "snapshot-image",
+                    ownerType = ImageOwnerTypeDb.RECIPE,
+                    ownerId = "recipe-1",
+                    role = ImageRoleDb.PRIMARY,
+                    relativePath = stored.relativePath,
+                    mimeType = "image/webp",
+                    byteSize = stored.sizeBytes,
+                    sha256 = stored.sha256,
+                    createdAt = clock.now().toEpochMilli(),
+                ),
+            )
+            val backupRunner =
+                runner().apply {
+                    stageHook = { stage, _ ->
+                        if (stage == BackupStage.AFTER_SNAPSHOT) {
+                            runBlocking {
+                                database.imageAssetDao().softDelete(
+                                    "snapshot-image",
+                                    clock.now().toEpochMilli(),
+                                )
+                            }
+                        }
+                    }
+                }
+
+            val result = backupRunner.run(AutoBackupRequest(backupId = "snapshot-image-backup"))
+
+            assertThat(result).isInstanceOf(AutoBackupRunResult.Success::class.java)
+            val archive = File((result as AutoBackupRunResult.Success).archivePath)
+            val verified =
+                BackupArchiveVerifier().verify(archive.inputStream()) as Outcome.Success
+            assertThat(verified.value.attachments.map { it.path }).containsExactly(stored.relativePath)
+        }
+
     private fun runner(transactionRunner: TransactionRunner = roomTransactionRunner): AutoBackupRunnerImpl =
         AutoBackupRunnerImpl(
             context = context,
@@ -253,14 +299,14 @@ class AutoBackupRunnerImplTest {
                     override fun newId(): String = "generated-${sequence++}"
                 },
             logger = logger,
-            imageAssetDao = database.imageAssetDao(),
-            imageFileStorage = LocalImageStorage(context.filesDir),
+            imageFileStorage = imageStorage,
         ).apply {
             targetDirectoryOverride = File(temporaryFolder.root, "backups")
             freeSpaceProvider = { Long.MAX_VALUE }
         }
 
     private fun openWalDatabase(ingredients: Int) {
+        imageStorage = LocalImageStorage(File(temporaryFolder.root, "image-storage"))
         barrier = WriteBarrier()
         context.deleteDatabase(DB_NAME)
         database =

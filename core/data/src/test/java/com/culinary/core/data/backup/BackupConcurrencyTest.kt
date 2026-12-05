@@ -88,7 +88,6 @@ class BackupConcurrencyTest {
                             override fun newId(): String = "concurrency-${sequence++}"
                         },
                     logger = logger,
-                    imageAssetDao = database.imageAssetDao(),
                     imageFileStorage = LocalImageStorage(File(temporaryFolder.root, "images")),
                 ).apply {
                     targetDirectoryOverride = File(temporaryFolder.root, "backups")

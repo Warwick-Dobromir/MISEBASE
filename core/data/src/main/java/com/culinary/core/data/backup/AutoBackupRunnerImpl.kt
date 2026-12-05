@@ -12,7 +12,6 @@ import com.culinary.core.common.IdGenerator
 import com.culinary.core.common.Outcome
 import com.culinary.core.data.file.ImageFileStorage
 import com.culinary.core.database.dao.BackupRecordDao
-import com.culinary.core.database.dao.ImageAssetDao
 import com.culinary.core.database.entity.BackupRecordEntity
 import com.culinary.core.database.model.BackupKindDb
 import com.culinary.core.database.model.BackupStatusDb
@@ -58,7 +57,6 @@ class AutoBackupRunnerImpl
         private val clock: Clock,
         private val idGenerator: IdGenerator,
         private val logger: AppLogger,
-        private val imageAssetDao: ImageAssetDao,
         private val imageFileStorage: ImageFileStorage,
     ) : AutoBackupRunner {
         private val writer = BackupArchiveWriter(clock)
@@ -159,35 +157,34 @@ class AutoBackupRunnerImpl
         ) {
             val (versionName, versionCode) = appVersion()
             MigrationIdentitySanitizer.sanitize(snapshot.file)
-            val attachments =
-                imageAssetDao.listForBackup().map { asset ->
-                    val file =
-                        imageFileStorage.resolve(asset.relativePath)?.takeIf { it.isFile }
-                            ?: throw IOException("missing_image_asset:${asset.id}")
-                    if (file.length() != asset.byteSize) throw IOException("image_asset_size_mismatch:${asset.id}")
-                    if (hashFile(file) != asset.sha256) throw IOException("image_asset_hash_mismatch:${asset.id}")
-                    BackupAttachmentSource(asset.relativePath, asset.mimeType, file)
+            val attachmentDirectory = File(snapshot.file.parentFile, ".${snapshot.file.name}.attachments")
+            deleteTree(attachmentDirectory)
+            try {
+                val attachments = snapshotImageAttachments(snapshot.file, attachmentDirectory)
+                val requiredBytes =
+                    snapshot.file.length() + attachments.sumOf { it.file.length() } + MIN_HEADROOM_BYTES
+                if (freeSpaceProvider(target.parentFile ?: target) < requiredBytes) {
+                    throw IOException("insufficient storage for database and image assets")
                 }
-            val requiredBytes = snapshot.file.length() + attachments.sumOf { it.file.length() } + MIN_HEADROOM_BYTES
-            if (freeSpaceProvider(target.parentFile ?: target) < requiredBytes) {
-                throw IOException("insufficient storage for database and image assets")
+                val counts = countSnapshotTables(snapshot.file)
+                FileOutputStream(target).use { output ->
+                    writer.write(
+                        output = output,
+                        databaseFile = snapshot.file,
+                        appVersionName = versionName,
+                        appVersionCode = versionCode,
+                        schemaVersion = snapshot.schemaVersion,
+                        installId = installId(),
+                        device = BackupDevice(Build.MANUFACTURER, Build.MODEL, Build.VERSION.SDK_INT),
+                        attachments = attachments,
+                        counts = counts,
+                        backupId = backupId,
+                    )
+                }
+                RandomAccessFile(target, "rw").use { file -> file.fd.sync() }
+            } finally {
+                deleteTree(attachmentDirectory)
             }
-            val counts = countSnapshotTables(snapshot.file)
-            FileOutputStream(target).use { output ->
-                writer.write(
-                    output = output,
-                    databaseFile = snapshot.file,
-                    appVersionName = versionName,
-                    appVersionCode = versionCode,
-                    schemaVersion = snapshot.schemaVersion,
-                    installId = installId(),
-                    device = BackupDevice(Build.MANUFACTURER, Build.MODEL, Build.VERSION.SDK_INT),
-                    attachments = attachments,
-                    counts = counts,
-                    backupId = backupId,
-                )
-            }
-            RandomAccessFile(target, "rw").use { file -> file.fd.sync() }
         }
 
         private fun verifyArchive(file: File): String? =
@@ -226,6 +223,81 @@ class AutoBackupRunnerImpl
                 is Outcome.Success -> Outcome.success(recordId)
                 is Outcome.Failure -> written
             }
+        }
+
+        /**
+         * Build the file list from the same SQLite snapshot that is archived.
+         * Live Room rows may change after the DB snapshot; using them would create
+         * a manifest whose image set does not match the archived database.
+         */
+        private fun snapshotImageAttachments(
+            snapshotFile: File,
+            stagingDirectory: File,
+        ): List<BackupAttachmentSource> =
+            SQLiteDatabase.openDatabase(snapshotFile.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+                val hasImageTable =
+                    database.rawQuery(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='image_asset'",
+                        null,
+                    ).use { it.moveToFirst() }
+                if (!hasImageTable) {
+                    emptyList()
+                } else {
+                    val stagingRoot = stagingDirectory.canonicalFile
+                    val seenPaths = mutableSetOf<String>()
+                    val attachments = mutableListOf<BackupAttachmentSource>()
+                    database.rawQuery(
+                        "SELECT id, relative_path, mime_type, byte_size, sha256 " +
+                            "FROM image_asset WHERE deleted_at IS NULL ORDER BY relative_path",
+                        null,
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val id = cursor.getString(0)
+                            val path = cursor.getString(1)
+                            val mimeType = cursor.getString(2)
+                            val expectedSize = cursor.getLong(3)
+                            val expectedHash = cursor.getString(4)
+                            if (!path.startsWith("images/") || !isSafeArchivePath(path) || !seenPaths.add(path)) {
+                                throw IOException("unsafe_or_duplicate_image_asset_path:$id")
+                            }
+                            if (expectedSize < 0L || !expectedHash.matches(Regex("[0-9a-f]{64}"))) {
+                                throw IOException("invalid_image_asset_metadata:$id")
+                            }
+                            val source =
+                                imageFileStorage.resolve(path)?.takeIf { it.isFile }
+                                    ?: throw IOException("missing_image_asset:$id")
+                            if (source.length() != expectedSize) {
+                                throw IOException("image_asset_size_mismatch:$id")
+                            }
+                            val staged = File(stagingDirectory, path.removePrefix("images/"))
+                            if (!staged.canonicalFile.path.startsWith(stagingRoot.path + File.separator)) {
+                                throw IOException("image_asset_path_escaped_staging:$id")
+                            }
+                            val parent = staged.parentFile ?: throw IOException("image_asset_parent_missing:$id")
+                            if (!parent.isDirectory && !parent.mkdirs()) {
+                                throw IOException("cannot_create_image_staging_directory:$id")
+                            }
+                            source.inputStream().use { input ->
+                                FileOutputStream(staged).use { output ->
+                                    input.copyTo(output)
+                                    output.flush()
+                                    output.fd.sync()
+                                }
+                            }
+                            if (staged.length() != expectedSize || hashFile(staged) != expectedHash) {
+                                throw IOException("image_asset_content_mismatch:$id")
+                            }
+                            attachments.add(BackupAttachmentSource(path, mimeType, staged))
+                        }
+                    }
+                    attachments
+                }
+            }
+
+        private fun deleteTree(file: File) {
+            if (!file.exists()) return
+            if (file.isDirectory) file.listFiles()?.forEach(::deleteTree)
+            if (!file.delete()) throw IOException("cannot_delete_temporary_image_snapshot:${file.path}")
         }
 
         private fun countSnapshotTables(file: File): Map<String, Long> =
