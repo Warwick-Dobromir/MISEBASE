@@ -47,7 +47,7 @@ class RestoreBundleExecutor(
     ): Outcome<RestoreOutcome> = withContext(ioDispatcher) {
         if (!stagedImages.isDirectory) return@withContext failure("staged image directory is missing")
         try {
-            sanitizeIdentityState(databaseSource)
+            MigrationIdentitySanitizer.sanitize(databaseSource)
             verifyDatabase(databaseSource)
         } catch (e: Exception) {
             return@withContext failure("staged database validation failed: ${e.message}", e)
@@ -169,40 +169,6 @@ class RestoreBundleExecutor(
         )
         clearBundleJournal()
         null
-    }
-
-    /**
-     * The archive carries business data, never a device's local authentication cache.
-     * Delete server-derived identity snapshots and active sessions from the staged copy;
-     * the destination must re-authenticate and refresh authorization from its own backend.
-     */
-    private fun sanitizeIdentityState(file: File) {
-        val tables = listOf(
-            "active_identity_session",
-            "identity_role_permission",
-            "identity_membership_role",
-            "identity_invitation",
-            "identity_role",
-            "identity_membership",
-            "identity_store",
-            "identity_organization",
-            "identity_account",
-        )
-        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
-            db.beginTransaction()
-            try {
-                tables.forEach { table ->
-                    val exists = db.rawQuery(
-                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-                        arrayOf(table),
-                    ).use { it.moveToFirst() }
-                    if (exists) db.execSQL("DELETE FROM \"$table\"")
-                }
-                db.setTransactionSuccessful()
-            } finally {
-                db.endTransaction()
-            }
-        }
     }
 
     private fun directorySize(directory: File): Long =

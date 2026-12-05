@@ -158,6 +158,7 @@ class AutoBackupRunnerImpl
             backupId: String,
         ) {
             val (versionName, versionCode) = appVersion()
+            MigrationIdentitySanitizer.sanitize(snapshot.file)
             val attachments = imageAssetDao.listForBackup().map { asset ->
                 val file = imageFileStorage.resolve(asset.relativePath)?.takeIf { it.isFile }
                     ?: throw IOException("missing_image_asset:${asset.id}")
