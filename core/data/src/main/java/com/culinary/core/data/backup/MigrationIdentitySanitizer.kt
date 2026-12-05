@@ -2,6 +2,7 @@ package com.culinary.core.data.backup
 
 import android.database.sqlite.SQLiteDatabase
 import java.io.File
+import java.io.IOException
 
 /**
  * Removes device-local identity and authorization cache from a migration database copy.
@@ -35,6 +36,15 @@ internal object MigrationIdentitySanitizer {
             } finally {
                 db.endTransaction()
             }
+            db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { cursor ->
+                if (cursor.moveToFirst() && cursor.getInt(0) != 0) {
+                    throw IOException("identity sanitization WAL checkpoint was busy")
+                }
+            }
         }
+        val wal = File("${file.path}-wal")
+        if (wal.exists() && wal.length() > 0L) throw IOException("identity sanitization left a non-empty WAL")
+        wal.delete()
+        File("${file.path}-shm").delete()
     }
 }
