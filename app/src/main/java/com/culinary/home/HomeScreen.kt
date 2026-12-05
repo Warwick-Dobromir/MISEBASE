@@ -491,7 +491,12 @@ private fun PlanRow(
                     text = plan.title ?: plan.titleRes?.let { stringResource(it) }.orEmpty(),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (plan.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color =
+                        if (plan.completed) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                     maxLines = 2,
                     textDecoration = if (plan.completed) TextDecoration.LineThrough else TextDecoration.None,
                 )

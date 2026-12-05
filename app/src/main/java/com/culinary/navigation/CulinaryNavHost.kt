@@ -1363,7 +1363,7 @@ private fun NavHostController.resetToHomeIfRestored() {
     }
 }
 
-/** 进程级一次性标记；进程被杀后自然重置。 */
+/* 进程级一次性标记；进程被杀后自然重置。 */
 
 /** 制作模式返回详情页时携带的原始步骤序号（1 起）。 */
 private const val DETAIL_RETURN_STEP_KEY: String = "detailReturnStep"

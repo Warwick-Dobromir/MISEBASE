@@ -406,7 +406,12 @@ private fun NewConversationScreen(
             Text(
                 if (selectedPeople.size > 1) "创建群组" else "开始私聊",
                 style = MaterialTheme.typography.labelLarge,
-                color = if (canCreate) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color =
+                    if (canCreate) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 modifier =
                     Modifier
                         .clickable(enabled = canCreate, onClick = onCreate)
@@ -445,13 +450,23 @@ private fun ChatPersonRow(
                 Text(
                     meta,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (demo) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color =
+                        if (demo) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                 )
             }
             Text(
                 if (selected) "✓" else "＋",
                 style = MaterialTheme.typography.titleMedium,
-                color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color =
+                    if (selected) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 modifier = Modifier.padding(start = CulinarySpacing.md),
             )
         }
@@ -628,7 +643,11 @@ private fun MessageRow(
                 Modifier
                     .widthIn(max = 280.dp)
                     .background(
-                        if (isMine) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        if (isMine) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
                         RoundedCornerShape(14.dp),
                     ).padding(horizontal = 12.dp, vertical = 9.dp),
         ) {

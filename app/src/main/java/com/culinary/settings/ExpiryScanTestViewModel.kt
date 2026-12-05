@@ -71,7 +71,8 @@ class ExpiryScanTestViewModel
                                             calculateDefaultExpiryDate(
                                                 productionDate = batch.productionDate,
                                                 shelfLifeValue = archive.defaultShelfLifeValue ?: archive.shelfLifeDays,
-                                                shelfLifeUnit = archive.defaultShelfLifeUnit ?: DefaultShelfLifeUnit.DAY,
+                                                shelfLifeUnit =
+                                                    archive.defaultShelfLifeUnit ?: DefaultShelfLifeUnit.DAY,
                                             )
                                         } else {
                                             null

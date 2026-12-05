@@ -639,9 +639,19 @@ private fun PlanListGroup(
                             Modifier.weight(1f),
                             style =
                                 MaterialTheme.typography.bodyLarge.copy(
-                                    textDecoration = if (plan.completed) TextDecoration.LineThrough else TextDecoration.None,
+                                    textDecoration =
+                                        if (plan.completed) {
+                                            TextDecoration.LineThrough
+                                        } else {
+                                            TextDecoration.None
+                                        },
                                 ),
-                            color = if (plan.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            color =
+                                if (plan.completed) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
                             fontWeight = FontWeight.Medium,
                         )
                         if (!plan.completed && plan.metadata.time.isNotBlank() && plan.metadata.time != "不指定") {
@@ -655,7 +665,12 @@ private fun PlanListGroup(
                         Text(
                             plan.statusLabel(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (plan.completed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color =
+                                    if (plan.completed) {
+                                        MaterialTheme.colorScheme.secondary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                         )
                     }
                     val info =
@@ -1439,7 +1454,12 @@ fun PlanDetailRoute(
                 )
                 Text(
                     plan.statusLabel(),
-                    color = if (plan.completed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                    color =
+                        if (plan.completed) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
