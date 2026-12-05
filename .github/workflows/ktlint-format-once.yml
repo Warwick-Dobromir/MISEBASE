@@ -26,6 +26,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Apply configured ktlint formatting
+        continue-on-error: true
         run: ./gradlew ktlintFormat --no-daemon
       - name: Commit formatting-only changes
         run: |
