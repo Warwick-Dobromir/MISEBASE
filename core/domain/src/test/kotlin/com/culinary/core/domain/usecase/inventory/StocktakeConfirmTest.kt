@@ -108,7 +108,7 @@ class StocktakeConfirmTest {
             assertThat(inbound.operationQuantity).isEqualTo(3.0)
             assertThat(inbound.operationUnitSymbol).isEqualTo(piece.symbol)
             assertThat(outbound.operationQuantity).isEqualTo(-3.0)
-            assertThat(outbound.operationUnitSymbol).isEqualTo(Piece.symbol)
+            assertThat(outbound.operationUnitSymbol).isEqualTo(piece.symbol)
         }
 
     @Test
