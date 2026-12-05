@@ -9,6 +9,7 @@ import com.culinary.core.common.Outcome
 import com.culinary.core.data.backup.BackupArchiveVerifier
 import com.culinary.core.data.backup.RestoreBundleExecutor
 import com.culinary.core.data.backup.RestorePrecheck
+import com.culinary.core.data.backup.isSafeArchivePath
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.domain.platform.AutoBackupRequest
 import com.culinary.core.domain.platform.AutoBackupRunResult
