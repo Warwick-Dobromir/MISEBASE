@@ -201,3 +201,44 @@ jobs:
             git commit -m "chore(database): export Room schema v26"
             git push origin HEAD:main
           fi
+
+  emulator-smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MISEBASE-debug-apk-${{ github.run_number }}
+          path: apk-artifact
+      - name: Install and launch signed APK on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -euo pipefail
+            APK="$(find apk-artifact -type f -name '*.apk' -print -quit)"
+            test -s "$APK"
+            adb install -r "$APK"
+            adb logcat -c
+            adb shell monkey -p com.culinary 1
+            PID=""
+            for attempt in $(seq 1 30); do
+              PID="$(adb shell pidof com.culinary | tr -d '\\r')"
+              if [ -n "$PID" ]; then
+                break
+              fi
+              sleep 1
+            done
+            test -n "$PID"
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F 'com.culinary'
+            if adb logcat -d --pid="$PID" | grep -q 'FATAL EXCEPTION'; then
+              adb logcat -d --pid="$PID"
+              exit 1
+            fi
+            echo "Signed MISEBASE APK installed and launched successfully on API 34 emulator."
