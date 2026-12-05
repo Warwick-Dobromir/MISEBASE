@@ -108,7 +108,7 @@ class SettingsMaintenance
          *
          * **成功后数据库连接保持关闭**：调用方必须重启应用再使用。
          */
-        suspend fun restoreBackup(input: InputStream): Outcome<RestoreArchiveResult> =
+        suspend fun restoreBackup(input: InputStream, acceptPartial: Boolean = false): Outcome<RestoreArchiveResult> =
             withContext(dispatchers.io) {
                 val archive =
                     try {
@@ -135,7 +135,7 @@ class SettingsMaintenance
                             RestorePrecheck(
                                 currentSchemaVersion = currentSchemaVersion(),
                                 testedMigrationSources = setOf(2, 3, 4, 5),
-                            ).check(manifest)
+                            ).check(manifest, acceptPartial = acceptPartial)
                     ) {
                         is Outcome.Success -> prechecked.value
                         is Outcome.Failure -> return@withContext prechecked

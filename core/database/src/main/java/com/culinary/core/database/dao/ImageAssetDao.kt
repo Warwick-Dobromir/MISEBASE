@@ -37,8 +37,4 @@ interface ImageAssetDao {
 
     @Query("SELECT COUNT(*) FROM image_asset")
     suspend fun count(): Int
-
-    /** Active image references included in portable exports. */
-    @Query("SELECT * FROM image_asset WHERE deleted_at IS NULL ORDER BY relative_path")
-    suspend fun listForBackup(): List<ImageAssetEntity>
 }

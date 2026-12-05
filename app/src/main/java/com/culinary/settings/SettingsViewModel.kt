@@ -147,16 +147,23 @@ class SettingsViewModel
             }
         }
 
-        /** 用户在确认弹窗点“覆盖并恢复”。 */
-        fun confirmRestore() {
+        /** 用户第一次确认恢复；PARTIAL 归档会进入额外确认。 */
+        fun confirmRestore() = performRestore(acceptPartial = false)
+
+        /** 用户第二次明确接受 PARTIAL 归档。 */
+        fun confirmPartialRestore() = performRestore(acceptPartial = true)
+
+        private fun performRestore(acceptPartial: Boolean) {
             val uri = pendingRestoreUri ?: return
-            _uiState.update { it.copy(showRestoreConfirm = false, restore = RestoreState.Running) }
+            _uiState.update {
+                it.copy(showRestoreConfirm = false, showPartialRestoreConfirm = false, restore = RestoreState.Running)
+            }
             viewModelScope.launch {
                 val result =
                     withContext(Dispatchers.IO) {
                         runCatching {
                             context.contentResolver.openInputStream(uri)?.use { input ->
-                                maintenance.restoreBackup(input)
+                                maintenance.restoreBackup(input, acceptPartial = acceptPartial)
                             }
                         }.getOrNull()
                     }
@@ -166,26 +173,39 @@ class SettingsViewModel
                             it.copy(
                                 restore = RestoreState.Failed(ErrorCode.FILE_001.value),
                                 selectedRestoreFileName = null,
+                                showPartialRestoreConfirm = false,
                             )
 
                         is Outcome.Success -> {
                             pendingRestoreUri = null
                             it.copy(
-                                restore =
-                                    RestoreState.Done(
-                                        backupVersionName = result.value.backupAppVersionName,
-                                        backupSchemaVersion = result.value.backupSchemaVersion,
-                                    ),
+                                restore = RestoreState.Done(
+                                    backupVersionName = result.value.backupAppVersionName,
+                                    backupSchemaVersion = result.value.backupSchemaVersion,
+                                ),
                                 selectedRestoreFileName = null,
+                                showPartialRestoreConfirm = false,
                                 restartRequired = true,
                             )
                         }
 
-                        is Outcome.Failure ->
-                            it.copy(
-                                restore = RestoreState.Failed(result.error.code.value),
-                                selectedRestoreFileName = null,
-                            )
+                        is Outcome.Failure -> {
+                            val needsPartialConfirmation =
+                                !acceptPartial &&
+                                    result.error.context["reason"]?.contains("PARTIAL") == true
+                            if (needsPartialConfirmation) {
+                                it.copy(
+                                    restore = RestoreState.Idle,
+                                    showPartialRestoreConfirm = true,
+                                )
+                            } else {
+                                it.copy(
+                                    restore = RestoreState.Failed(result.error.code.value),
+                                    selectedRestoreFileName = null,
+                                    showPartialRestoreConfirm = false,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -195,7 +215,7 @@ class SettingsViewModel
         fun cancelRestore() {
             pendingRestoreUri = null
             _uiState.update {
-                it.copy(showRestoreConfirm = false, selectedRestoreFileName = null)
+                it.copy(showRestoreConfirm = false, showPartialRestoreConfirm = false, selectedRestoreFileName = null)
             }
         }
 

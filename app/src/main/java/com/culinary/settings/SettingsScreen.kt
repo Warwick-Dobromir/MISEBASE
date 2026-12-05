@@ -188,6 +188,7 @@ fun SettingsRoute(
             onBackupClick = { backupLauncher.launch("MISEBASE-backup-${fileStamp()}.zip") },
             onRestoreClick = { restoreLauncher.launch(RESTORE_MIME_TYPES) },
             onConfirmRestore = viewModel::confirmRestore,
+            onConfirmPartialRestore = viewModel::confirmPartialRestore,
             onCancelRestore = viewModel::cancelRestore,
             onRestart = { restartApplication(context) },
             onExportDiagnostics = { diagnosticsLauncher.launch("MISEBASE-diagnostics-${fileStamp()}.txt") },
@@ -366,6 +367,7 @@ internal fun SettingsScreen(
     onBackupClick: () -> Unit,
     onRestoreClick: () -> Unit,
     onConfirmRestore: () -> Unit,
+    onConfirmPartialRestore: () -> Unit = {},
     onCancelRestore: () -> Unit,
     onRestart: () -> Unit,
     onExportDiagnostics: () -> Unit,
@@ -519,6 +521,18 @@ internal fun SettingsScreen(
             dismissLabel = stringResource(R.string.settings_cancel),
             destructive = true,
             onConfirm = onConfirmRestore,
+            onDismiss = onCancelRestore,
+        )
+    }
+
+    if (state.showPartialRestoreConfirm) {
+        ConfirmDialog(
+            title = "归档完整性需要额外确认",
+            message = "该归档标记为 PARTIAL，可能存在未包含的内容。继续恢复将覆盖当前数据库，请确认接受这一风险。",
+            confirmLabel = "仍然恢复",
+            dismissLabel = stringResource(R.string.settings_cancel),
+            destructive = true,
+            onConfirm = onConfirmPartialRestore,
             onDismiss = onCancelRestore,
         )
     }

@@ -21,6 +21,7 @@ data class SettingsUiState(
     val diagnosticsExport: DiagnosticsExportState = DiagnosticsExportState.Idle,
     val selectedRestoreFileName: String? = null,
     val showRestoreConfirm: Boolean = false,
+    val showPartialRestoreConfirm: Boolean = false,
     val restartRequired: Boolean = false,
     val showLicenses: Boolean = false,
     val seedStatus: KitchenSeedStatus? = null,

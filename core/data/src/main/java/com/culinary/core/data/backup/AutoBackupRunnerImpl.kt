@@ -2,7 +2,6 @@ package com.culinary.core.data.backup
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.database.sqlite.SQLiteDatabase
 import android.os.Build
 import android.os.Environment
 import com.culinary.core.common.AppLogger
@@ -10,8 +9,7 @@ import com.culinary.core.common.Clock
 import com.culinary.core.common.DispatcherProvider
 import com.culinary.core.common.IdGenerator
 import com.culinary.core.common.Outcome
-import com.culinary.core.data.file.ImageFileStorage
-import com.culinary.core.database.dao.ImageAssetDao
+import com.culinary.core.data.util.Sha256
 import com.culinary.core.database.dao.BackupRecordDao
 import com.culinary.core.database.entity.BackupRecordEntity
 import com.culinary.core.database.model.BackupKindDb
@@ -58,8 +56,6 @@ class AutoBackupRunnerImpl
         private val clock: Clock,
         private val idGenerator: IdGenerator,
         private val logger: AppLogger,
-        private val imageAssetDao: ImageAssetDao,
-        private val imageFileStorage: ImageFileStorage,
     ) : AutoBackupRunner {
         private val writer = BackupArchiveWriter(clock)
         private val verifier = BackupArchiveVerifier()
@@ -152,19 +148,12 @@ class AutoBackupRunnerImpl
             }
         }
 
-        private suspend fun writeArchive(
+        private fun writeArchive(
             target: File,
             snapshot: DatabaseSnapshot,
             backupId: String,
         ) {
             val (versionName, versionCode) = appVersion()
-            val attachments = imageAssetDao.listForBackup().map { asset ->
-                val file = imageFileStorage.resolve(asset.relativePath)?.takeIf { it.isFile }
-                    ?: throw IOException("missing_image_asset:${asset.id}")
-                if (file.length() != asset.byteSize) throw IOException("image_asset_size_mismatch:${asset.id}")
-                BackupAttachmentSource(asset.relativePath, asset.mimeType, file)
-            }
-            val counts = countSnapshotTables(snapshot.file)
             FileOutputStream(target).use { output ->
                 writer.write(
                     output = output,
@@ -174,8 +163,6 @@ class AutoBackupRunnerImpl
                     schemaVersion = snapshot.schemaVersion,
                     installId = installId(),
                     device = BackupDevice(Build.MANUFACTURER, Build.MODEL, Build.VERSION.SDK_INT),
-                    attachments = attachments,
-                    counts = counts,
                     backupId = backupId,
                 )
             }
@@ -208,7 +195,7 @@ class AutoBackupRunnerImpl
                     fileUri = archive.toURI().toString(),
                     createdAt = clock.now().toEpochMilli(),
                     sizeBytes = archive.length(),
-                    sha256 = hashFile(archive),
+                    sha256 = Sha256.of(archive.readBytes()),
                     schemaVersion = schemaVersion,
                     appVersionName = appVersion().first,
                     status = BackupStatusDb.VERIFIED,
@@ -218,37 +205,6 @@ class AutoBackupRunnerImpl
                 is Outcome.Success -> Outcome.success(recordId)
                 is Outcome.Failure -> written
             }
-        }
-
-        private fun countSnapshotTables(file: File): Map<String, Long> =
-            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
-                database.rawQuery(
-                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
-                    null,
-                ).use { cursor ->
-                    buildMap {
-                        while (cursor.moveToNext()) {
-                            val table = cursor.getString(0)
-                            val escaped = table.replace("\"", "\"\"")
-                            database.rawQuery("SELECT COUNT(*) FROM \"$escaped\"", null).use { count ->
-                                if (count.moveToFirst()) put(table, count.getLong(0))
-                            }
-                        }
-                    }
-                }
-            }
-
-        private fun hashFile(file: File): String {
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    digest.update(buffer, 0, count)
-                }
-            }
-            return digest.digest().joinToString("") { "%02x".format(it) }
         }
 
         private fun snapshotFailure(
