@@ -17,6 +17,7 @@ data class BackupManifest(
     val totals: BackupTotals,
     val integrity: BackupIntegrity,
     val warnings: List<BackupWarning> = emptyList(),
+    @SerialName("identity_policy") val identityPolicy: String = "EXCLUDE_LOCAL_AUTH_STATE",
     val encryption: BackupEncryption? = null,
 ) {
     companion object {
