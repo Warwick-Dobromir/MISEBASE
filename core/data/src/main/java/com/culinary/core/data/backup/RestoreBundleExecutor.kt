@@ -135,7 +135,7 @@ class RestoreBundleExecutor(
                         hadImages,
                         imageBackupComplete,
                     )
-                    return@withContext failure("database restore failed; recovery required")
+                    return@withContext failure("database restore failed; recovery required", code = ErrorCode.BACKUP_004)
                 }
                 clearBundleJournal()
                 return@withContext restored
@@ -198,6 +198,7 @@ class RestoreBundleExecutor(
                     if (complete) "bundle restore failed and was rolled back: ${e.message}"
                     else "bundle restore and rollback failed; recovery required: ${e.message}",
                     e,
+                    if (complete) ErrorCode.BACKUP_003 else ErrorCode.BACKUP_004,
                 )
             }
         } finally {
@@ -485,8 +486,12 @@ class RestoreBundleExecutor(
         AtomicFiles.fsyncDirectory(restoreRoot)
     }
 
-    private fun failure(message: String, cause: Throwable? = null): Outcome<Nothing> =
-        Outcome.failure(CulinaryError.Transfer(message, ErrorCode.BACKUP_004, cause = cause))
+    private fun failure(
+        message: String,
+        cause: Throwable? = null,
+        code: ErrorCode = ErrorCode.BACKUP_003,
+    ): Outcome<Nothing> =
+        Outcome.failure(CulinaryError.Transfer(message, code, cause = cause))
 
     private companion object {
         const val RESTORE_DIRECTORY = "restore"
