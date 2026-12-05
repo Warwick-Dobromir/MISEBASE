@@ -218,10 +218,11 @@ class CulinaryDatabaseMigrationTest {
                 assertTrue("ingredient_status" in columns)
                 assertTrue("source_revision" in columns)
             }
-            db.query(
-                "SELECT version_no, name, ingredient_status, source_revision, status " +
-                    "FROM ingredient_version WHERE ingredient_id = 'migration-ingredient'",
-            ).use { cursor ->
+            db
+                .query(
+                    "SELECT version_no, name, ingredient_status, source_revision, status " +
+                        "FROM ingredient_version WHERE ingredient_id = 'migration-ingredient'",
+                ).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(1, cursor.getInt(0))
                 assertEquals("迁移食材", cursor.getString(1))
@@ -232,7 +233,6 @@ class CulinaryDatabaseMigrationTest {
             assertIntegrity(db)
         }
     }
-
 
     @Test
     fun migratesFullDatabaseHistoryToV23AndCreatesStudioIdentityAndChatSchema() {

@@ -72,13 +72,64 @@ class ChatDaoAccessScopeTest {
                     ),
                 )
 
-                val conversations = listOf(
-                    ChatConversationEntity("direct", "DIRECT", null, null, null, "account-1", 1, 1, "direct-key"),
-                    ChatConversationEntity("org-a-global", "WORKSPACE_GROUP", "Org A", "org-a", null, "account-1", 1, 1, null),
-                    ChatConversationEntity("org-a-store-a", "WORKSPACE_GROUP", "Store A", "org-a", "store-a", "account-1", 1, 1, null),
-                    ChatConversationEntity("org-a-store-b", "WORKSPACE_GROUP", "Store B", "org-a", "store-b", "account-1", 1, 1, null),
-                    ChatConversationEntity("org-b-store-b2", "WORKSPACE_GROUP", "Org B", "org-b", "store-b2", "account-1", 1, 1, null),
-                )
+                val conversations =
+                    listOf(
+                        ChatConversationEntity(
+                            "direct",
+                            "DIRECT",
+                            null,
+                            null,
+                            null,
+                            "account-1",
+                            1,
+                            1,
+                            "direct-key",
+                        ),
+                        ChatConversationEntity(
+                            "org-a-global",
+                            "WORKSPACE_GROUP",
+                            "Org A",
+                            "org-a",
+                            null,
+                            "account-1",
+                            1,
+                            1,
+                            null,
+                        ),
+                        ChatConversationEntity(
+                            "org-a-store-a",
+                            "WORKSPACE_GROUP",
+                            "Store A",
+                            "org-a",
+                            "store-a",
+                            "account-1",
+                            1,
+                            1,
+                            null,
+                        ),
+                        ChatConversationEntity(
+                            "org-a-store-b",
+                            "WORKSPACE_GROUP",
+                            "Store B",
+                            "org-a",
+                            "store-b",
+                            "account-1",
+                            1,
+                            1,
+                            null,
+                        ),
+                        ChatConversationEntity(
+                            "org-b-store-b2",
+                            "WORKSPACE_GROUP",
+                            "Org B",
+                            "org-b",
+                            "store-b2",
+                            "account-1",
+                            1,
+                            1,
+                            null,
+                        ),
+                    )
                 conversations.forEach { conversation ->
                     chatDao.insertConversation(conversation)
                     chatDao.insertParticipants(
@@ -101,22 +152,28 @@ class ChatDaoAccessScopeTest {
                     ),
                 )
 
-                val storeAConversationIds = chatDao.observeConversations("account-1", "org-a", "store-a")
-                    .first()
-                    .map { it.conversation.conversationId }
-                    .toSet()
+                val storeAConversationIds =
+                    chatDao
+                        .observeConversations("account-1", "org-a", "store-a")
+                        .first()
+                        .map { it.conversation.conversationId }
+                        .toSet()
                 assertEquals(setOf("direct", "org-a-global", "org-a-store-a"), storeAConversationIds)
 
-                val storeBConversationIds = chatDao.observeConversations("account-1", "org-a", "store-b")
-                    .first()
-                    .map { it.conversation.conversationId }
-                    .toSet()
+                val storeBConversationIds =
+                    chatDao
+                        .observeConversations("account-1", "org-a", "store-b")
+                        .first()
+                        .map { it.conversation.conversationId }
+                        .toSet()
                 assertEquals(setOf("direct", "org-a-global"), storeBConversationIds)
 
-                val otherOrganizationIds = chatDao.observeConversations("account-1", "org-b", "store-b2")
-                    .first()
-                    .map { it.conversation.conversationId }
-                    .toSet()
+                val otherOrganizationIds =
+                    chatDao
+                        .observeConversations("account-1", "org-b", "store-b2")
+                        .first()
+                        .map { it.conversation.conversationId }
+                        .toSet()
                 assertEquals(setOf("direct"), otherOrganizationIds)
 
                 identityDao.putMemberships(
@@ -133,22 +190,26 @@ class ChatDaoAccessScopeTest {
                     ),
                 )
 
-                val afterLeaving = chatDao.observeConversations("account-1", "org-a", "store-a")
-                    .first()
-                    .map { it.conversation.conversationId }
-                    .toSet()
+                val afterLeaving =
+                    chatDao
+                        .observeConversations("account-1", "org-a", "store-a")
+                        .first()
+                        .map { it.conversation.conversationId }
+                        .toSet()
                 assertEquals(setOf("direct"), afterLeaving)
 
-                val hiddenGroupMessages = chatDao.observeMessages(
-                    conversationId = "org-a-global",
-                    accountId = "account-1",
-                    organizationId = "org-a",
-                    storeId = "store-a",
-                ).first()
+                val hiddenGroupMessages =
+                    chatDao
+                        .observeMessages(
+                            conversationId = "org-a-global",
+                            accountId = "account-1",
+                            organizationId = "org-a",
+                            storeId = "store-a",
+                        ).first()
                 assertTrue(hiddenGroupMessages.isEmpty())
                 assertNotNull("Group history remains stored after membership ends", chatDao.message("history-1"))
             } finally {
                 database.close()
             }
-    }
+        }
 }
