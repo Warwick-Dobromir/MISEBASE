@@ -5,16 +5,28 @@ import com.culinary.core.common.ErrorCode
 import com.culinary.core.common.Outcome
 import com.culinary.core.data.util.Sha256
 import java.io.ByteArrayOutputStream
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /** Streaming ZIP verifier with strict manifest/checksum/payload set equality. */
 @Suppress("ReturnCount", "TooGenericExceptionCaught", "LongMethod")
-class BackupArchiveVerifier {
+class BackupArchiveVerifier(
+    private val maxArchiveBytes: Long = MAX_ARCHIVE_BYTES,
+) {
+    init {
+        require(maxArchiveBytes > 0L)
+    }
+
     fun verify(input: InputStream): Outcome<BackupManifest> =
         try {
-            ZipInputStream(input).use { verifyZip(it) }
+            val boundedInput = BoundedInputStream(input, maxArchiveBytes)
+            ZipInputStream(boundedInput).use { zip ->
+                val result = verifyZip(zip)
+                if (result is Outcome.Success) boundedInput.drainRemaining()
+                result
+            }
         } catch (e: ArchiveException) {
             fail(e.message ?: "invalid archive")
         } catch (e: Exception) {
@@ -99,6 +111,10 @@ class BackupArchiveVerifier {
             count++
             if (count > MAX_ENTRIES) throw ArchiveException("too many entries")
             zip.closeEntry()
+            val compressedSize = entry.compressedSize
+            if (size > 0L && (compressedSize <= 0L || size > compressedSize * MAX_COMPRESSION_RATIO)) {
+                throw ArchiveException("compression ratio exceeds limit for $path")
+            }
             entry = zip.nextEntry
         }
         if (seen != expected.keys) return fail("archive payload file set mismatch")
@@ -150,10 +166,6 @@ class BackupArchiveVerifier {
         val sha256: String,
     )
 
-    private class ArchiveException(
-        message: String,
-    ) : Exception(message)
-
     private fun fail(
         reason: String,
         code: ErrorCode = ErrorCode.BACKUP_001,
@@ -169,6 +181,8 @@ class BackupArchiveVerifier {
     private companion object {
         const val MAX_ENTRIES = 10_000
         const val MAX_TOTAL_BYTES = 1L * 1024 * 1024 * 1024
+        const val MAX_ARCHIVE_BYTES = MAX_TOTAL_BYTES + 32L * 1024 * 1024
+        const val MAX_COMPRESSION_RATIO = 1_000L
         const val MAX_SINGLE_FILE_BYTES = 1L * 1024 * 1024 * 1024
         const val MAX_HEADER_BYTES = 2 * 1024 * 1024
         const val MAX_CHECKSUM_BYTES = 4 * 1024 * 1024
@@ -187,4 +201,47 @@ internal fun isSafeArchivePath(path: String): Boolean {
         return false
     }
     return path.split('/').all { it.isNotBlank() && it != "." && it != ".." }
+}
+
+
+private class ArchiveException(
+    message: String,
+) : Exception(message)
+
+/** Counts the complete compressed input, including ZIP directory/trailing bytes. */
+private class BoundedInputStream(
+    input: InputStream,
+    private val limit: Long,
+) : FilterInputStream(input) {
+    private var bytesRead = 0L
+
+    override fun read(): Int {
+        val value = super.read()
+        if (value >= 0) account(1)
+        return value
+    }
+
+    override fun read(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int {
+        val count = super.read(buffer, offset, length)
+        if (count > 0) account(count)
+        return count
+    }
+
+    fun drainRemaining() {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (read(buffer) >= 0) {
+            // Drain bytes not consumed by ZipInputStream so the whole archive is size-bounded.
+        }
+    }
+
+    private fun account(count: Int) {
+        if (count.toLong() > limit - bytesRead) {
+            throw ArchiveException("compressed archive size exceeds limit")
+        }
+        bytesRead += count
+    }
 }

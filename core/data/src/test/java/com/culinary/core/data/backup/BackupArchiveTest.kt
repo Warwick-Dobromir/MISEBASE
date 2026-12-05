@@ -2,6 +2,7 @@ package com.culinary.core.data.backup
 
 import com.culinary.core.common.Clock
 import com.culinary.core.common.Outcome
+import com.culinary.core.data.util.Sha256
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -149,6 +150,196 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `rejects an archive above the compressed input size limit`() {
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+
+        val result =
+            BackupArchiveVerifier(maxArchiveBytes = output.size().toLong() - 1L)
+                .verify(ByteArrayInputStream(output.toByteArray()))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("compressed archive size")
+    }
+
+    @Test
+    fun `rejects a zip bomb with an extreme compression ratio`() {
+        val database = temporaryFolder.newFile("high-ratio.db").apply {
+            writeBytes(ByteArray(16 * 1024 * 1024))
+        }
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = database,
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+
+        val result = verifier.verify(ByteArrayInputStream(output.toByteArray()))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("compression ratio")
+    }
+
+    @Test
+    fun `rejects a manifest payload declared above the single file limit`() {
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+        val oversized =
+            rewriteManifest(output.toByteArray()) { manifest ->
+                manifest.copy(
+                    database = listOf(
+                        manifest.database.single().copy(sizeBytes = 1L * 1024 * 1024 * 1024 + 1L),
+                    ),
+                )
+            }
+
+        val result = verifier.verify(ByteArrayInputStream(oversized))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("single-file size limit")
+    }
+
+    @Test
+    fun `rejects duplicate paths declared in the manifest`() {
+        val image = temporaryFolder.newFile("duplicate.webp").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+            attachments = listOf(BackupAttachmentSource("images/0a/duplicate.webp", "image/webp", image)),
+        )
+        val duplicate =
+            rewriteManifest(output.toByteArray()) { manifest ->
+                manifest.copy(attachments = manifest.attachments + manifest.attachments.single())
+            }
+
+        val result = verifier.verify(ByteArrayInputStream(duplicate))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("duplicate manifest path")
+    }
+
+    @Test
+    fun `rejects an archive with a missing image payload`() {
+        val image = temporaryFolder.newFile("missing.webp").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+            attachments = listOf(BackupAttachmentSource("images/0a/missing.webp", "image/webp", image)),
+        )
+        val missing =
+            rebuild(output.toByteArray()) { entries ->
+                entries.remove("images/0a/missing.webp")
+            }
+
+        val result = verifier.verify(ByteArrayInputStream(missing))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("payload file set mismatch")
+    }
+
+    @Test
+    fun `rejects an unsafe path in an actual zip entry`() {
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+        val unsafe =
+            rebuild(output.toByteArray()) { entries ->
+                val database = requireNotNull(entries.remove(BackupLayout.DATABASE_FILE))
+                entries["../escape.db"] = database
+            }
+
+        val result = verifier.verify(ByteArrayInputStream(unsafe))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("unsafe entry")
+    }
+
+    @Test
+    fun `rejects an unsupported archive format version`() {
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+        val unsupported =
+            rewriteManifest(output.toByteArray()) { manifest ->
+                manifest.copy(formatVersion = 99)
+            }
+
+        val result = verifier.verify(ByteArrayInputStream(unsupported))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.code.value).isEqualTo("CUL-BACKUP-002")
+    }
+
+    @Test
+    fun `rejects manifest total bytes that disagree with payloads`() {
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+        val mismatch =
+            rewriteManifest(output.toByteArray()) { manifest ->
+                manifest.copy(totals = manifest.totals.copy(totalBytes = manifest.totals.totalBytes + 1L))
+            }
+
+        val result = verifier.verify(ByteArrayInputStream(mismatch))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("total_bytes mismatch")
+    }
+
+    @Test
     fun `rejects an archive without a manifest`() {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
@@ -162,6 +353,24 @@ class BackupArchiveTest {
         assertThat(result).isInstanceOf(Outcome.Failure::class.java)
         assertThat((result as Outcome.Failure).error.code.value).isEqualTo("CUL-BACKUP-001")
     }
+
+    private fun rewriteManifest(
+        archive: ByteArray,
+        transform: (BackupManifest) -> BackupManifest,
+    ): ByteArray =
+        rebuild(archive) { entries ->
+            val current =
+                BackupJson.decodeFromString(
+                    BackupManifest.serializer(),
+                    requireNotNull(entries[BackupLayout.MANIFEST_JSON]).decodeToString(),
+                )
+            val bytes =
+                BackupJson
+                    .encodeToString(BackupManifest.serializer(), transform(current))
+                    .toByteArray(Charsets.UTF_8)
+            entries[BackupLayout.MANIFEST_JSON] = bytes
+            entries[BackupLayout.MANIFEST_SHA256] = Sha256.of(bytes).toByteArray(Charsets.US_ASCII)
+        }
 
     private fun rebuildStored(archive: ByteArray): ByteArray {
         val entries = LinkedHashMap<String, ByteArray>()
