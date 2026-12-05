@@ -122,8 +122,14 @@ class RestoreBundleExecutor(
             ).restoreDatabaseFile(databaseSource, restoreId, barrierAlreadyHeld = true)
 
             if (restored is Outcome.Failure) {
+                val databaseJournalRead = databaseJournalStore.read()
+                val databaseJournal = when (databaseJournalRead) {
+                    is Outcome.Success -> databaseJournalRead.value
+                    is Outcome.Failure -> null
+                }
                 val databaseNeedsRecovery =
-                    (databaseJournalStore.read() as? Outcome.Success)?.value?.phase == RestorePhase.RECOVERY_REQUIRED
+                    databaseJournalRead is Outcome.Failure && databaseJournalRead.error.code != ErrorCode.NF_001 ||
+                        databaseJournal?.phase == RestorePhase.RECOVERY_REQUIRED
                 val assetsRestored = rollbackImages(rollbackImagesDir, hadImages, imageBackupComplete)
                 if (databaseNeedsRecovery || !assetsRestored) {
                     holdBarrierForRecovery = true
@@ -246,7 +252,14 @@ class RestoreBundleExecutor(
         }
 
         val rollbackDb = File(journal.databaseRollbackPath)
-        val databasePhase = (databaseJournalStore.read() as? Outcome.Success)?.value?.phase
+        val databaseJournalRead = databaseJournalStore.read()
+        if (databaseJournalRead is Outcome.Failure && databaseJournalRead.error.code != ErrorCode.NF_001) {
+            return@withContext "database restore journal is unreadable; recovery required"
+        }
+        val databasePhase = when (databaseJournalRead) {
+            is Outcome.Success -> databaseJournalRead.value.phase
+            is Outcome.Failure -> null
+        }
         val databaseJournalIndicatesReplacement =
             databasePhase == RestorePhase.DB_MOVED_ASIDE ||
                 databasePhase == RestorePhase.DB_INSTALLED ||
