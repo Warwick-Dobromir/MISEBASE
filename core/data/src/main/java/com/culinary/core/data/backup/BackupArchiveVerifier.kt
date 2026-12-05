@@ -14,9 +14,11 @@ import java.util.zip.ZipInputStream
 @Suppress("ReturnCount", "TooGenericExceptionCaught", "LongMethod")
 class BackupArchiveVerifier(
     private val maxArchiveBytes: Long = MAX_ARCHIVE_BYTES,
+    private val maxTotalBytes: Long = MAX_TOTAL_BYTES,
 ) {
     init {
         require(maxArchiveBytes > 0L)
+        require(maxTotalBytes > 0L)
     }
 
     fun verify(input: InputStream): Outcome<BackupManifest> =
@@ -102,7 +104,7 @@ class BackupArchiveVerifier(
                 if (n < 0) break
                 size += n
                 totalBytes += n
-                if (totalBytes > MAX_TOTAL_BYTES) throw ArchiveException("archive too large")
+                if (totalBytes > maxTotalBytes) throw ArchiveException("archive too large")
                 digest.update(buffer, 0, n)
             }
             val actual = digest.digest().joinToString("") { "%02x".format(it) }

@@ -340,6 +340,128 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `rejects payloads above the total uncompressed size limit`() {
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+
+        val result =
+            BackupArchiveVerifier(maxTotalBytes = 64L)
+                .verify(ByteArrayInputStream(output.toByteArray()))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("archive too large")
+    }
+
+    @Test
+    fun `rejects a payload whose actual file size differs from the manifest`() {
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+        val mismatch =
+            rewriteManifest(output.toByteArray()) { manifest ->
+                manifest.copy(
+                    database = listOf(
+                        manifest.database.single().copy(sizeBytes = manifest.database.single().sizeBytes + 1L),
+                    ),
+                )
+            }
+
+        val result = verifier.verify(ByteArrayInputStream(mismatch))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("size mismatch")
+    }
+
+    @Test
+    fun `rejects a tampered image attachment even when zip crc is recalculated`() {
+        val image = temporaryFolder.newFile("tampered.webp").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+            attachments = listOf(BackupAttachmentSource("images/0a/tampered.webp", "image/webp", image)),
+        )
+        val tampered =
+            rebuild(output.toByteArray()) { entries ->
+                entries.getValue("images/0a/tampered.webp")[0] = 9
+            }
+
+        val result = verifier.verify(ByteArrayInputStream(tampered))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("hash mismatch")
+    }
+
+    @Test
+    fun `rejects duplicate names in actual zip local and central entries`() {
+        val first = temporaryFolder.newFile("first.webp").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val second = temporaryFolder.newFile("second.webp").apply { writeBytes(byteArrayOf(4, 5, 6)) }
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+            attachments = listOf(
+                BackupAttachmentSource("images/0a/a.webp", "image/webp", first),
+                BackupAttachmentSource("images/0a/b.webp", "image/webp", second),
+            ),
+        )
+        val duplicate = duplicateZipEntryPath(output.toByteArray(), "images/0a/b.webp", "images/0a/a.webp")
+
+        val result = verifier.verify(ByteArrayInputStream(duplicate))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("duplicate ZIP path")
+    }
+
+    @Test
+    fun `rejects manifest file count that disagrees with payloads`() {
+        val output = ByteArrayOutputStream()
+        writer.write(
+            output = output,
+            databaseFile = databaseFile(128),
+            appVersionName = "0.1.0",
+            appVersionCode = 100,
+            schemaVersion = 1,
+            installId = "install-1",
+            device = BackupDevice("Google", "Pixel", 36),
+        )
+        val mismatch =
+            rewriteManifest(output.toByteArray()) { manifest ->
+                manifest.copy(totals = manifest.totals.copy(fileCount = manifest.totals.fileCount + 1))
+            }
+
+        val result = verifier.verify(ByteArrayInputStream(mismatch))
+
+        assertThat(result).isInstanceOf(Outcome.Failure::class.java)
+        assertThat((result as Outcome.Failure).error.context["reason"]).contains("file_count mismatch")
+    }
+
+    @Test
     fun `rejects an archive without a manifest`() {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
@@ -353,6 +475,38 @@ class BackupArchiveTest {
         assertThat(result).isInstanceOf(Outcome.Failure::class.java)
         assertThat((result as Outcome.Failure).error.code.value).isEqualTo("CUL-BACKUP-001")
     }
+
+    private fun duplicateZipEntryPath(
+        archive: ByteArray,
+        oldName: String,
+        newName: String,
+    ): ByteArray {
+        val oldBytes = oldName.toByteArray(Charsets.UTF_8)
+        val newBytes = newName.toByteArray(Charsets.UTF_8)
+        require(oldBytes.size == newBytes.size)
+        val result = archive.copyOf()
+        var replaced = 0
+        for (offset in 0..(result.size - oldBytes.size)) {
+            if (!result.copyOfRange(offset, offset + oldBytes.size).contentEquals(oldBytes)) continue
+            val isLocalHeader = offset >= 30 && littleEndianInt(result, offset - 30) == 0x04034b50
+            val isCentralHeader = offset >= 46 && littleEndianInt(result, offset - 46) == 0x02014b50
+            if (isLocalHeader || isCentralHeader) {
+                newBytes.copyInto(result, offset)
+                replaced++
+            }
+        }
+        check(replaced == 2) { "expected to rewrite two ZIP entry names, rewrote $replaced" }
+        return result
+    }
+
+    private fun littleEndianInt(
+        bytes: ByteArray,
+        offset: Int,
+    ): Int =
+        (bytes[offset].toInt() and 0xff) or
+            ((bytes[offset + 1].toInt() and 0xff) shl 8) or
+            ((bytes[offset + 2].toInt() and 0xff) shl 16) or
+            ((bytes[offset + 3].toInt() and 0xff) shl 24)
 
     private fun rewriteManifest(
         archive: ByteArray,
