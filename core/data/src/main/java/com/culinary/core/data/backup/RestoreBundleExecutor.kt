@@ -186,7 +186,7 @@ class RestoreBundleExecutor(
             ).recoverIfInterrupted()
             return@withContext when (legacyRecovery) {
                 is Outcome.Success -> null
-                is Outcome.Failure -> legacyRecovery.error.message
+                is Outcome.Failure -> legacyRecovery.error.code.value
             }
         }
         val journal = try {
