@@ -7,6 +7,7 @@ import com.culinary.core.common.Outcome
 import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.CulinaryDatabaseCallback
 import com.culinary.core.database.entity.ActiveIdentitySessionEntity
+import com.culinary.core.database.entity.AppMetadataEntity
 import com.culinary.core.database.entity.IdentityAccountEntity
 import com.culinary.core.database.entity.IdentityInvitationEntity
 import com.culinary.core.database.entity.IdentityMembershipEntity
@@ -289,6 +290,13 @@ class SyntheticMigrationArchiveTest {
                 ),
             )
 
+            database.appMetadataDao().put(
+                AppMetadataEntity(key = "install_id", value = "SYNTHETIC-DEVICE-INSTALL-ID", updatedAt = now),
+            )
+            database.appMetadataDao().put(
+                AppMetadataEntity(key = "last_backup_at", value = now.toString(), updatedAt = now),
+            )
+
             val identity = database.identityDao()
             identity.putAccount(
                 IdentityAccountEntity(
@@ -480,6 +488,9 @@ class SyntheticMigrationArchiveTest {
                 assertThat(countRows(restored, "inventory_ledger")).isEqualTo(1L)
                 assertThat(countRows(restored, "storage_location")).isEqualTo(2L)
                 assertThat(countRows(restored, "image_asset")).isEqualTo(1L)
+                assertThat(countRows(restored, "app_metadata")).isEqualTo(1L)
+                assertThat(countMetadataKey(restored, "install_id")).isEqualTo(0L)
+                assertThat(countMetadataKey(restored, "last_backup_at")).isEqualTo(1L)
                 assertThat(countRows(restored, "identity_account")).isEqualTo(1L)
                 assertThat(countRows(restored, "identity_organization")).isEqualTo(1L)
                 assertThat(countRows(restored, "identity_store")).isEqualTo(1L)
@@ -514,6 +525,15 @@ class SyntheticMigrationArchiveTest {
                     }
                 }
             }
+        }
+
+    private fun countMetadataKey(
+        database: SQLiteDatabase,
+        key: String,
+    ): Long =
+        database.rawQuery("SELECT COUNT(*) FROM app_metadata WHERE key = ?", arrayOf(key)).use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getLong(0)
         }
 
     private fun countRows(

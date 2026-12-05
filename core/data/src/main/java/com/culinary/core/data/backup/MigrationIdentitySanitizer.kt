@@ -19,6 +19,7 @@ import java.io.IOException
  */
 internal object MigrationIdentitySanitizer {
     private val deviceLocalTables = listOf("active_identity_session")
+    private val deviceLocalMetadataKeys = mapOf("app_metadata" to listOf("install_id"))
 
     fun sanitize(file: File) {
         require(file.isFile) { "migration database file is missing" }
@@ -26,13 +27,14 @@ internal object MigrationIdentitySanitizer {
             db.beginTransaction()
             try {
                 deviceLocalTables.forEach { table ->
-                    val exists =
-                        db
-                            .rawQuery(
-                                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-                                arrayOf(table),
-                            ).use { it.moveToFirst() }
-                    if (exists) db.execSQL("DELETE FROM \"$table\"")
+                    if (tableExists(db, table)) db.execSQL("DELETE FROM \"$table\"")
+                }
+                deviceLocalMetadataKeys.forEach { (table, keys) ->
+                    if (tableExists(db, table)) {
+                        keys.forEach { key ->
+                            db.execSQL("DELETE FROM \"$table\" WHERE key = ?", arrayOf(key))
+                        }
+                    }
                 }
                 db.setTransactionSuccessful()
             } finally {
@@ -49,4 +51,14 @@ internal object MigrationIdentitySanitizer {
         wal.delete()
         File("${file.path}-shm").delete()
     }
+
+    private fun tableExists(
+        database: SQLiteDatabase,
+        table: String,
+    ): Boolean =
+        database
+            .rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                arrayOf(table),
+            ).use { it.moveToFirst() }
 }

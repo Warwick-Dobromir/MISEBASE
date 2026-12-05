@@ -274,6 +274,7 @@ class AutoBackupRunnerImplTest {
             val verified =
                 BackupArchiveVerifier().verify(archive.inputStream()) as Outcome.Success
             assertThat(verified.value.attachments.map { it.path }).containsExactly(stored.relativePath)
+            Unit
         }
 
     @Test
