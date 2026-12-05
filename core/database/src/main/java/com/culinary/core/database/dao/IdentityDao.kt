@@ -47,7 +47,8 @@ interface IdentityDao {
     @Query("SELECT * FROM identity_invitation ORDER BY created_at DESC")
     suspend fun invitations(): List<IdentityInvitationEntity>
 
-    @Query("""
+    @Query(
+        """
         SELECT EXISTS(
             SELECT 1 FROM identity_membership m
             INNER JOIN identity_organization o ON o.organization_id = m.organization_id
@@ -56,10 +57,15 @@ interface IdentityDao {
               AND m.status = 'ACTIVE'
               AND o.status = 'ACTIVE'
         )
-    """)
-    suspend fun hasActiveOrganizationMembership(accountId: String, organizationId: String): Boolean
+    """,
+    )
+    suspend fun hasActiveOrganizationMembership(
+        accountId: String,
+        organizationId: String,
+    ): Boolean
 
-    @Query("""
+    @Query(
+        """
         SELECT EXISTS(
             SELECT 1 FROM identity_membership m
             INNER JOIN identity_organization o ON o.organization_id = m.organization_id
@@ -76,25 +82,38 @@ interface IdentityDao {
                     AND selected_store.status = 'ACTIVE'
               ))
         )
-    """)
-    suspend fun hasActiveMembership(accountId: String, organizationId: String, storeId: String?): Boolean
+    """,
+    )
+    suspend fun hasActiveMembership(
+        accountId: String,
+        organizationId: String,
+        storeId: String?,
+    ): Boolean
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putAccount(value: IdentityAccountEntity)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putOrganizations(values: List<IdentityOrganizationEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putStores(values: List<IdentityStoreEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putMemberships(values: List<IdentityMembershipEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putRoles(values: List<IdentityRoleEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putMembershipRoles(values: List<IdentityMembershipRoleEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putRolePermissions(values: List<IdentityRolePermissionEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putInvitations(values: List<IdentityInvitationEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putSession(value: ActiveIdentitySessionEntity)
 
@@ -102,24 +121,35 @@ interface IdentityDao {
         "UPDATE active_identity_session SET organization_id = :organizationId, " +
             "store_id = :storeId WHERE session_key = 'active'",
     )
-    suspend fun updateWorkspace(organizationId: String, storeId: String?)
+    suspend fun updateWorkspace(
+        organizationId: String,
+        storeId: String?,
+    )
 
     @Query("DELETE FROM active_identity_session WHERE session_key = 'active'")
     suspend fun deleteSession()
+
     @Query("DELETE FROM identity_role_permission")
     suspend fun deleteRolePermissions()
+
     @Query("DELETE FROM identity_membership_role")
     suspend fun deleteMembershipRoles()
+
     @Query("DELETE FROM identity_invitation")
     suspend fun deleteInvitations()
+
     @Query("DELETE FROM identity_role")
     suspend fun deleteRoles()
+
     @Query("DELETE FROM identity_membership")
     suspend fun deleteMemberships()
+
     @Query("DELETE FROM identity_store")
     suspend fun deleteStores()
+
     @Query("DELETE FROM identity_organization")
     suspend fun deleteOrganizations()
+
     @Query("DELETE FROM identity_account")
     suspend fun deleteAccounts()
 }

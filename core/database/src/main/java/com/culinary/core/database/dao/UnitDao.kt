@@ -31,7 +31,10 @@ interface UnitDao {
     suspend fun update(unit: UnitEntity)
 
     @Query("UPDATE unit SET is_active = :active WHERE id = :id")
-    suspend fun setActive(id: String, active: Boolean)
+    suspend fun setActive(
+        id: String,
+        active: Boolean,
+    )
 
     @Query("DELETE FROM unit WHERE id = :id")
     suspend fun deleteById(id: String)

@@ -25,12 +25,22 @@ interface PendingStockDao {
     suspend fun insertItem(item: PendingStockItemEntity)
 
     @Query("UPDATE pending_stock_item SET quantity = :quantity, updated_at = :updatedAt WHERE id = :id")
-    suspend fun updateQuantity(id: String, quantity: Double, updatedAt: Long): Int
+    suspend fun updateQuantity(
+        id: String,
+        quantity: Double,
+        updatedAt: Long,
+    ): Int
 
     @Query("UPDATE pending_stock_item SET quantity = quantity + :amount, updated_at = :updatedAt WHERE id = :id")
-    suspend fun incrementQuantity(id: String, amount: Double, updatedAt: Long): Int
+    suspend fun incrementQuantity(
+        id: String,
+        amount: Double,
+        updatedAt: Long,
+    ): Int
 
-    @Query("UPDATE pending_stock_item SET name = :name, brand = :brand, category_name = :categoryName, specification = :specification, image_uri = :imageUri, stock_unit_id = :stockUnitId, source_product_id = COALESCE(:sourceProductId, source_product_id), updated_at = :updatedAt WHERE id = :id")
+    @Query(
+        "UPDATE pending_stock_item SET name = :name, brand = :brand, category_name = :categoryName, specification = :specification, image_uri = :imageUri, stock_unit_id = :stockUnitId, source_product_id = COALESCE(:sourceProductId, source_product_id), updated_at = :updatedAt WHERE id = :id",
+    )
     suspend fun updateSnapshot(
         id: String,
         name: String,
@@ -66,21 +76,29 @@ interface PendingStockDao {
     }
 
     @Transaction
-    suspend fun setQuantityAndTrim(itemId: String, quantity: Double, updatedAt: Long) {
+    suspend fun setQuantityAndTrim(
+        itemId: String,
+        quantity: Double,
+        updatedAt: Long,
+    ) {
         updateQuantity(itemId, quantity, updatedAt)
         var remaining = quantity
-        val kept = listAllocations(itemId).mapNotNull { allocation ->
-            if (remaining <= 0.0) return@mapNotNull null
-            val amount = minOf(allocation.quantity, remaining)
-            remaining -= amount
-            allocation.copy(quantity = amount)
-        }
+        val kept =
+            listAllocations(itemId).mapNotNull { allocation ->
+                if (remaining <= 0.0) return@mapNotNull null
+                val amount = minOf(allocation.quantity, remaining)
+                remaining -= amount
+                allocation.copy(quantity = amount)
+            }
         clearAllocations(itemId)
         if (kept.isNotEmpty()) insertAllocations(kept)
     }
 
     @Transaction
-    suspend fun replaceAllocationsForItem(itemId: String, rows: List<PendingStockDateAllocationEntity>) {
+    suspend fun replaceAllocationsForItem(
+        itemId: String,
+        rows: List<PendingStockDateAllocationEntity>,
+    ) {
         val item = findItem(itemId) ?: error("Pending stock item not found: $itemId")
         require(rows.sumOf { it.quantity } <= item.quantity + 1e-9)
         clearAllocations(itemId)
@@ -103,7 +121,10 @@ interface PendingStockDao {
     suspend fun clearAllocations(itemId: String)
 
     @Transaction
-    suspend fun replaceAllocations(itemId: String, rows: List<PendingStockDateAllocationEntity>) {
+    suspend fun replaceAllocations(
+        itemId: String,
+        rows: List<PendingStockDateAllocationEntity>,
+    ) {
         clearAllocations(itemId)
         if (rows.isNotEmpty()) insertAllocations(rows)
     }

@@ -22,7 +22,10 @@ interface InventoryArchiveProductDao {
     suspend fun findByProduct(productId: String): InventoryArchiveProductEntity?
 
     @Query("SELECT * FROM inventory_archive_product WHERE archive_id = :archiveId AND product_id = :productId")
-    suspend fun find(archiveId: String, productId: String): InventoryArchiveProductEntity?
+    suspend fun find(
+        archiveId: String,
+        productId: String,
+    ): InventoryArchiveProductEntity?
 
     /** 按食材反查全部档案；同一标准食材可能对应多个真实采购档案。 */
     @Query(
@@ -40,5 +43,8 @@ interface InventoryArchiveProductDao {
     suspend fun countByArchive(archiveId: String): Int
 
     @Query("DELETE FROM inventory_archive_product WHERE archive_id = :archiveId AND product_id = :productId")
-    suspend fun delete(archiveId: String, productId: String)
+    suspend fun delete(
+        archiveId: String,
+        productId: String,
+    )
 }

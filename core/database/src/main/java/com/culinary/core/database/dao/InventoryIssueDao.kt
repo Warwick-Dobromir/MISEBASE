@@ -51,8 +51,13 @@ interface InventoryIssueDao {
     @Query("SELECT * FROM inventory_print_job WHERE id = :id")
     suspend fun findPrintJob(id: String): InventoryPrintJobEntity?
 
-    @Query("SELECT * FROM inventory_print_job WHERE ref_type = :refType AND ref_id = :refId ORDER BY created_at DESC LIMIT 1")
-    suspend fun latestPrintJob(refType: String, refId: String): InventoryPrintJobEntity?
+    @Query(
+        "SELECT * FROM inventory_print_job WHERE ref_type = :refType AND ref_id = :refId ORDER BY created_at DESC LIMIT 1",
+    )
+    suspend fun latestPrintJob(
+        refType: String,
+        refId: String,
+    ): InventoryPrintJobEntity?
 
     @Query("SELECT * FROM inventory_print_job WHERE status = 'FAILED' ORDER BY created_at DESC")
     suspend fun failedPrintJobs(): List<InventoryPrintJobEntity>

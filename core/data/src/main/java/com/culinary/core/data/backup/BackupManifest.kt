@@ -36,10 +36,18 @@ data class BackupApp(
 )
 
 @Serializable
-data class BackupDevice(val manufacturer: String, val model: String, @SerialName("api_level") val apiLevel: Int)
+data class BackupDevice(
+    val manufacturer: String,
+    val model: String,
+    @SerialName("api_level") val apiLevel: Int,
+)
 
 @Serializable
-data class BackupDatabaseFile(val path: String, @SerialName("size_bytes") val sizeBytes: Long, val sha256: String)
+data class BackupDatabaseFile(
+    val path: String,
+    @SerialName("size_bytes") val sizeBytes: Long,
+    val sha256: String,
+)
 
 @Serializable
 data class BackupAttachmentEntry(
@@ -51,7 +59,10 @@ data class BackupAttachmentEntry(
 )
 
 @Serializable
-data class BackupTotals(@SerialName("file_count") val fileCount: Int, @SerialName("total_bytes") val totalBytes: Long)
+data class BackupTotals(
+    @SerialName("file_count") val fileCount: Int,
+    @SerialName("total_bytes") val totalBytes: Long,
+)
 
 @Serializable
 data class BackupIntegrity(

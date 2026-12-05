@@ -53,7 +53,7 @@ class CulinaryDatabaseCallback : RoomDatabase.Callback() {
             db.execSQL(
                 "DELETE FROM inventory_stocktake_line WHERE archive_id IS NULL OR NOT EXISTS (" +
                     "SELECT 1 FROM inventory_archive " +
-                        "WHERE inventory_archive.id = inventory_stocktake_line.archive_id " +
+                    "WHERE inventory_archive.id = inventory_stocktake_line.archive_id " +
                     "AND inventory_archive.status = 'ACTIVE' AND inventory_archive.deleted_at IS NULL)",
             )
             db.execSQL(
@@ -67,6 +67,7 @@ class CulinaryDatabaseCallback : RoomDatabase.Callback() {
             db.endTransaction()
         }
     }
+
     override fun onOpen(db: SupportSQLiteDatabase) {
         db.execSQL("PRAGMA foreign_keys = ON")
         db.query("PRAGMA busy_timeout = 5000").use { cursor -> cursor.moveToFirst() }

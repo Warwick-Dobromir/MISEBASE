@@ -495,7 +495,9 @@ private val MIGRATION_11_12_IMPL =
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `purchase_specification` TEXT")
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `unit_conversion` TEXT")
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `measurement_precision` INTEGER")
-            db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `batch_management_enabled` INTEGER NOT NULL DEFAULT 1")
+            db.execSQL(
+                "ALTER TABLE `inventory_archive` ADD COLUMN `batch_management_enabled` INTEGER NOT NULL DEFAULT 1",
+            )
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `shelf_life_enabled` INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `shelf_life_calculation_method` TEXT")
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `shelf_life_days` INTEGER")
@@ -504,16 +506,29 @@ private val MIGRATION_11_12_IMPL =
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `supplier_name` TEXT")
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `purchase_price_minor` INTEGER")
             db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `purchase_price_unit` TEXT")
-            db.execSQL("UPDATE `inventory_archive` SET `brand` = (SELECT p.`brand` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)")
-            db.execSQL("UPDATE `inventory_archive` SET `product_specification` = (SELECT p.`package_label` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)")
-            db.execSQL("UPDATE `inventory_archive` SET `product_code` = (SELECT p.`sku` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)")
-            db.execSQL("UPDATE `inventory_archive` SET `supplier_name` = (SELECT s.`name` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` LEFT JOIN `supplier` s ON s.`id` = p.`supplier_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)")
-            db.execSQL("UPDATE `inventory_archive` SET `shelf_life_days` = (SELECT p.`shelf_life_days` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)")
-            db.execSQL("UPDATE `inventory_archive` SET `purchase_price_minor` = (SELECT p.`last_unit_price_minor` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)")
-            db.execSQL("UPDATE `inventory_archive` SET `shelf_life_enabled` = CASE WHEN `shelf_life_days` IS NOT NULL THEN 1 ELSE 0 END")
+            db.execSQL(
+                "UPDATE `inventory_archive` SET `brand` = (SELECT p.`brand` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)",
+            )
+            db.execSQL(
+                "UPDATE `inventory_archive` SET `product_specification` = (SELECT p.`package_label` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)",
+            )
+            db.execSQL(
+                "UPDATE `inventory_archive` SET `product_code` = (SELECT p.`sku` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)",
+            )
+            db.execSQL(
+                "UPDATE `inventory_archive` SET `supplier_name` = (SELECT s.`name` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` LEFT JOIN `supplier` s ON s.`id` = p.`supplier_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)",
+            )
+            db.execSQL(
+                "UPDATE `inventory_archive` SET `shelf_life_days` = (SELECT p.`shelf_life_days` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)",
+            )
+            db.execSQL(
+                "UPDATE `inventory_archive` SET `purchase_price_minor` = (SELECT p.`last_unit_price_minor` FROM `inventory_archive_product` ap JOIN `product` p ON p.`id` = ap.`product_id` WHERE ap.`archive_id` = `inventory_archive`.`id` ORDER BY ap.`is_default` DESC, ap.`created_at` ASC LIMIT 1)",
+            )
+            db.execSQL(
+                "UPDATE `inventory_archive` SET `shelf_life_enabled` = CASE WHEN `shelf_life_days` IS NOT NULL THEN 1 ELSE 0 END",
+            )
         }
     }
-
 
 /** v12 → v13：为库存档案增加独立的默认保质期数值与单位，不触碰既有期限/批次数据。 */
 private val MIGRATION_12_13_IMPL =
@@ -758,7 +773,6 @@ private val V9_INDICES =
             "ON `inventory_stocktake_line` (`archive_id`)",
     )
 
-
 private const val CREATE_INVENTORY_BATCH_V9 = """
     CREATE TABLE IF NOT EXISTS `inventory_batch_v9` (
         `id` TEXT NOT NULL,
@@ -901,7 +915,6 @@ private val V9_ARCHIVE_BACKFILL =
             "SELECT 'ap_' || `id`, 'arch_' || `id`, `id`, 1.0, 1, `created_at` FROM `product`",
     )
 
-
 /** v9 → v10：新增食材专属不可变历史快照表，不修改现有档案及其他库。 */
 private val MIGRATION_9_10_IMPL =
     object : Migration(9, 10) {
@@ -971,7 +984,6 @@ private val MIGRATION_9_10_IMPL =
         }
     }
 
-
 /**
  * v13 → v14：独立扫码待入库清单与生产日期分组。
  * 待入库数据不写正式批次/库存流水；仅在用户确认入库时转为正式库存。
@@ -1020,14 +1032,23 @@ private val MIGRATION_13_14_IMPL =
                 )
                 """.trimIndent(),
             )
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pending_stock_item_archive_id` ON `pending_stock_item` (`archive_id`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pending_stock_item_sort_order` ON `pending_stock_item` (`sort_order`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pending_stock_item_stock_unit_id` ON `pending_stock_item` (`stock_unit_id`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pending_stock_item_source_product_id` ON `pending_stock_item` (`source_product_id`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pending_stock_date_allocation_item_id` ON `pending_stock_date_allocation` (`item_id`)")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pending_stock_item_archive_id` ON `pending_stock_item` (`archive_id`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pending_stock_item_sort_order` ON `pending_stock_item` (`sort_order`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pending_stock_item_stock_unit_id` ON `pending_stock_item` (`stock_unit_id`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pending_stock_item_source_product_id` ON `pending_stock_item` (`source_product_id`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pending_stock_date_allocation_item_id` ON `pending_stock_date_allocation` (`item_id`)",
+            )
         }
     }
-
 
 /** v14 → v15：为待入库的每个生产日期分组单独保存库位；历史行保持 null，要求用户显式选择。 */
 private val MIGRATION_14_15_IMPL =
@@ -1046,14 +1067,16 @@ private val MIGRATION_14_15_IMPL =
         }
     }
 
- 
 /** v15 → v16：增加库存档案 CU 系数及独立逻辑容量格/批次分配表。 */
 private val MIGRATION_15_16_IMPL =
     object : Migration(15, 16) {
         override fun migrate(db: SupportSQLiteDatabase) {
             CulinarySchemaExtras.dropPartialIndexes(db)
-            db.execSQL("ALTER TABLE `inventory_archive` ADD COLUMN `capacity_unit_per_stock_unit` REAL NOT NULL DEFAULT 1.0")
-            db.execSQL("""
+            db.execSQL(
+                "ALTER TABLE `inventory_archive` ADD COLUMN `capacity_unit_per_stock_unit` REAL NOT NULL DEFAULT 1.0",
+            )
+            db.execSQL(
+                """
                 CREATE TABLE IF NOT EXISTS `inventory_capacity_cell` (
                     `id` TEXT NOT NULL, `base_location_id` TEXT NOT NULL,
                     `expiry_zone` TEXT NOT NULL, `sequence` INTEGER NOT NULL,
@@ -1063,9 +1086,13 @@ private val MIGRATION_15_16_IMPL =
                     FOREIGN KEY(`base_location_id`) REFERENCES `storage_location`(`id`)
                         ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
-            """.trimIndent())
-            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_capacity_cell_base_location_id_expiry_zone_sequence` ON `inventory_capacity_cell` (`base_location_id`, `expiry_zone`, `sequence`)")
-            db.execSQL("""
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_capacity_cell_base_location_id_expiry_zone_sequence` ON `inventory_capacity_cell` (`base_location_id`, `expiry_zone`, `sequence`)",
+            )
+            db.execSQL(
+                """
                 CREATE TABLE IF NOT EXISTS `inventory_batch_capacity_allocation` (
                     `id` TEXT NOT NULL, `batch_id` TEXT NOT NULL, `cell_id` TEXT NOT NULL,
                     `quantity` REAL NOT NULL, `occupied_cu` REAL NOT NULL,
@@ -1076,49 +1103,63 @@ private val MIGRATION_15_16_IMPL =
                     FOREIGN KEY(`cell_id`) REFERENCES `inventory_capacity_cell`(`id`)
                         ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
-            """.trimIndent())
-            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_batch_capacity_allocation_batch_id_cell_id` ON `inventory_batch_capacity_allocation` (`batch_id`, `cell_id`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_inventory_batch_capacity_allocation_cell_id` ON `inventory_batch_capacity_allocation` (`cell_id`)")
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_batch_capacity_allocation_batch_id_cell_id` ON `inventory_batch_capacity_allocation` (`batch_id`, `cell_id`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_inventory_batch_capacity_allocation_cell_id` ON `inventory_batch_capacity_allocation` (`cell_id`)",
+            )
         }
     }
 
-
-private val MIGRATION_16_17_IMPL = object : Migration(16, 17) {
- override fun migrate(db: SupportSQLiteDatabase) {
-  CulinarySchemaExtras.dropPartialIndexes(db)
-  db.execSQL("CREATE TABLE IF NOT EXISTS `temporary_barcode` (`id` TEXT NOT NULL, `barcode` TEXT NOT NULL, `status` TEXT NOT NULL DEFAULT 'FREE', `batch_id` TEXT, `allocated_at` INTEGER, `released_at` INTEGER, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`))")
-  db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_temporary_barcode_barcode` ON `temporary_barcode` (`barcode`)")
-  db.execSQL("CREATE INDEX IF NOT EXISTS `index_temporary_barcode_status_updated_at` ON `temporary_barcode` (`status`, `updated_at`)")
-  db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_temporary_barcode_batch_id` ON `temporary_barcode` (`batch_id`)")
-  db.execSQL("CREATE TABLE IF NOT EXISTS `temporary_barcode_history` (`id` TEXT NOT NULL, `barcode_id` TEXT NOT NULL, `barcode` TEXT NOT NULL, `batch_id` TEXT NOT NULL, `action` TEXT NOT NULL, `occurred_at` INTEGER NOT NULL, PRIMARY KEY(`id`))")
-  db.execSQL(
-    "CREATE INDEX IF NOT EXISTS `index_temporary_barcode_history_barcode_id_occurred_at` " +
-      "ON `temporary_barcode_history` (`barcode_id`, `occurred_at`)",
-  )
-  db.execSQL(
-    "CREATE INDEX IF NOT EXISTS `index_temporary_barcode_history_batch_id_occurred_at` " +
-      "ON `temporary_barcode_history` (`batch_id`, `occurred_at`)",
-  )
-  db.execSQL(
-    "CREATE TRIGGER IF NOT EXISTS `release_temporary_barcode_on_batch_close` " +
-      "AFTER UPDATE OF `status` ON `inventory_batch` " +
-      "WHEN NEW.`status` IN ('DEPLETED','EXPIRED','DISCARDED','RECYCLED') " +
-      "AND OLD.`status` NOT IN ('DEPLETED','EXPIRED','DISCARDED','RECYCLED') " +
-      "BEGIN " +
-      "INSERT INTO `temporary_barcode_history` " +
-      "(`id`,`barcode_id`,`barcode`,`batch_id`,`action`,`occurred_at`) " +
-      "SELECT lower(hex(randomblob(16))), `id`, `barcode`, NEW.`id`, 'RELEASED', " +
-      "CAST(strftime('%s','now') AS INTEGER)*1000 FROM `temporary_barcode` " +
-      "WHERE `batch_id`=NEW.`id` AND `status`='ALLOCATED'; " +
-      "UPDATE `temporary_barcode` SET `status`='FREE', `batch_id`=NULL, " +
-      "`released_at`=CAST(strftime('%s','now') AS INTEGER)*1000, " +
-      "`updated_at`=CAST(strftime('%s','now') AS INTEGER)*1000 " +
-      "WHERE `batch_id`=NEW.`id` AND `status`='ALLOCATED'; " +
-      "END",
-  )
- }
-}
-
+private val MIGRATION_16_17_IMPL =
+    object : Migration(16, 17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            CulinarySchemaExtras.dropPartialIndexes(db)
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `temporary_barcode` (`id` TEXT NOT NULL, `barcode` TEXT NOT NULL, `status` TEXT NOT NULL DEFAULT 'FREE', `batch_id` TEXT, `allocated_at` INTEGER, `released_at` INTEGER, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_temporary_barcode_barcode` ON `temporary_barcode` (`barcode`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_temporary_barcode_status_updated_at` ON `temporary_barcode` (`status`, `updated_at`)",
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_temporary_barcode_batch_id` ON `temporary_barcode` (`batch_id`)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `temporary_barcode_history` (`id` TEXT NOT NULL, `barcode_id` TEXT NOT NULL, `barcode` TEXT NOT NULL, `batch_id` TEXT NOT NULL, `action` TEXT NOT NULL, `occurred_at` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_temporary_barcode_history_barcode_id_occurred_at` " +
+                    "ON `temporary_barcode_history` (`barcode_id`, `occurred_at`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_temporary_barcode_history_batch_id_occurred_at` " +
+                    "ON `temporary_barcode_history` (`batch_id`, `occurred_at`)",
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS `release_temporary_barcode_on_batch_close` " +
+                    "AFTER UPDATE OF `status` ON `inventory_batch` " +
+                    "WHEN NEW.`status` IN ('DEPLETED','EXPIRED','DISCARDED','RECYCLED') " +
+                    "AND OLD.`status` NOT IN ('DEPLETED','EXPIRED','DISCARDED','RECYCLED') " +
+                    "BEGIN " +
+                    "INSERT INTO `temporary_barcode_history` " +
+                    "(`id`,`barcode_id`,`barcode`,`batch_id`,`action`,`occurred_at`) " +
+                    "SELECT lower(hex(randomblob(16))), `id`, `barcode`, NEW.`id`, 'RELEASED', " +
+                    "CAST(strftime('%s','now') AS INTEGER)*1000 FROM `temporary_barcode` " +
+                    "WHERE `batch_id`=NEW.`id` AND `status`='ALLOCATED'; " +
+                    "UPDATE `temporary_barcode` SET `status`='FREE', `batch_id`=NULL, " +
+                    "`released_at`=CAST(strftime('%s','now') AS INTEGER)*1000, " +
+                    "`updated_at`=CAST(strftime('%s','now') AS INTEGER)*1000 " +
+                    "WHERE `batch_id`=NEW.`id` AND `status`='ALLOCATED'; " +
+                    "END",
+            )
+        }
+    }
 
 /** v18：工作计划独立持久化，与制作计划表分离。 */
 private val MIGRATION_17_18_IMPL =
@@ -1147,7 +1188,6 @@ private val MIGRATION_17_18_IMPL =
         }
     }
 
-
 /** v19：为制作计划与工作计划增加可清理的厨房测试种子标记。 */
 private val MIGRATION_18_19_IMPL =
     object : Migration(18, 19) {
@@ -1157,7 +1197,9 @@ private val MIGRATION_18_19_IMPL =
             db.execSQL("ALTER TABLE `production_plan` ADD COLUMN `seed_version` TEXT")
             db.execSQL("ALTER TABLE `work_plan` ADD COLUMN `seed_id` TEXT")
             db.execSQL("ALTER TABLE `work_plan` ADD COLUMN `seed_version` TEXT")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_production_plan_seed_version` ON `production_plan` (`seed_version`)")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_production_plan_seed_version` ON `production_plan` (`seed_version`)",
+            )
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_plan_seed_version` ON `work_plan` (`seed_version`)")
         }
     }
@@ -1180,18 +1222,20 @@ private val MIGRATION_19_20_IMPL =
                     val batchId = cursor.getString(0)
                     var candidate: String
                     do {
-                        candidate = buildString(8) {
-                            repeat(8) { append(alphabet[random.nextInt(alphabet.length)]) }
-                        }
-                        db.query(
-                            "SELECT 1 FROM `inventory_batch` WHERE `batch_label_code` = ? " +
-                                "UNION ALL SELECT 1 FROM `inventory_archive` WHERE `barcode` = ? " +
-                                "UNION ALL SELECT 1 FROM `temporary_barcode` WHERE `barcode` = ? " +
-                                "UNION ALL SELECT 1 FROM `temporary_barcode_history` WHERE `barcode` = ? LIMIT 1",
-                            arrayOf(candidate, candidate, candidate, candidate),
-                        ).use { collision ->
-                            if (collision.moveToFirst()) candidate = ""
-                        }
+                        candidate =
+                            buildString(8) {
+                                repeat(8) { append(alphabet[random.nextInt(alphabet.length)]) }
+                            }
+                        db
+                            .query(
+                                "SELECT 1 FROM `inventory_batch` WHERE `batch_label_code` = ? " +
+                                    "UNION ALL SELECT 1 FROM `inventory_archive` WHERE `barcode` = ? " +
+                                    "UNION ALL SELECT 1 FROM `temporary_barcode` WHERE `barcode` = ? " +
+                                    "UNION ALL SELECT 1 FROM `temporary_barcode_history` WHERE `barcode` = ? LIMIT 1",
+                                arrayOf(candidate, candidate, candidate, candidate),
+                            ).use { collision ->
+                                if (collision.moveToFirst()) candidate = ""
+                            }
                     } while (candidate.isEmpty())
                     db.execSQL(
                         "UPDATE `inventory_batch` SET `batch_label_code` = ? WHERE `id` = ?",
@@ -1265,7 +1309,6 @@ private val CHAT_MIGRATION_21_22 =
         }
     }
 
-
 /**
  * v23：新增调酒、当季菜单与历史菜单统一记录表。
  * 不触碰现有六库、库存或身份数据；历史菜单快照通过 DAO 的只插入接口保持不可变。
@@ -1322,7 +1365,6 @@ private val ISSUE_UNIT_MIGRATION_23_24 =
             db.execSQL("ALTER TABLE `inventory_issue_slip_line` ADD COLUMN `entered_unit_symbol` TEXT")
         }
     }
-
 
 /** v26：记录库存操作当时的数量与单位，避免三级领用流水被库存单位小数化。 */
 private val INVENTORY_LEDGER_OPERATION_SNAPSHOT_25_26 =
@@ -1410,7 +1452,6 @@ private val INVENTORY_LEDGER_SNAPSHOT_DOWNGRADE_26_25 =
             ).forEach(db::execSQL)
         }
     }
-
 
 /** v25: persist the selected root-location icon independently of notes. */
 private val STORAGE_LOCATION_ICON_MIGRATION_24_25 =

@@ -12,25 +12,29 @@ import java.util.zip.ZipInputStream
 /** Streaming ZIP verifier with strict manifest/checksum/payload set equality. */
 @Suppress("ReturnCount", "TooGenericExceptionCaught", "LongMethod")
 class BackupArchiveVerifier {
-    fun verify(input: InputStream): Outcome<BackupManifest> = try {
-        ZipInputStream(input).use { verifyZip(it) }
-    } catch (e: ArchiveException) {
-        fail(e.message ?: "invalid archive")
-    } catch (e: Exception) {
-        fail("cannot read archive: ${e.message}")
-    }
+    fun verify(input: InputStream): Outcome<BackupManifest> =
+        try {
+            ZipInputStream(input).use { verifyZip(it) }
+        } catch (e: ArchiveException) {
+            fail(e.message ?: "invalid archive")
+        } catch (e: Exception) {
+            fail("cannot read archive: ${e.message}")
+        }
 
     private fun verifyZip(zip: ZipInputStream): Outcome<BackupManifest> {
-        val manifestBytes = readHeader(zip, BackupLayout.MANIFEST_JSON, MAX_HEADER_BYTES)
-            ?: return fail("manifest.json missing")
-        val manifestSha = readHeader(zip, BackupLayout.MANIFEST_SHA256, 256)?.decodeToString()?.trim()
-            ?: return fail("manifest.sha256 missing")
+        val manifestBytes =
+            readHeader(zip, BackupLayout.MANIFEST_JSON, MAX_HEADER_BYTES)
+                ?: return fail("manifest.json missing")
+        val manifestSha =
+            readHeader(zip, BackupLayout.MANIFEST_SHA256, 256)?.decodeToString()?.trim()
+                ?: return fail("manifest.sha256 missing")
         if (Sha256.of(manifestBytes) != manifestSha) return fail("manifest hash mismatch")
-        val manifest = try {
-            BackupJson.decodeFromString(BackupManifest.serializer(), manifestBytes.decodeToString())
-        } catch (e: Exception) {
-            return fail("manifest parse error: ${e.message}")
-        }
+        val manifest =
+            try {
+                BackupJson.decodeFromString(BackupManifest.serializer(), manifestBytes.decodeToString())
+            } catch (e: Exception) {
+                return fail("manifest parse error: ${e.message}")
+            }
         if (manifest.formatVersion !in BackupManifest.MIN_SUPPORTED_FORMAT_VERSION..BackupManifest.FORMAT_VERSION) {
             return fail("unsupported format_version ${manifest.formatVersion}", ErrorCode.BACKUP_002)
         }
@@ -48,8 +52,9 @@ class BackupArchiveVerifier {
         ) {
             return fail("integrity status is ${manifest.integrity.status}")
         }
-        val checksumBytes = readHeader(zip, BackupLayout.CHECKSUMS_SHA256, MAX_CHECKSUM_BYTES)
-            ?: return fail("checksums.sha256 missing")
+        val checksumBytes =
+            readHeader(zip, BackupLayout.CHECKSUMS_SHA256, MAX_CHECKSUM_BYTES)
+                ?: return fail("checksums.sha256 missing")
         if (Sha256.of(checksumBytes) != manifest.integrity.checksumsSha256) return fail("checksums hash mismatch")
 
         val db = manifest.database.singleOrNull() ?: return fail("database entry count")
@@ -96,7 +101,11 @@ class BackupArchiveVerifier {
         return Outcome.success(manifest)
     }
 
-    private fun readHeader(zip: ZipInputStream, name: String, limit: Int): ByteArray? {
+    private fun readHeader(
+        zip: ZipInputStream,
+        name: String,
+        limit: Int,
+    ): ByteArray? {
         val entry = zip.nextEntry ?: return null
         if (entry.name != name || entry.isDirectory) throw ArchiveException("expected $name")
         val output = ByteArrayOutputStream()
@@ -122,20 +131,34 @@ class BackupArchiveVerifier {
                 !hash.matches(Regex("[0-9a-f]{64}")) ||
                 !isSafeArchivePath(path) ||
                 result.put(path, hash) != null
-            ) return null
+            ) {
+                return null
+            }
         }
         return result
     }
 
-    private data class Payload(val path: String, val sizeBytes: Long, val sha256: String)
-    private class ArchiveException(message: String) : Exception(message)
+    private data class Payload(
+        val path: String,
+        val sizeBytes: Long,
+        val sha256: String,
+    )
 
-    private fun fail(reason: String, code: ErrorCode = ErrorCode.BACKUP_001): Outcome<BackupManifest> =
-        Outcome.failure(CulinaryError.Transfer(
-            message = "backup verification failed: $reason",
-            code = code,
-            context = mapOf("reason" to reason),
-        ))
+    private class ArchiveException(
+        message: String,
+    ) : Exception(message)
+
+    private fun fail(
+        reason: String,
+        code: ErrorCode = ErrorCode.BACKUP_001,
+    ): Outcome<BackupManifest> =
+        Outcome.failure(
+            CulinaryError.Transfer(
+                message = "backup verification failed: $reason",
+                code = code,
+                context = mapOf("reason" to reason),
+            ),
+        )
 
     private companion object {
         const val MAX_ENTRIES = 10_000
@@ -146,8 +169,15 @@ class BackupArchiveVerifier {
 }
 
 internal fun isSafeArchivePath(path: String): Boolean {
-    if (path.isBlank() || path.startsWith("/") || path.startsWith("\\") || path.contains('\\') ||
-        path.contains(":") || path.any { it.code < 0x20 } || path.endsWith("/")
-    ) return false
+    if (path.isBlank() ||
+        path.startsWith("/") ||
+        path.startsWith("\\") ||
+        path.contains('\\') ||
+        path.contains(":") ||
+        path.any { it.code < 0x20 } ||
+        path.endsWith("/")
+    ) {
+        return false
+    }
     return path.split('/').all { it.isNotBlank() && it != "." && it != ".." }
 }

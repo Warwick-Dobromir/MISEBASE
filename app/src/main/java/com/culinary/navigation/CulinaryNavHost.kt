@@ -390,7 +390,10 @@ internal fun AppTopBar(
                 if (isLocationRoute) {
                     if (locationActionIsDetail) {
                         androidx.compose.material3.IconButton(onClick = onLocationAction) {
-                            androidx.compose.material3.Icon(com.culinary.core.designsystem.icon.CulinaryIcons.Settings, contentDescription = "库位管理")
+                            androidx.compose.material3.Icon(
+                                com.culinary.core.designsystem.icon.CulinaryIcons.Settings,
+                                contentDescription = "库位管理",
+                            )
                         }
                     } else {
                         androidx.compose.material3.TextButton(onClick = onLocationAction) {
@@ -420,7 +423,10 @@ internal fun AppTopBar(
                 if (isLocationRoute) {
                     if (locationActionIsDetail) {
                         androidx.compose.material3.IconButton(onClick = onLocationAction) {
-                            androidx.compose.material3.Icon(com.culinary.core.designsystem.icon.CulinaryIcons.Settings, contentDescription = "库位管理")
+                            androidx.compose.material3.Icon(
+                                com.culinary.core.designsystem.icon.CulinaryIcons.Settings,
+                                contentDescription = "库位管理",
+                            )
                         }
                     } else {
                         androidx.compose.material3.TextButton(onClick = onLocationAction) {

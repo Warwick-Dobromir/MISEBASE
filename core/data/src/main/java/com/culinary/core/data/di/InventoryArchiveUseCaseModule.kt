@@ -153,8 +153,9 @@ object InventoryArchiveUseCaseModule {
 
     @Provides
     @Singleton
-    fun provideRecalculateInventoryCapacityUseCase(repository: InventoryArchiveRepository): RecalculateInventoryCapacityUseCase =
-        RecalculateInventoryCapacityUseCase(repository)
+    fun provideRecalculateInventoryCapacityUseCase(
+        repository: InventoryArchiveRepository,
+    ): RecalculateInventoryCapacityUseCase = RecalculateInventoryCapacityUseCase(repository)
 
     @Provides
     @Singleton

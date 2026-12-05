@@ -159,13 +159,15 @@ class AutoBackupRunnerImpl
         ) {
             val (versionName, versionCode) = appVersion()
             MigrationIdentitySanitizer.sanitize(snapshot.file)
-            val attachments = imageAssetDao.listForBackup().map { asset ->
-                val file = imageFileStorage.resolve(asset.relativePath)?.takeIf { it.isFile }
-                    ?: throw IOException("missing_image_asset:${asset.id}")
-                if (file.length() != asset.byteSize) throw IOException("image_asset_size_mismatch:${asset.id}")
-                if (hashFile(file) != asset.sha256) throw IOException("image_asset_hash_mismatch:${asset.id}")
-                BackupAttachmentSource(asset.relativePath, asset.mimeType, file)
-            }
+            val attachments =
+                imageAssetDao.listForBackup().map { asset ->
+                    val file =
+                        imageFileStorage.resolve(asset.relativePath)?.takeIf { it.isFile }
+                            ?: throw IOException("missing_image_asset:${asset.id}")
+                    if (file.length() != asset.byteSize) throw IOException("image_asset_size_mismatch:${asset.id}")
+                    if (hashFile(file) != asset.sha256) throw IOException("image_asset_hash_mismatch:${asset.id}")
+                    BackupAttachmentSource(asset.relativePath, asset.mimeType, file)
+                }
             val requiredBytes = snapshot.file.length() + attachments.sumOf { it.file.length() } + MIN_HEADROOM_BYTES
             if (freeSpaceProvider(target.parentFile ?: target) < requiredBytes) {
                 throw IOException("insufficient storage for database and image assets")
@@ -228,20 +230,21 @@ class AutoBackupRunnerImpl
 
         private fun countSnapshotTables(file: File): Map<String, Long> =
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
-                database.rawQuery(
-                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
-                    null,
-                ).use { cursor ->
-                    buildMap {
-                        while (cursor.moveToNext()) {
-                            val table = cursor.getString(0)
-                            val escaped = table.replace("\"", "\"\"")
-                            database.rawQuery("SELECT COUNT(*) FROM \"$escaped\"", null).use { count ->
-                                if (count.moveToFirst()) put(table, count.getLong(0))
+                database
+                    .rawQuery(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+                        null,
+                    ).use { cursor ->
+                        buildMap {
+                            while (cursor.moveToNext()) {
+                                val table = cursor.getString(0)
+                                val escaped = table.replace("\"", "\"\"")
+                                database.rawQuery("SELECT COUNT(*) FROM \"$escaped\"", null).use { count ->
+                                    if (count.moveToFirst()) put(table, count.getLong(0))
+                                }
                             }
                         }
                     }
-                }
             }
 
         private fun hashFile(file: File): String {

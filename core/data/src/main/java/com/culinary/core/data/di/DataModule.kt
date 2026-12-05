@@ -16,8 +16,8 @@ import com.culinary.core.database.CulinaryDatabase
 import com.culinary.core.database.DatabaseFactory
 import com.culinary.core.database.dao.CalculationRecordDao
 import com.culinary.core.database.dao.ChatDao
-import com.culinary.core.database.dao.ImageAssetDao
 import com.culinary.core.database.dao.IdentityDao
+import com.culinary.core.database.dao.ImageAssetDao
 import com.culinary.core.database.dao.IngredientDao
 import com.culinary.core.database.dao.IngredientVersionDao
 import com.culinary.core.database.dao.KitchenStudioRecordDao

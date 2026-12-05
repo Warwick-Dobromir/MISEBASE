@@ -9,7 +9,14 @@ import androidx.room.PrimaryKey
 /** 系统生成的逻辑容量格；不是实际库位，不改变批次的物理 location_id。 */
 @Entity(
     tableName = "inventory_capacity_cell",
-    foreignKeys = [ForeignKey(entity = StorageLocationEntity::class, parentColumns = ["id"], childColumns = ["base_location_id"], onDelete = ForeignKey.RESTRICT)],
+    foreignKeys = [
+        ForeignKey(
+            entity = StorageLocationEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["base_location_id"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
     indices = [Index(value = ["base_location_id", "expiry_zone", "sequence"], unique = true)],
 )
 data class InventoryCapacityCellEntity(
@@ -27,8 +34,18 @@ data class InventoryCapacityCellEntity(
 @Entity(
     tableName = "inventory_batch_capacity_allocation",
     foreignKeys = [
-        ForeignKey(entity = InventoryBatchEntity::class, parentColumns = ["id"], childColumns = ["batch_id"], onDelete = ForeignKey.RESTRICT),
-        ForeignKey(entity = InventoryCapacityCellEntity::class, parentColumns = ["id"], childColumns = ["cell_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(
+            entity = InventoryBatchEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["batch_id"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+        ForeignKey(
+            entity = InventoryCapacityCellEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["cell_id"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
     ],
     indices = [Index(value = ["batch_id", "cell_id"], unique = true), Index(value = ["cell_id"])],
 )

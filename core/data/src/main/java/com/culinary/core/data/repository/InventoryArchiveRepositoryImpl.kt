@@ -315,7 +315,8 @@ class InventoryArchiveRepositoryImpl
 
         override suspend fun findBatch(batchId: String): Outcome<InventoryBatchRecord?> =
             read {
-                batchDao.findById(batchId)
+                batchDao
+                    .findById(batchId)
                     ?.takeIf { it.archiveId != null }
                     ?.let { toBatchRecords(listOf(it)).first() }
             }
@@ -892,7 +893,11 @@ class InventoryArchiveRepositoryImpl
                 capacityDao.deleteAllAllocations()
                 capacityDao.deleteAllCells()
                 batchDao.listLive().forEach { batch ->
-                    if (batch.quantityOnHand > EPSILON && batch.archiveId != null) allocateCapacity(batch, batch.quantityOnHand)
+                    if (batch.quantityOnHand > EPSILON &&
+                        batch.archiveId != null
+                    ) {
+                        allocateCapacity(batch, batch.quantityOnHand)
+                    }
                 }
                 Unit
             }
@@ -1010,20 +1015,26 @@ class InventoryArchiveRepositoryImpl
                     )
             // Normalize every persisted balance so repeated package/content-unit issues
             // cannot accumulate binary floating-point residue in the stock ledger.
-            val archiveId = batch.archiveId
-                ?: return Outcome.failure(
-                    CulinaryError.Validation(
-                        field = "batchId",
-                        rule = "库存档案流水不能修改未关联档案的旧商品批次",
-                    ),
-                )
-            val archive = archiveDao.findById(archiveId)
-                ?: return Outcome.failure(CulinaryError.NotFound("inventory_archive", archiveId))
+            val archiveId =
+                batch.archiveId
+                    ?: return Outcome.failure(
+                        CulinaryError.Validation(
+                            field = "batchId",
+                            rule = "库存档案流水不能修改未关联档案的旧商品批次",
+                        ),
+                    )
+            val archive =
+                archiveDao.findById(archiveId)
+                    ?: return Outcome.failure(CulinaryError.NotFound("inventory_archive", archiveId))
             val issueUnitId = archive.issueUnitId
             val issueFactor = archive.issueUnitsPerStockUnit.takeIf { issueUnitId != null }
             if (issueUnitId != null &&
-                (issueFactor == null || !issueFactor.isFinite() || issueFactor <= 0.0 ||
-                    unitDao.findById(issueUnitId)?.symbol.isNullOrBlank())
+                (
+                    issueFactor == null ||
+                        !issueFactor.isFinite() ||
+                        issueFactor <= 0.0 ||
+                        unitDao.findById(issueUnitId)?.symbol.isNullOrBlank()
+                )
             ) {
                 return Outcome.failure(
                     CulinaryError.Validation(
@@ -1051,51 +1062,59 @@ class InventoryArchiveRepositoryImpl
                 // pieces rather than rounding 0.1 box into a fraction of a tablet.
                 val factor = BigDecimal.valueOf(issueFactor)
                 val tolerance = BigDecimal("0.000001")
+
                 fun wholeUnits(value: Double): BigDecimal? {
                     val scaled = BigDecimal.valueOf(value).multiply(factor)
                     val rounded = scaled.setScale(0, java.math.RoundingMode.HALF_UP)
                     return rounded.takeIf { scaled.subtract(rounded).abs() <= tolerance }
                 }
+
                 fun stockUnits(value: BigDecimal): Double =
                     value.divide(factor, STOCK_AMOUNT_SCALE, java.math.RoundingMode.HALF_UP).toDouble()
-                val currentOnHand = wholeUnits(batch.quantityOnHand)
-                    ?: return Outcome.failure(
-                        CulinaryError.Validation(
-                            field = "quantity",
-                            rule = "现有库存无法按整数领用单位表示，请先核对库存数量",
-                        ),
-                    )
-                val currentReserved = wholeUnits(batch.quantityReserved)
-                    ?: return Outcome.failure(
-                        CulinaryError.Validation(
-                            field = "reserved",
-                            rule = "预留库存无法按整数领用单位表示",
-                        ),
-                    )
-                val deltaOnHand = wholeUnits(entry.onHandDelta)
-                    ?: return Outcome.failure(
-                        CulinaryError.Validation(
-                            field = "quantity",
-                            rule = "三级库存变动必须是整数领用单位",
-                        ),
-                    )
-                val deltaReserved = wholeUnits(entry.reservedDelta)
-                    ?: return Outcome.failure(
-                        CulinaryError.Validation(
-                            field = "reserved",
-                            rule = "三级预留变动必须是整数领用单位",
-                        ),
-                    )
-                if (entry.onHandDelta < -EPSILON || entry.onHandDelta > EPSILON) {
-                    val issueSymbol = archive.issueUnitId?.let { unitDao.findById(it)?.symbol }
-                    val operation = operationQuantity?.let(BigDecimal::valueOf)
+                val currentOnHand =
+                    wholeUnits(batch.quantityOnHand)
                         ?: return Outcome.failure(
                             CulinaryError.Validation(
-                                field = "operationQuantity",
-                                rule = "三级库存所有增减流水必须记录最小领用单位数量",
+                                field = "quantity",
+                                rule = "现有库存无法按整数领用单位表示，请先核对库存数量",
                             ),
                         )
-                    if (issueSymbol.isNullOrBlank() || operationUnitSymbol != issueSymbol ||
+                val currentReserved =
+                    wholeUnits(batch.quantityReserved)
+                        ?: return Outcome.failure(
+                            CulinaryError.Validation(
+                                field = "reserved",
+                                rule = "预留库存无法按整数领用单位表示",
+                            ),
+                        )
+                val deltaOnHand =
+                    wholeUnits(entry.onHandDelta)
+                        ?: return Outcome.failure(
+                            CulinaryError.Validation(
+                                field = "quantity",
+                                rule = "三级库存变动必须是整数领用单位",
+                            ),
+                        )
+                val deltaReserved =
+                    wholeUnits(entry.reservedDelta)
+                        ?: return Outcome.failure(
+                            CulinaryError.Validation(
+                                field = "reserved",
+                                rule = "三级预留变动必须是整数领用单位",
+                            ),
+                        )
+                if (entry.onHandDelta < -EPSILON || entry.onHandDelta > EPSILON) {
+                    val issueSymbol = archive.issueUnitId?.let { unitDao.findById(it)?.symbol }
+                    val operation =
+                        operationQuantity?.let(BigDecimal::valueOf)
+                            ?: return Outcome.failure(
+                                CulinaryError.Validation(
+                                    field = "operationQuantity",
+                                    rule = "三级库存所有增减流水必须记录最小领用单位数量",
+                                ),
+                            )
+                    if (issueSymbol.isNullOrBlank() ||
+                        operationUnitSymbol != issueSymbol ||
                         operation.subtract(deltaOnHand).abs() > tolerance
                     ) {
                         return Outcome.failure(
@@ -1310,8 +1329,9 @@ class InventoryArchiveRepositoryImpl
         private suspend fun requireArchiveBatch(
             batchId: String,
         ): Outcome<com.culinary.core.database.entity.InventoryBatchEntity> {
-            val batch = batchDao.findById(batchId)
-                ?: return Outcome.failure(CulinaryError.NotFound("inventory_batch", batchId))
+            val batch =
+                batchDao.findById(batchId)
+                    ?: return Outcome.failure(CulinaryError.NotFound("inventory_batch", batchId))
             if (batch.archiveId == null) {
                 return Outcome.failure(
                     CulinaryError.Validation(
@@ -1328,13 +1348,16 @@ class InventoryArchiveRepositoryImpl
             val entry = InventoryMapper.toDomain(entity, unit)
             val archiveId = entity.archiveId ?: batchDao.findById(entity.batchId)?.archiveId ?: return entry
             val archive = archiveDao.findById(archiveId) ?: return entry
-            val factor = archive.issueUnitsPerStockUnit
-                ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
-                ?: return entry
+            val factor =
+                archive.issueUnitsPerStockUnit
+                    ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                    ?: return entry
             val issueUnitId = archive.issueUnitId ?: return entry
-            val issueSymbol = loadUnit(issueUnitId)?.symbol
-                ?.takeIf { it.isNotBlank() }
-                ?: return entry
+            val issueSymbol =
+                loadUnit(issueUnitId)
+                    ?.symbol
+                    ?.takeIf { it.isNotBlank() }
+                    ?: return entry
 
             // Older rows may have no operation snapshot, or may have stored the stock-unit
             // symbol as the operation unit. In a third-tier archive, both cases must be
@@ -1355,9 +1378,11 @@ class InventoryArchiveRepositoryImpl
             // Preserve historical fractional values faithfully for display. New writes are
             // validated as whole issue units by applyLedger; do not relabel an old fractional
             // movement as stock-unit quantity merely because it predates that invariant.
-            val issueQuantity = BigDecimal.valueOf(entry.onHandDelta)
-                .multiply(BigDecimal.valueOf(factor))
-                .stripTrailingZeros()
+            val issueQuantity =
+                BigDecimal
+                    .valueOf(entry.onHandDelta)
+                    .multiply(BigDecimal.valueOf(factor))
+                    .stripTrailingZeros()
             return entry.copy(
                 archiveId = archiveId,
                 operationQuantity = issueQuantity.toDouble(),

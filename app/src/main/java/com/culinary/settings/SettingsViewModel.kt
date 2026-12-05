@@ -179,10 +179,11 @@ class SettingsViewModel
                         is Outcome.Success -> {
                             pendingRestoreUri = null
                             it.copy(
-                                restore = RestoreState.Done(
-                                    backupVersionName = result.value.backupAppVersionName,
-                                    backupSchemaVersion = result.value.backupSchemaVersion,
-                                ),
+                                restore =
+                                    RestoreState.Done(
+                                        backupVersionName = result.value.backupAppVersionName,
+                                        backupSchemaVersion = result.value.backupSchemaVersion,
+                                    ),
                                 selectedRestoreFileName = null,
                                 showPartialRestoreConfirm = false,
                                 restartRequired = true,

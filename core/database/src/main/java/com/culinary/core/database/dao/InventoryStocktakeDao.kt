@@ -29,5 +29,8 @@ interface InventoryStocktakeDao {
     suspend fun linesOf(stocktakeId: String): List<InventoryStocktakeLineEntity>
 
     @Query("UPDATE inventory_stocktake_line SET counted_qty = :counted WHERE id = :id")
-    suspend fun updateCounted(id: String, counted: Double)
+    suspend fun updateCounted(
+        id: String,
+        counted: Double,
+    )
 }

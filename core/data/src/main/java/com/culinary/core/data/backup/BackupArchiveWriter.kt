@@ -19,7 +19,9 @@ data class BackupAttachmentSource(
 )
 
 /** Streaming archive writer: payload files are hashed and copied in bounded buffers. */
-class BackupArchiveWriter(private val clock: Clock = SystemClock) {
+class BackupArchiveWriter(
+    private val clock: Clock = SystemClock,
+) {
     fun write(
         output: OutputStream,
         databaseFile: File,
@@ -40,24 +42,31 @@ class BackupArchiveWriter(private val clock: Clock = SystemClock) {
         attachments.forEach { require(it.file.isFile) { "attachment is missing: ${it.path}" } }
 
         val db = BackupDatabaseFile(BackupLayout.DATABASE_FILE, databaseFile.length(), hashFile(databaseFile))
-        val attachmentEntries = attachments.map {
-            BackupAttachmentEntry(it.kind, it.path, it.file.length(), it.mimeType, hashFile(it.file))
-        }
-        val checksums = buildString {
-            append(db.sha256).append("  ").append(db.path).append('\n')
-            attachmentEntries.forEach { append(it.sha256).append("  ").append(it.path).append('\n') }
-        }.toByteArray(Charsets.UTF_8)
-        val manifest = BackupManifest(
-            backupId = backupId,
-            createdAt = clock.now().toString(),
-            app = BackupApp(appVersionName, appVersionCode, schemaVersion, installId = null),
-            device = device,
-            database = listOf(db),
-            attachments = attachmentEntries,
-            counts = counts.toSortedMap(),
-            totals = BackupTotals(1 + attachmentEntries.size, db.sizeBytes + attachmentEntries.sumOf { it.sizeBytes }),
-            integrity = BackupIntegrity(BackupIntegrity.VERIFIED, checksumsSha256 = Sha256.of(checksums)),
-        )
+        val attachmentEntries =
+            attachments.map {
+                BackupAttachmentEntry(it.kind, it.path, it.file.length(), it.mimeType, hashFile(it.file))
+            }
+        val checksums =
+            buildString {
+                append(db.sha256).append("  ").append(db.path).append('\n')
+                attachmentEntries.forEach { append(it.sha256).append("  ").append(it.path).append('\n') }
+            }.toByteArray(Charsets.UTF_8)
+        val manifest =
+            BackupManifest(
+                backupId = backupId,
+                createdAt = clock.now().toString(),
+                app = BackupApp(appVersionName, appVersionCode, schemaVersion, installId = null),
+                device = device,
+                database = listOf(db),
+                attachments = attachmentEntries,
+                counts = counts.toSortedMap(),
+                totals =
+                    BackupTotals(
+                        1 + attachmentEntries.size,
+                        db.sizeBytes + attachmentEntries.sumOf { it.sizeBytes },
+                    ),
+                integrity = BackupIntegrity(BackupIntegrity.VERIFIED, checksumsSha256 = Sha256.of(checksums)),
+            )
         val manifestBytes = BackupJson.encodeToString(BackupManifest.serializer(), manifest).toByteArray(Charsets.UTF_8)
         ZipOutputStream(output).use { zip ->
             zip.putBytes(BackupLayout.MANIFEST_JSON, manifestBytes)
@@ -82,13 +91,19 @@ class BackupArchiveWriter(private val clock: Clock = SystemClock) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun ZipOutputStream.putBytes(name: String, bytes: ByteArray) {
+    private fun ZipOutputStream.putBytes(
+        name: String,
+        bytes: ByteArray,
+    ) {
         putNextEntry(ZipEntry(name))
         write(bytes)
         closeEntry()
     }
 
-    private fun ZipOutputStream.putFile(name: String, file: File) {
+    private fun ZipOutputStream.putFile(
+        name: String,
+        file: File,
+    ) {
         putNextEntry(ZipEntry(name))
         file.inputStream().use { it.copyTo(this) }
         closeEntry()

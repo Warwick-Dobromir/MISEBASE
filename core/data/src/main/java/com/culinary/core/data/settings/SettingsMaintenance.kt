@@ -106,7 +106,10 @@ class SettingsMaintenance
          * **成功后数据库连接保持关闭**：调用方必须重启应用再使用。
          */
         @Suppress("LongMethod")
-        suspend fun restoreBackup(input: InputStream, acceptPartial: Boolean = false): Outcome<RestoreArchiveResult> =
+        suspend fun restoreBackup(
+            input: InputStream,
+            acceptPartial: Boolean = false,
+        ): Outcome<RestoreArchiveResult> =
             withContext(dispatchers.io) {
                 if (!restoreDirectory().isDirectory && !restoreDirectory().mkdirs()) {
                     return@withContext failure("cannot create restore staging directory", ErrorCode.BACKUP_003)
@@ -122,10 +125,11 @@ class SettingsMaintenance
                             is Outcome.Failure -> return@withContext verified
                         }
                     when (
-                        val prechecked = RestorePrecheck(
-                            currentSchemaVersion = currentSchemaVersion(),
-                            testedMigrationSources = (1..25).toSet(),
-                        ).check(manifest, acceptPartial = acceptPartial)
+                        val prechecked =
+                            RestorePrecheck(
+                                currentSchemaVersion = currentSchemaVersion(),
+                                testedMigrationSources = (1..25).toSet(),
+                            ).check(manifest, acceptPartial = acceptPartial)
                     ) {
                         is Outcome.Failure -> return@withContext prechecked
                         is Outcome.Success -> Unit
@@ -142,13 +146,14 @@ class SettingsMaintenance
                             )
                         }
                     when (
-                        val restored = restoreBundleExecutor.restore(
-                            databaseSource = staged.databaseFile,
-                            stagedImages = staged.imagesDirectory,
-                            restoreId = restoreId,
-                            expectedSchemaVersion = manifest.app.schemaVersion,
-                            expectedCounts = manifest.counts,
-                        )
+                        val restored =
+                            restoreBundleExecutor.restore(
+                                databaseSource = staged.databaseFile,
+                                stagedImages = staged.imagesDirectory,
+                                restoreId = restoreId,
+                                expectedSchemaVersion = manifest.app.schemaVersion,
+                                expectedCounts = manifest.counts,
+                            )
                     ) {
                         is Outcome.Success ->
                             Outcome.success(
@@ -174,7 +179,10 @@ class SettingsMaintenance
                 }
             }
 
-        private fun copyArchiveInput(input: InputStream, target: File) {
+        private fun copyArchiveInput(
+            input: InputStream,
+            target: File,
+        ) {
             input.use { source ->
                 FileOutputStream(target).use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -245,7 +253,10 @@ class SettingsMaintenance
             if (!file.delete()) throw IOException("cannot delete staging path: ${file.path}")
         }
 
-        private data class StagedPayloads(val databaseFile: File, val imagesDirectory: File)
+        private data class StagedPayloads(
+            val databaseFile: File,
+            val imagesDirectory: File,
+        )
 
         private fun copyArchive(
             archivePath: String,

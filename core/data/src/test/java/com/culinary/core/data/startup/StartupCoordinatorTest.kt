@@ -137,10 +137,11 @@ class StartupCoordinatorTest {
             val coordinator =
                 StartupCoordinator(
                     context = context,
-                    databaseProvider = Provider {
-                        databaseOpened = true
-                        buildRoom().also { database = it }
-                    },
+                    databaseProvider =
+                        Provider {
+                            databaseOpened = true
+                            buildRoom().also { database = it }
+                        },
                     ioDispatcher = Dispatchers.IO,
                     restoreBundleRecovery = {
                         recoveryChecked = true

@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ChatDao {
     @Transaction
-    @Query("""
+    @Query(
+        """
         SELECT c.* FROM chat_conversation c
         INNER JOIN chat_participant p ON p.conversation_id = c.conversation_id
         WHERE p.account_id = :accountId
@@ -47,7 +48,8 @@ interface ChatDao {
             )
           )
         ORDER BY c.updated_at DESC
-    """)
+    """,
+    )
     fun observeConversations(
         accountId: String,
         organizationId: String?,
@@ -61,10 +63,16 @@ interface ChatDao {
     @Query("SELECT * FROM chat_conversation WHERE direct_key = :directKey LIMIT 1")
     suspend fun directConversation(directKey: String): ChatConversationEntity?
 
-    @Query("SELECT EXISTS(SELECT 1 FROM chat_participant WHERE conversation_id = :conversationId AND account_id = :accountId)")
-    suspend fun hasParticipant(conversationId: String, accountId: String): Boolean
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM chat_participant WHERE conversation_id = :conversationId AND account_id = :accountId)",
+    )
+    suspend fun hasParticipant(
+        conversationId: String,
+        accountId: String,
+    ): Boolean
 
-    @Query("""
+    @Query(
+        """
         SELECT m.* FROM chat_message m
         INNER JOIN chat_conversation c ON c.conversation_id = m.conversation_id
         WHERE c.conversation_id = :conversationId
@@ -103,7 +111,8 @@ interface ChatDao {
             )
           )
         ORDER BY m.created_at ASC, m.message_id ASC
-    """)
+    """,
+    )
     fun observeMessages(
         conversationId: String,
         accountId: String,
@@ -111,7 +120,8 @@ interface ChatDao {
         storeId: String?,
     ): Flow<List<ChatMessageEntity>>
 
-    @Query("""
+    @Query(
+        """
         SELECT m.* FROM chat_message m
         INNER JOIN chat_conversation c ON c.conversation_id = m.conversation_id
         WHERE c.conversation_id = :conversationId
@@ -152,7 +162,8 @@ interface ChatDao {
           AND (:beforeCreatedAt IS NULL OR m.created_at < :beforeCreatedAt)
         ORDER BY m.created_at DESC, m.message_id DESC
         LIMIT :limit
-    """)
+    """,
+    )
     suspend fun messages(
         conversationId: String,
         accountId: String,
@@ -165,7 +176,9 @@ interface ChatDao {
     @Query("SELECT * FROM chat_message WHERE message_id = :messageId LIMIT 1")
     suspend fun message(messageId: String): ChatMessageEntity?
 
-    @Query("SELECT * FROM chat_message WHERE sender_account_id = :accountId AND delivery_state IN ('PENDING', 'FAILED') ORDER BY created_at ASC")
+    @Query(
+        "SELECT * FROM chat_message WHERE sender_account_id = :accountId AND delivery_state IN ('PENDING', 'FAILED') ORDER BY created_at ASC",
+    )
     suspend fun pendingMessages(accountId: String): List<ChatMessageEntity>
 
     @androidx.room.Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -180,6 +193,11 @@ interface ChatDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMessage(value: ChatMessageEntity): Long
 
-    @Query("UPDATE chat_conversation SET updated_at = MAX(updated_at, :updatedAt) WHERE conversation_id = :conversationId")
-    suspend fun updateConversationTimestamp(conversationId: String, updatedAt: Long)
+    @Query(
+        "UPDATE chat_conversation SET updated_at = MAX(updated_at, :updatedAt) WHERE conversation_id = :conversationId",
+    )
+    suspend fun updateConversationTimestamp(
+        conversationId: String,
+        updatedAt: Long,
+    )
 }

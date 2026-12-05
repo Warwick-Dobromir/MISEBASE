@@ -291,21 +291,28 @@ class InventoryRepositoryImpl
             return Outcome.success(true)
         }
 
-        private suspend fun toLedger(entity: com.culinary.core.database.entity.InventoryLedgerEntity): InventoryLedgerEntry {
+        private suspend fun toLedger(
+            entity: com.culinary.core.database.entity.InventoryLedgerEntity,
+        ): InventoryLedgerEntry {
             val unit = loadUnit(entity.stockUnitId) ?: unitNotFound(entity.stockUnitId)
             val entry = InventoryMapper.toDomain(entity, unit)
             if (entry.operationQuantity != null && !entry.operationUnitSymbol.isNullOrBlank()) return entry
             val archiveId = entity.archiveId ?: batchDao.findById(entity.batchId)?.archiveId ?: return entry
             val archive = archiveDao.findById(archiveId) ?: return entry
-            val factor = archive.issueUnitsPerStockUnit
-                ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
-                ?: return entry
-            val issueSymbol = archive.issueUnitId?.let { loadUnit(it)?.symbol }
-                ?.takeIf { it.isNotBlank() }
-                ?: return entry
+            val factor =
+                archive.issueUnitsPerStockUnit
+                    ?.takeIf { archive.issueUnitId != null && it.isFinite() && it > 0.0 }
+                    ?: return entry
+            val issueSymbol =
+                archive.issueUnitId
+                    ?.let { loadUnit(it)?.symbol }
+                    ?.takeIf { it.isNotBlank() }
+                    ?: return entry
             if (entry.onHandDelta > -1e-9 && entry.onHandDelta < 1e-9) return entry
-            val rawIssueQuantity = java.math.BigDecimal.valueOf(entry.onHandDelta)
-                .multiply(java.math.BigDecimal.valueOf(factor))
+            val rawIssueQuantity =
+                java.math.BigDecimal
+                    .valueOf(entry.onHandDelta)
+                    .multiply(java.math.BigDecimal.valueOf(factor))
             val roundedIssueQuantity = rawIssueQuantity.setScale(0, java.math.RoundingMode.HALF_UP)
             if (rawIssueQuantity.subtract(roundedIssueQuantity).abs() > java.math.BigDecimal("0.000001")) return entry
             return entry.copy(

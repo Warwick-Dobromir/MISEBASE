@@ -17,13 +17,19 @@ interface KitchenStudioRecordDao {
     fun observeByKind(kind: String): Flow<List<KitchenStudioRecordEntity>>
 
     @Query("SELECT * FROM kitchen_studio_record WHERE kind = :kind AND id = :id LIMIT 1")
-    suspend fun find(kind: String, id: String): KitchenStudioRecordEntity?
+    suspend fun find(
+        kind: String,
+        id: String,
+    ): KitchenStudioRecordEntity?
 
     @Query("SELECT * FROM kitchen_studio_record WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): KitchenStudioRecordEntity?
 
     @Query("SELECT * FROM kitchen_studio_record WHERE kind = :kind AND id = :id LIMIT 1")
-    fun observeRecord(kind: String, id: String): Flow<KitchenStudioRecordEntity?>
+    fun observeRecord(
+        kind: String,
+        id: String,
+    ): Flow<KitchenStudioRecordEntity?>
 
     @Query(
         "SELECT * FROM kitchen_studio_record WHERE kind = :kind AND status = 'ACTIVE' " +
@@ -97,7 +103,10 @@ interface KitchenStudioRecordDao {
         "UPDATE kitchen_studio_record SET status = 'ARCHIVED', updated_at = :at, " +
             "revision = revision + 1 WHERE id = :id AND kind != 'HISTORICAL_MENU'",
     )
-    suspend fun archiveMutable(id: String, at: Long): Int
+    suspend fun archiveMutable(
+        id: String,
+        at: Long,
+    ): Int
 
     @Query("DELETE FROM kitchen_studio_record WHERE id = :id AND kind != 'HISTORICAL_MENU'")
     suspend fun deleteMutable(id: String): Int

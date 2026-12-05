@@ -30,14 +30,18 @@ interface InventoryBatchDao {
     suspend fun listActive(): List<InventoryBatchEntity>
 
     /** 在库批次：正常与冻结都算"还在库里"，回收站除外。 */
-    @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND status IN ('ACTIVE', 'FROZEN') ORDER BY archive_id, received_at, id")
+    @Query(
+        "SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND status IN ('ACTIVE', 'FROZEN') ORDER BY archive_id, received_at, id",
+    )
     suspend fun listLive(): List<InventoryBatchEntity>
 
     /** 完整批次历史：包含在库、冻结、耗尽、回收及已处置批次；只读，不删除历史。 */
     @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL ORDER BY received_at DESC, id DESC")
     suspend fun listAllHistory(): List<InventoryBatchEntity>
 
-    @Query("SELECT * FROM inventory_batch WHERE archive_id = :archiveId AND status IN ('ACTIVE', 'FROZEN') ORDER BY received_at, id")
+    @Query(
+        "SELECT * FROM inventory_batch WHERE archive_id = :archiveId AND status IN ('ACTIVE', 'FROZEN') ORDER BY received_at, id",
+    )
     suspend fun listByArchive(archiveId: String): List<InventoryBatchEntity>
 
     /** FIFO 可用批次：未冻结、余额为正。 */
@@ -50,10 +54,14 @@ interface InventoryBatchDao {
     @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND status = :status ORDER BY received_at DESC")
     suspend fun listByStatus(status: BatchStatusDb): List<InventoryBatchEntity>
 
-    @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND status = 'RECYCLED' ORDER BY recycled_at DESC")
+    @Query(
+        "SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND status = 'RECYCLED' ORDER BY recycled_at DESC",
+    )
     suspend fun listRecycled(): List<InventoryBatchEntity>
 
-    @Query("SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND is_temporary = 1 AND status IN ('ACTIVE', 'FROZEN') ORDER BY temporary_since")
+    @Query(
+        "SELECT * FROM inventory_batch WHERE archive_id IS NOT NULL AND is_temporary = 1 AND status IN ('ACTIVE', 'FROZEN') ORDER BY temporary_since",
+    )
     suspend fun listTemporary(): List<InventoryBatchEntity>
 
     @Query("SELECT COUNT(*) FROM inventory_batch WHERE archive_id = :archiveId AND status IN ('ACTIVE', 'FROZEN')")
@@ -94,43 +102,73 @@ interface InventoryBatchDao {
     ): Int
 
     @Query("UPDATE inventory_batch SET status = :status, updated_at = :updatedAt WHERE id = :id")
-    suspend fun updateStatus(id: String, status: BatchStatusDb, updatedAt: Long): Int
+    suspend fun updateStatus(
+        id: String,
+        status: BatchStatusDb,
+        updatedAt: Long,
+    ): Int
 
     @Query(
         "UPDATE inventory_batch SET status = 'FROZEN', frozen_at = :at, frozen_reason = :reason, " +
             "updated_at = :at WHERE id = :id",
     )
-    suspend fun freeze(id: String, at: Long, reason: String): Int
+    suspend fun freeze(
+        id: String,
+        at: Long,
+        reason: String,
+    ): Int
 
     @Query(
         "UPDATE inventory_batch SET status = 'ACTIVE', frozen_at = NULL, frozen_reason = NULL, " +
             "updated_at = :at WHERE id = :id",
     )
-    suspend fun unfreeze(id: String, at: Long): Int
+    suspend fun unfreeze(
+        id: String,
+        at: Long,
+    ): Int
 
     @Query(
         "UPDATE inventory_batch SET status = 'RECYCLED', recycled_at = :at, updated_at = :at " +
             "WHERE id = :id",
     )
-    suspend fun recycle(id: String, at: Long): Int
+    suspend fun recycle(
+        id: String,
+        at: Long,
+    ): Int
 
     @Query(
         "UPDATE inventory_batch SET status = 'ACTIVE', recycled_at = NULL, updated_at = :at " +
             "WHERE id = :id",
     )
-    suspend fun restore(id: String, at: Long): Int
+    suspend fun restore(
+        id: String,
+        at: Long,
+    ): Int
 
     @Query("UPDATE inventory_batch SET location_id = :locationId, updated_at = :at WHERE id = :id")
-    suspend fun updateLocation(id: String, locationId: String, at: Long): Int
+    suspend fun updateLocation(
+        id: String,
+        locationId: String,
+        at: Long,
+    ): Int
 
     @Query("UPDATE inventory_batch SET archive_id = :archiveId, updated_at = :at WHERE id = :id")
-    suspend fun updateArchive(id: String, archiveId: String, at: Long): Int
+    suspend fun updateArchive(
+        id: String,
+        archiveId: String,
+        at: Long,
+    ): Int
 
     @Query(
         "UPDATE inventory_batch SET is_temporary = :temporary, temporary_since = :since, " +
             "updated_at = :at WHERE id = :id",
     )
-    suspend fun setTemporary(id: String, temporary: Boolean, since: Long?, at: Long): Int
+    suspend fun setTemporary(
+        id: String,
+        temporary: Boolean,
+        since: Long?,
+        at: Long,
+    ): Int
 
     @Query("SELECT COUNT(*) FROM inventory_batch")
     suspend fun count(): Int
@@ -138,16 +176,24 @@ interface InventoryBatchDao {
     @Query("DELETE FROM inventory_batch WHERE id = :id")
     suspend fun deleteById(id: String)
 
-    @Query("DELETE FROM inventory_batch_capacity_allocation WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)")
+    @Query(
+        "DELETE FROM inventory_batch_capacity_allocation WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)",
+    )
     suspend fun deleteCapacityAllocationsByArchive(archiveId: String): Int
 
-    @Query("DELETE FROM inventory_freeze_record WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)")
+    @Query(
+        "DELETE FROM inventory_freeze_record WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)",
+    )
     suspend fun deleteFreezeRecordsByArchive(archiveId: String): Int
 
-    @Query("DELETE FROM inventory_location_transfer WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)")
+    @Query(
+        "DELETE FROM inventory_location_transfer WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)",
+    )
     suspend fun deleteLocationTransfersByArchive(archiveId: String): Int
 
-    @Query("DELETE FROM inventory_reservation WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)")
+    @Query(
+        "DELETE FROM inventory_reservation WHERE batch_id IN (SELECT id FROM inventory_batch WHERE archive_id = :archiveId)",
+    )
     suspend fun deleteReservationsByArchive(archiveId: String): Int
 
     @Query("DELETE FROM inventory_stocktake_line WHERE archive_id = :archiveId")

@@ -170,6 +170,7 @@ internal object CulinarySchemaExtras {
                 "BEGIN SELECT RAISE(ABORT, 'active inventory ledger is append-only'); END",
         )
     }
+
     private fun installAppendOnly(
         db: SupportSQLiteDatabase,
         table: String,

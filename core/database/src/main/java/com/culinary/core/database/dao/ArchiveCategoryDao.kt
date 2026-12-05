@@ -29,10 +29,16 @@ interface ArchiveCategoryDao {
     fun observeArchived(): Flow<List<ArchiveCategoryEntity>>
 
     @Query("UPDATE archive_category SET status = 'ARCHIVED', updated_at = :at, revision = revision + 1 WHERE id = :id")
-    suspend fun archive(id: String, at: Long): Int
+    suspend fun archive(
+        id: String,
+        at: Long,
+    ): Int
 
     @Query("UPDATE archive_category SET status = 'ACTIVE', updated_at = :at, revision = revision + 1 WHERE id = :id")
-    suspend fun restore(id: String, at: Long): Int
+    suspend fun restore(
+        id: String,
+        at: Long,
+    ): Int
 
     @Query("SELECT * FROM archive_category WHERE status = 'ACTIVE' AND library = :library ORDER BY sort_order, name")
     suspend fun listActive(library: String): List<ArchiveCategoryEntity>
@@ -42,10 +48,17 @@ interface ArchiveCategoryDao {
         "SELECT * FROM archive_category WHERE status = 'ACTIVE' AND library = :library AND parent_id IS :parentId " +
             "ORDER BY sort_order, name",
     )
-    suspend fun listByParent(library: String, parentId: String?): List<ArchiveCategoryEntity>
+    suspend fun listByParent(
+        library: String,
+        parentId: String?,
+    ): List<ArchiveCategoryEntity>
 
     @Query("UPDATE archive_category SET sort_order = :sortOrder, updated_at = :updatedAt WHERE id = :id")
-    suspend fun updateSortOrder(id: String, sortOrder: Int, updatedAt: Long)
+    suspend fun updateSortOrder(
+        id: String,
+        sortOrder: Int,
+        updatedAt: Long,
+    )
 
     @Query("DELETE FROM archive_category WHERE id = :id")
     suspend fun deleteById(id: String)

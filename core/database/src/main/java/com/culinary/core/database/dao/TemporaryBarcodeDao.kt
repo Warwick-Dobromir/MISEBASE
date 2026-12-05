@@ -21,7 +21,9 @@ interface TemporaryBarcodeDao {
     @Query("SELECT * FROM temporary_barcode_history WHERE barcode = :barcode ORDER BY occurred_at DESC LIMIT 1")
     suspend fun findHistoricalBarcode(barcode: String): TemporaryBarcodeHistoryEntity?
 
-    @Query("SELECT * FROM temporary_barcode WHERE status = 'FREE' AND barcode NOT IN (SELECT barcode FROM inventory_archive WHERE barcode IS NOT NULL AND TRIM(barcode) != '') ORDER BY updated_at, barcode LIMIT 1")
+    @Query(
+        "SELECT * FROM temporary_barcode WHERE status = 'FREE' AND barcode NOT IN (SELECT barcode FROM inventory_archive WHERE barcode IS NOT NULL AND TRIM(barcode) != '') ORDER BY updated_at, barcode LIMIT 1",
+    )
     suspend fun findFree(): TemporaryBarcodeEntity?
 
     @Insert
@@ -30,14 +32,32 @@ interface TemporaryBarcodeDao {
     @Insert
     suspend fun insertHistory(entity: TemporaryBarcodeHistoryEntity)
 
-    @Query("UPDATE temporary_barcode SET status = 'ALLOCATED', batch_id = :batchId, allocated_at = :at, released_at = NULL, updated_at = :at WHERE id = :id AND status = 'FREE'")
-    suspend fun allocate(id: String, batchId: String, at: Long): Int
+    @Query(
+        "UPDATE temporary_barcode SET status = 'ALLOCATED', batch_id = :batchId, allocated_at = :at, released_at = NULL, updated_at = :at WHERE id = :id AND status = 'FREE'",
+    )
+    suspend fun allocate(
+        id: String,
+        batchId: String,
+        at: Long,
+    ): Int
 
-    @Query("UPDATE temporary_barcode SET barcode = :barcode, status = 'ALLOCATED', batch_id = :batchId, allocated_at = :at, released_at = NULL, updated_at = :at WHERE id = :id AND status = 'FREE'")
-    suspend fun allocateWithBarcode(id: String, barcode: String, batchId: String, at: Long): Int
+    @Query(
+        "UPDATE temporary_barcode SET barcode = :barcode, status = 'ALLOCATED', batch_id = :batchId, allocated_at = :at, released_at = NULL, updated_at = :at WHERE id = :id AND status = 'FREE'",
+    )
+    suspend fun allocateWithBarcode(
+        id: String,
+        barcode: String,
+        batchId: String,
+        at: Long,
+    ): Int
 
-    @Query("UPDATE temporary_barcode SET status = 'PENDING_CLEAN', batch_id = NULL, released_at = :at, updated_at = :at WHERE id = :id AND status = 'ALLOCATED'")
-    suspend fun release(id: String, at: Long): Int
+    @Query(
+        "UPDATE temporary_barcode SET status = 'PENDING_CLEAN', batch_id = NULL, released_at = :at, updated_at = :at WHERE id = :id AND status = 'ALLOCATED'",
+    )
+    suspend fun release(
+        id: String,
+        at: Long,
+    ): Int
 
     @Transaction
     suspend fun allocateAndLog(
@@ -94,7 +114,10 @@ interface TemporaryBarcodeDao {
                 item.id,
                 at,
                 TemporaryBarcodeHistoryEntity(
-                    id = java.util.UUID.randomUUID().toString(),
+                    id =
+                        java.util.UUID
+                            .randomUUID()
+                            .toString(),
                     barcodeId = item.id,
                     barcode = item.barcode,
                     batchId = batchId,
@@ -109,7 +132,10 @@ interface TemporaryBarcodeDao {
     suspend fun listPendingClean(): List<TemporaryBarcodeEntity>
 
     @Query("UPDATE temporary_barcode SET status = 'FREE', updated_at = :at WHERE id = :id AND status = 'PENDING_CLEAN'")
-    suspend fun markClean(id: String, at: Long): Int
+    suspend fun markClean(
+        id: String,
+        at: Long,
+    ): Int
 
     @Transaction
     suspend fun cleanAndLog(
@@ -133,7 +159,9 @@ interface TemporaryBarcodeDao {
         return allocateAndLog(entity.id, batchId, at, history)
     }
 
-    @Query("SELECT batch_id FROM temporary_barcode_history WHERE barcode_id = :barcodeId AND action = 'ALLOCATED' ORDER BY occurred_at DESC LIMIT 1")
+    @Query(
+        "SELECT batch_id FROM temporary_barcode_history WHERE barcode_id = :barcodeId AND action = 'ALLOCATED' ORDER BY occurred_at DESC LIMIT 1",
+    )
     suspend fun latestAllocatedBatchId(barcodeId: String): String?
 
     @Query("SELECT COUNT(*) FROM temporary_barcode_history WHERE barcode_id = :barcodeId AND action = 'ALLOCATED'")

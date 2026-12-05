@@ -22,8 +22,13 @@ interface SauceDao {
     @Query("SELECT * FROM sauce WHERE status = 'ARCHIVED' OR deleted_at IS NOT NULL ORDER BY updated_at DESC")
     fun observeArchived(): Flow<List<SauceEntity>>
 
-    @Query("UPDATE sauce SET status = 'ACTIVE', deleted_at = NULL, updated_at = :at, revision = revision + 1 WHERE id = :id")
-    suspend fun restore(id: String, at: Long): Int
+    @Query(
+        "UPDATE sauce SET status = 'ACTIVE', deleted_at = NULL, updated_at = :at, revision = revision + 1 WHERE id = :id",
+    )
+    suspend fun restore(
+        id: String,
+        at: Long,
+    ): Int
 
     @Query("SELECT * FROM sauce WHERE deleted_at IS NULL AND status = 'ACTIVE' ORDER BY normalized_name, id")
     suspend fun listActive(): List<SauceEntity>
